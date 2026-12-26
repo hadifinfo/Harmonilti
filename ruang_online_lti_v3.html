@@ -16,22 +16,6 @@
     .ro-cta-orange { background: #e87818 !important; color: #fff !important; }
     .ro-cta-orange:hover { background: #d4690e !important; }
   </style>
-  <style id="ro-dark-sync">
-    html.lti-dark body { background: #0b1120 !important; color: #e2e8f0 !important; }
-    html.lti-dark .bg-white, html.lti-dark .ro-stat-card { background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important; }
-    html.lti-dark .bg-slate-50, html.lti-dark .bg-slate-100 { background: #0f172a !important; }
-    html.lti-dark .border-slate-200, html.lti-dark .border-slate-300 { border-color: #334155 !important; }
-    html.lti-dark .text-slate-900, html.lti-dark .text-slate-800 { color: #f8fafc !important; }
-    html.lti-dark .text-slate-700, html.lti-dark .text-slate-600 { color: #cbd5e1 !important; }
-    html.lti-dark .text-slate-500, html.lti-dark .text-slate-400 { color: #94a3b8 !important; }
-    html.lti-dark input:not([type="checkbox"]):not([type="radio"]), html.lti-dark select, html.lti-dark textarea {
-      background: #0f172a !important; color: #f1f5f9 !important; border-color: #475569 !important;
-    }
-    html.lti-dark .ro-tab:not(.bg-emerald-800) { color: #cbd5e1 !important; }
-    html.lti-dark .ro-tab:not(.bg-emerald-800):hover { background: #334155 !important; }
-  </style>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#065f46" />
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800">
   <!-- Header -->
@@ -46,11 +30,8 @@
           <p class="text-[11px] text-emerald-200 truncate">Ruang Online &bull; Kenali kelas Anda dari poster acara</p>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="roThemeBtn" onclick="window.toggleRoDarkMode()" title="Ganti Mode Terang/Gelap" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition whitespace-nowrap">Tema</button>
-        <div id="modeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap">
+      <div id="modeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap">
         Mode Uji Coba
-      </div>
       </div>
     </div>
     <div class="lti-brand-stripe"></div>
@@ -2011,29 +1992,5 @@
       }
     })();
   </script>
-<script id="ro-dark-sync-js">
-(function() {
-  function applyRoMode(mode) {
-    var isDark = mode === 'dark';
-    document.documentElement.classList.toggle('lti-dark', isDark);
-    var btn = document.getElementById('roThemeBtn');
-    if (btn) btn.textContent = isDark ? '☀ Terang' : '☾ Gelap';
-  }
-  window.toggleRoDarkMode = function() {
-    var next = document.documentElement.classList.contains('lti-dark') ? 'light' : 'dark';
-    applyRoMode(next);
-    try { localStorage.setItem('lti_color_mode', next); } catch (e) {}
-    try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'lti-color-mode', mode: next }, '*'); } catch (e) {}
-  };
-  var saved = null;
-  try { saved = localStorage.getItem('lti_color_mode'); } catch (e) {}
-  applyRoMode(saved === 'dark' ? 'dark' : 'light');
-  window.addEventListener('message', function(e) {
-    if (e && e.data && e.data.type === 'lti-color-mode' && (e.data.mode === 'dark' || e.data.mode === 'light')) {
-      applyRoMode(e.data.mode);
-    }
-  });
-})();
-</script>
 </body>
 </html>
