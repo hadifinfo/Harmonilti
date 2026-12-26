@@ -224,9 +224,20 @@
               <input id="chkSubstituteMode" type="checkbox" class="w-4 h-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
               <span>Saya masuk sebagai <strong>Petugas Pengganti / Badal</strong></span>
             </label>
-            <div id="substituteReasonWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <input id="subReasonInput" type="text" placeholder="Alasan singkat (mis. sakit / izin mendadak)" class="px-3.5 py-2.5 text-xs rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/40" />
-              <div class="text-[11px] text-amber-900 flex items-center leading-snug">Honor otomatis tercatat ke nama pengganti bertanda <code>[PENGGANTI]</code>.</div>
+            <div id="substituteReasonWrap" class="hidden space-y-2.5 pt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="subReasonInput" type="text" placeholder="Alasan singkat (mis. sakit / izin mendadak)" class="px-3.5 py-2.5 text-xs rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/40" />
+                <select id="subSessionSelect" class="px-3 py-2.5 text-xs rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/40">
+                  <option value="">-- Pilih kelas yang digantikan --</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_140px] gap-2 items-center">
+                <input id="subTargetNameInput" type="text" placeholder="Nama petugas yang digantikan (opsional / otomatis dari kartu)" class="px-3.5 py-2 text-xs rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/40" />
+                <button type="button" id="btnSendSubOtp" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white whitespace-nowrap transition">Kirim OTP Email</button>
+                <input id="subOtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="OTP 6 digit" class="px-3 py-2 text-xs font-mono font-bold tracking-widest text-center rounded-xl border border-amber-400 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/40" />
+              </div>
+              <div id="subOtpStatus" class="hidden text-[11px] rounded-xl px-3 py-2 bg-white border border-amber-200 text-amber-950"></div>
+              <div class="text-[11px] text-amber-900 leading-snug">Untuk keamanan, mode pengganti <strong>tidak memakai PIN Admin</strong>. Kode OTP dikirim ke <strong>email Anda (pengganti)</strong> dan dicatat bertanda <code>[PERLU VERIFIKASI PENGGANTI]</code>.</div>
             </div>
           </div>
         </div>
@@ -655,8 +666,8 @@
       async function loadLiveLogs() {
         if (!isLive()) { renderLogsAndMqc(); return; }
         try {
-          const _pinL = encodeURIComponent(((document.getElementById('adminPinInput')?.value || '') || (localStorage.getItem('lti_ro_admin_pin_v1') || '')).trim());
-          const resp = await fetch(getApiUrl() + '?action=ro_getLogs&limit=50' + (_pinL ? '&adminPin=' + _pinL : ''));
+          const _pinL = ((document.getElementById('adminPinInput')?.value || '') || (sessionStorage.getItem('ro_admin_pin') || '')).trim();
+          const resp = await fetch(getApiUrl(), { method: 'POST', body: JSON.stringify({ action: 'ro_getLogs', limit: 50, adminPin: _pinL }) });
           const data = await resp.json();
           if (data && data.ok && Array.isArray(data.logs)) {
             latestLogs = data.logs;
@@ -1268,8 +1279,8 @@
           wrap.innerHTML = '<div class="text-xs text-slate-500 py-6 text-center">Memuat daftar peserta dari Google Sheet...</div>';
         }
         try {
-          const _pinP = encodeURIComponent(((document.getElementById('adminPinInput')?.value || '') || (localStorage.getItem('lti_ro_admin_pin_v1') || '')).trim());
-          const resp = await fetch(getApiUrl() + '?action=ro_getPeserta' + (_pinP ? '&adminPin=' + _pinP : ''));
+          const _pinP = ((document.getElementById('adminPinInput')?.value || '') || (sessionStorage.getItem('ro_admin_pin') || '')).trim();
+          const resp = await fetch(getApiUrl(), { method: 'POST', body: JSON.stringify({ action: 'ro_getPeserta', adminPin: _pinP }) });
           const data = await resp.json();
           if (data && data.ok && Array.isArray(data.peserta)) {
             latestPeserta = data.peserta;
@@ -1562,7 +1573,7 @@
       document.getElementById('btnSaveApiUrl').addEventListener('click', () => {
         localStorage.setItem(LS_API_KEY, document.getElementById('apiUrlInput').value.trim());
         const _pinInp = document.getElementById('adminPinInput');
-        if (_pinInp) localStorage.setItem('lti_ro_admin_pin_v1', _pinInp.value.trim());
+        if (_pinInp) sessionStorage.setItem('ro_admin_pin', _pinInp.value.trim());
         loadSchedules();
       });
       document.getElementById('btnClearApiUrl')?.addEventListener('click', () => {
@@ -1894,18 +1905,109 @@
   </div>
   <script>
     (function() {
-      const LS_PIN_KEY = 'lti_ro_admin_pin_v1';
+      const SS_PIN_KEY = 'ro_admin_pin';
+      try { localStorage.removeItem('lti_ro_admin_pin_v1'); } catch (e) {}
       const pinEl = document.getElementById('adminPinInput');
       if (pinEl) {
-        pinEl.value = localStorage.getItem(LS_PIN_KEY) || '';
+        pinEl.value = sessionStorage.getItem(SS_PIN_KEY) || '';
         pinEl.addEventListener('input', () => {
-          localStorage.setItem(LS_PIN_KEY, pinEl.value.trim());
+          sessionStorage.setItem(SS_PIN_KEY, pinEl.value.trim());
         });
       }
+
+      async function populateSubSessionOptions_() {
+        const sel = document.getElementById('subSessionSelect');
+        if (!sel) return;
+        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbxI-Y_3GK7zZ8CitdFapQE0gYr5asOzcEPpgqXYCHMweo9R1kPKFRXNLijiNzwqbe8V/exec').trim();
+        if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(apiUrl)) return;
+        try {
+          const resp = await fetch(apiUrl + '?action=ro_getSchedule');
+          const res = await resp.json();
+          const list = (res && res.schedules) || [];
+          const prev = sel.value;
+          sel.innerHTML = '<option value="">-- Pilih kelas yang digantikan --</option>';
+          list.forEach(s => {
+            const roles = [
+              { role: 'Speaker', name: s.speaker },
+              { role: 'Interpreter', name: s.interpreter },
+              { role: 'Operator', name: s.operator }
+            ];
+            roles.forEach(r => {
+              if (!r.name || r.name === '-') return;
+              const opt = document.createElement('option');
+              opt.value = JSON.stringify({ idDaurah: s.idDaurah, tanggal: s.tanggal, jam: s.jam, peran: r.role, menggantikan: r.name });
+              opt.textContent = `${s.tanggal} ${s.jam} • ${s.idDaurah} (${r.role}: ${r.name})`;
+              sel.appendChild(opt);
+            });
+          });
+          if (prev) sel.value = prev;
+        } catch (e) {}
+      }
+
+      document.getElementById('subSessionSelect')?.addEventListener('change', (e) => {
+        try {
+          const v = JSON.parse(e.target.value || '{}');
+          const targetInp = document.getElementById('subTargetNameInput');
+          if (targetInp && v.menggantikan) targetInp.value = v.menggantikan;
+        } catch (err) {}
+      });
+
       document.getElementById('chkSubstituteMode')?.addEventListener('change', (e) => {
         document.getElementById('substituteReasonWrap')?.classList.toggle('hidden', !e.target.checked);
+        if (e.target.checked) populateSubSessionOptions_();
         const nf = document.getElementById('officerNameFilter');
         if (nf) nf.dispatchEvent(new Event('input'));
+      });
+
+      document.getElementById('btnSendSubOtp')?.addEventListener('click', async () => {
+        const btn = document.getElementById('btnSendSubOtp');
+        const st = document.getElementById('subOtpStatus');
+        const idVal = (document.getElementById('officerIdInput')?.value || '').trim();
+        const reason = (document.getElementById('subReasonInput')?.value || '').trim();
+        const selVal = (document.getElementById('subSessionSelect')?.value || '').trim();
+        const targetOverride = (document.getElementById('subTargetNameInput')?.value || '').trim();
+        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbxI-Y_3GK7zZ8CitdFapQE0gYr5asOzcEPpgqXYCHMweo9R1kPKFRXNLijiNzwqbe8V/exec').trim();
+
+        const showSt = (msg, ok) => {
+          if (!st) return;
+          st.textContent = msg;
+          st.className = 'text-[11px] rounded-xl px-3 py-2 border ' + (ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-semibold' : 'bg-rose-50 border-rose-200 text-rose-800 font-semibold');
+          st.classList.remove('hidden');
+        };
+
+        if (!idVal) return showSt('Isi No. WA atau Email Anda sebagai petugas pengganti terlebih dahulu.', false);
+        if (!reason) return showSt('Isi alasan penggantian terlebih dahulu.', false);
+        if (!selVal) return showSt('Pilih kelas & peran yang Anda gantikan pada dropdown di atas.', false);
+        let sess = {};
+        try { sess = JSON.parse(selVal); } catch (e) {}
+        if (!sess.idDaurah) return showSt('Pilihan kelas tidak valid.', false);
+
+        if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }
+        try {
+          const resp = await fetch(apiUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'ro_requestSubstituteOtp',
+              identifier: idVal,
+              idDaurah: sess.idDaurah,
+              tanggal: sess.tanggal,
+              jam: sess.jam,
+              peran: sess.peran,
+              menggantikan: targetOverride || sess.menggantikan || '',
+              alasan: reason
+            })
+          });
+          const res = await resp.json();
+          if (res && res.ok) {
+            showSt(res.message || 'Kode OTP 6 digit telah dikirim ke email Anda.', true);
+          } else {
+            showSt((res && res.error) || 'Gagal mengirim OTP.', false);
+          }
+        } catch (err) {
+          showSt('Gagal terhubung ke server: ' + err.message, false);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Kirim OTP Email'; }
+        }
       });
       document.getElementById('btnLookupOfficer')?.addEventListener('click', async () => {
         const idVal = (document.getElementById('officerIdInput')?.value || '').trim();
@@ -1932,7 +2034,7 @@
           const nf = document.getElementById('officerNameFilter');
           const em = document.getElementById('officerEmailInput');
           if (nf && !document.getElementById('chkSubstituteMode')?.checked) { nf.value = res.officer.nama; nf.dispatchEvent(new Event('input')); }
-          if (em && res.officer.email) em.value = res.officer.email;
+          if (em && res.officer.emailMasked) em.value = res.officer.emailMasked;
           if (nf && document.getElementById('chkSubstituteMode')?.checked) {
             nf.value = '';
             nf.dispatchEvent(new Event('input'));
@@ -1955,20 +2057,27 @@
         try {
           if (opts && opts.method === 'POST' && typeof opts.body === 'string') {
             const parsed = JSON.parse(opts.body);
-            const pin = ((document.getElementById('adminPinInput')?.value || '') || (localStorage.getItem(LS_PIN_KEY) || '')).trim();
-            if (pin && ['ro_saveRoomBanner', 'ro_savePeserta', 'ro_togglePesertaStatus', 'ro_setOfficerOverride', 'ro_getLogs', 'ro_getPeserta', 'ro_officerCheckIn'].includes(parsed.action)) {
+            const isSubChecked = Boolean(document.getElementById('chkSubstituteMode')?.checked);
+            const pin = ((document.getElementById('adminPinInput')?.value || '') || (sessionStorage.getItem(SS_PIN_KEY) || '')).trim();
+            if (pin && ['ro_saveRoomBanner', 'ro_savePeserta', 'ro_togglePesertaStatus', 'ro_setOfficerOverride', 'ro_getLogs', 'ro_getPeserta', 'ro_getRoomDetail'].includes(parsed.action)) {
+              parsed.adminPin = pin;
+              opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+            } else if (pin && parsed.action === 'ro_officerCheckIn' && !isSubChecked && parsed.bypassTime) {
               parsed.adminPin = pin;
               opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
             }
             if (parsed.action === 'ro_officerCheckIn') {
               const idVal = (document.getElementById('officerIdInput')?.value || '').trim();
-              const isSub = Boolean(document.getElementById('chkSubstituteMode')?.checked);
               const reason = (document.getElementById('subReasonInput')?.value || '').trim();
+              const subOtp = (document.getElementById('subOtpInput')?.value || '').replace(/\D+/g, '').trim();
+              const subTarget = (document.getElementById('subTargetNameInput')?.value || '').trim();
               if (idVal) parsed.identifier = idVal;
-              if (isSub) {
+              if (isSubChecked) {
                 parsed.isSubstitute = true;
-                parsed.menggantikan = parsed.namaPetugas;
+                parsed.menggantikan = subTarget || parsed.namaPetugas;
                 parsed.alasan = reason;
+                parsed.substituteOtp = subOtp;
+                delete parsed.adminPin;
               }
               opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
             }
