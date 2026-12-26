@@ -11,15 +11,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; }
-    .lti-brand-stripe { height: 3px; background: linear-gradient(90deg, #065f46 0%, #065f46 65%, #e87818 65%, #e87818 100%); }
-    .ro-stat-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 14px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
-    .ro-cta-orange { background: #e87818 !important; color: #fff !important; }
-    .ro-cta-orange:hover { background: #d4690e !important; }
+    :root {
+      --lti-primary: #0f3d3e;
+      --lti-primary-dark: #0a2b2c;
+      --lti-accent: #e87818;
+      --lti-accent-hover: #d1680f;
+    }
+    body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    .lti-brand-stripe { height: 3px; background: linear-gradient(90deg, var(--lti-primary) 0%, var(--lti-primary) 65%, var(--lti-accent) 65%, var(--lti-accent) 100%); }
+    .ro-header { background: linear-gradient(135deg, var(--lti-primary) 0%, var(--lti-primary-dark) 100%) !important; }
+    .ro-stat-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(15,23,42,.05), 0 1px 2px rgba(15,23,42,.03); }
+    .ro-cta-orange { background: var(--lti-accent) !important; color: #fff !important; }
+    .ro-cta-orange:hover { background: var(--lti-accent-hover) !important; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--lti-accent); outline-offset: 2px; }
+    @media (max-width: 640px) {
+      header .max-w-5xl { padding-left: 12px !important; padding-right: 12px !important; }
+      main { padding-left: 12px !important; padding-right: 12px !important; }
+      .text-\[10px\], .text-\[11px\] { font-size: 12px !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800">
   <!-- Header -->
-  <header class="bg-emerald-900 text-white shadow-sm sticky top-0 z-30">
+  <header class="ro-header text-white shadow-sm sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="h-10 sm:h-11 px-2.5 py-1 rounded-xl bg-white flex items-center justify-center shrink-0 shadow overflow-hidden">
@@ -27,7 +41,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-base font-bold leading-tight truncate">LTI Qur'an Learning Center</h1>
-          <p class="text-[11px] text-emerald-200 truncate">Ruang Online &bull; Kenali kelas Anda dari poster acara</p>
+          <p class="text-[11px] text-teal-100/90 truncate">Ruang Online &bull; Kenali kelas Anda dari poster acara</p>
         </div>
       </div>
       <div id="modeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap">

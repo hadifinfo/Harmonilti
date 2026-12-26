@@ -1047,6 +1047,55 @@
   })();
 </script>
  <script src="https://accounts.google.com/gsi/client" async defer></script>
+<style id="lti-design-system">
+  :root {
+    --lti-primary: #0f3d3e;
+    --lti-primary-hover: #0b2f30;
+    --lti-primary-soft: #f0fdfa;
+    --lti-accent: #e87818;
+    --lti-accent-hover: #d1680f;
+    --lti-accent-soft: #fff7ed;
+    --lti-bg: #f8fafc;
+    --lti-surface: #ffffff;
+    --lti-border: #e2e8f0;
+    --lti-text: #0f172a;
+    --lti-muted: #64748b;
+    --lti-radius-card: 12px;
+    --lti-radius-btn: 8px;
+    --lti-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--lti-bg);
+    color: var(--lti-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Unified card & button polish */
+  #mainContent > * {
+    animation: ltiFadeIn 0.18s ease-out;
+  }
+  @keyframes ltiFadeIn {
+    from { opacity: 0.4; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* Subtle custom scrollbars */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  /* Accessible focus ring matching brand accent */
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--lti-accent);
+    outline-offset: 2px;
+  }
+  /* Mobile readability & touch polish */
+  @media (max-width: 640px) {
+    .text-\[10px\] { font-size: 11.5px !important; line-height: 1.35 !important; }
+    .text-\[11px\] { font-size: 12px !important; line-height: 1.4 !important; }
+    .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+  }
+</style>
 </head>
 <body data-theme="lti-logo" class="bg-slate-100 text-slate-800 antialiased">
  <!-- Login Gate Overlay -->
@@ -5206,7 +5255,7 @@
   if (iframe) {
    let html = _kpiHtmlCache || '';
    if (!html) {
-     iframe.srcdoc = '<div style="font-family:Inter,sans-serif;padding:48px;text-align:center;color:#475569;font-size:14px;">Memuat modul Laporan KPI...</div>';
+     iframe.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Portal KPI & Laporan Harian</h2><p>Menyiapkan ringkasan kinerja Yayasan LTI...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
      fetch(KPI_PORTAL_URL).then(r => {
        if (!r.ok) throw new Error('HTTP ' + r.status);
        return r.text();
@@ -7152,7 +7201,7 @@
 
    try {
     if (typeof LTI_LOGO_URI === 'string' && LTI_LOGO_URI.startsWith('data:image')) {
-     doc.addImage(LTI_LOGO_URI, 'JPEG', margin, y - 2, 16, 16, 'lti-logo-sq', 'FAST');
+     doc.addImage(LTI_LOGO_URI, 'JPEG', margin, y - 2, 34, 13, 'lti-logo-rect', 'FAST');
     }
    } catch (e) {}
 
@@ -14995,7 +15044,7 @@ async function submitAdminResetPassword(e) {
       if (_seHtmlCache) {
         frame.srcdoc = _seHtmlCache;
       } else {
-        frame.srcdoc = '<div style="font-family:Inter,sans-serif;padding:48px;text-align:center;color:#475569;font-size:14px;">Memuat modul Surat Eksternal...</div>';
+        frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
         fetch(SURAT_EKSTERNAL_URL).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
@@ -15800,7 +15849,7 @@ async function submitAdminResetPassword(e) {
       if (_mqcHtmlCache) {
         frame.srcdoc = _mqcHtmlCache;
       } else {
-        frame.srcdoc = '<div style="font-family:Inter,sans-serif;padding:48px;text-align:center;color:#475569;font-size:14px;">Memuat modul Program &amp; Pengajaran MQC...</div>';
+        frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Program & Pengajaran MQC</h2><p>Menyiapkan ruang kerja MQC Harmoni LTI...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
         fetch(MQC_PORTAL_URL).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
