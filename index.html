@@ -1383,6 +1383,7 @@
  <button type="button" onclick="openSuratFormModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f3d3e] hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
  <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Catat Surat</span>
  </button>
+ <a href="./surat_pembinaan.html" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">Edit Template Surat</a>
  </div>
  <div id="topBarUtilityControls" class="flex items-center gap-1.5 shrink-0 no-print">
   <!-- Dropdown Tema & Mode -->
@@ -8971,14 +8972,32 @@
   return `- Pelaksanaan tugas utama harian sebagai ${jabatan || 'Staf'} di divisi ${dept || 'terkait'}\n- Pencapaian target kerja dan pelaporan berkala sesuai jadwal\n- Koordinasi serta kolaborasi kerja bersama rekan satu divisi`;
  }
 
+ function getCustomSuratOverride_(key) {
+  try {
+    const raw = localStorage.getItem('lti_custom_surat_templates_v1');
+    if (!raw) return null;
+    const all = JSON.parse(raw);
+    return (all && all[key]) ? all[key] : null;
+  } catch (e) { return null; }
+}
+function applyCustomSuratOverride_(key, defObj) {
+  const ov = getCustomSuratOverride_(key);
+  if (!ov) return defObj;
+  return {
+    title: ov.title || defObj.title,
+    intro: ov.intro || defObj.intro,
+    prayer: typeof ov.prayer === 'string' ? ov.prayer : defObj.prayer,
+    closing: ov.closing || defObj.closing
+  };
+}
  function getLetterTemplate(type) {
  if (type === 'SAPAAN' || /SAPAAN|KEADAAN KERJA|CHECK[\s\-_]?IN/i.test(String(type || ''))) {
-  return {
+  return applyCustomSuratOverride_('SAPAAN', {
    title: 'SURAT SAPAAN UMUM & PENGECEKAN KEADAAN KERJA',
    intro: 'Dengan penuh rasa hormat dan kepedulian, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) melalui Divisi Sumber Daya Manusia (HRD) menyampaikan salam hangat sekaligus menyapa keadaan pekerjaan Saudara/i pada:',
    prayer: "Semoga Allah Subhanahu wa Ta'ala senantiasa melimpahkan kesehatan, keberkahan, kelancaran rezeki, serta kemudahan dalam setiap amanah yang sedang dijalankan. Aamiin ya Rabbal 'alamin.",
    closing: 'Kami sangat terbuka menerima kabar, cerita perkembangan, maupun masukan yang ingin Saudara/i sampaikan melalui balasan langsung kepada Divisi HRD. Atas waktu, dedikasi, dan kerja samanya, kami ucapkan terima kasih.'
-  };
+  });
  }
  if (type === 'KONTRAK' || String(type).toUpperCase().includes('KONTRAK') || String(type).toUpperCase().includes('PERJANJIAN KERJA')) {
   if (!String(type).toUpperCase().includes('KERJA SAMA') && !String(type).toUpperCase().includes('KEMITRAAN')) {
@@ -9007,43 +9026,43 @@
   };
  }
  if (type === 'SP3' || /\bSP[\s\-_]?3\b|PERINGATAN\s+KETIGA/i.test(String(type))) {
- return {
+ return applyCustomSuratOverride_('SP3', {
  title: 'SURAT PERINGATAN KETIGA (SP-3)',
  intro: 'Dengan hormat, berdasarkan hasil rekapitulasi dan evaluasi kedisiplinan kerja serta belum adanya perbaikan signifikan setelah Surat Peringatan Kedua (SP-2), Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) dengan ini memberikan Surat Peringatan Ketiga / Terakhir (SP-3) kepada:',
  prayer: "Kami menegaskan bahwa ini merupakan peringatan terakhir sebelum Manajemen mengambil keputusan kepegawaian sesuai peraturan yang berlaku. Semoga Allah Subhanahu wa Ta'ala membimbing langkah kita semua menuju perbaikan dan keamanahan. Aamiin ya Rabbal 'alamin.",
  closing: 'Demikian Surat Peringatan Ketiga (SP-3) ini diterbitkan untuk menjadi perhatian sangat serius dan dipatuhi sebagaimana mestinya. Atas perhatiannya, kami ucapkan terima kasih.'
- };
+ });
  }
  if (type === 'SP2' || /\bSP[\s\-_]?2\b|PERINGATAN\s+KEDUA/i.test(String(type))) {
- return {
+ return applyCustomSuratOverride_('SP2', {
  title: 'SURAT PERINGATAN KEDUA (SP-2)',
  intro: 'Dengan hormat, berdasarkan hasil rekapitulasi dan evaluasi kedisiplinan kerja serta tindak lanjut dari Surat Peringatan Pertama (SP-1) sebelumnya, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) dengan ini memberikan Surat Peringatan Kedua (SP-2) kepada:',
  prayer: "Kami mengharapkan Saudara/i segera melakukan perbaikan nyata dan konsisten terhadap kehadiran serta ketepatan waktu pada periode berikutnya. Semoga Allah Subhanahu wa Ta'ala membimbing langkah kita semua menuju kebaikan dan profesionalitas yang lebih amanah. Aamiin ya Rabbal 'alamin.",
  closing: 'Demikian Surat Peringatan Kedua (SP-2) ini diterbitkan untuk menjadi perhatian serius dan dipatuhi sebagaimana mestinya. Atas perhatiannya, kami ucapkan terima kasih.'
- };
+ });
  }
  if (type === 'SP' || String(type).includes('PERINGATAN')) {
- return {
+ return applyCustomSuratOverride_('SP', {
  title: 'SURAT PERINGATAN PERTAMA (SP-1)',
  intro: 'Dengan hormat, berdasarkan hasil rekapitulasi dan evaluasi kedisiplinan kerja, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) dengan ini memberikan Surat Peringatan Pertama (SP-1) kepada:',
  prayer: "Kami mengharapkan Saudara/i segera melakukan evaluasi diri dan perbaikan nyata terhadap kehadiran serta ketepatan waktu pada periode berikutnya. Semoga Allah Subhanahu wa Ta'ala membimbing langkah kita semua menuju kebaikan dan profesionalitas yang lebih amanah. Aamiin ya Rabbal 'alamin.",
  closing: 'Demikian Surat Peringatan Pertama (SP-1) ini diterbitkan untuk menjadi perhatian serius dan dipatuhi sebagaimana mestinya. Atas perhatiannya, kami ucapkan terima kasih.'
- };
+ });
  }
  if (type === 'PEMBINAAN' || String(type).includes('PEMBINAAN')) {
- return {
+ return applyCustomSuratOverride_('PEMBINAAN', {
  title: 'SURAT PEMBINAAN KEDISIPLINAN STAF',
  intro: 'Dengan hormat, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menyampaikan surat pembinaan dan perhatian khusus terkait kedisiplinan kehadiran kerja kepada:',
  prayer: "Kami berharap pembinaan ini menjadi momentum perbaikan bersama. Semoga Allah Subhanahu wa Ta'ala senantiasa memberikan kemudahan, kesehatan, dan keistiqamahan kepada Saudara/i dalam menjalankan amanah kerja. Aamiin ya Rabbal 'alamin.",
  closing: 'Demikian surat pembinaan ini kami sampaikan untuk menjadi perhatian bersama. Atas kesediaan dan komitmen perbaikannya, kami ucapkan terima kasih.'
- };
+ });
  }
- return {
+ return applyCustomSuratOverride_('TELADAN', {
  title: 'SURAT PENGHARGAAN & APRESIASI KINERJA',
  intro: 'Dengan penuh rasa syukur dan apresiasi, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menyampaikan penghargaan setinggi-tingginya kepada:',
  prayer: "Semoga Allah Subhanahu wa Ta'ala senantiasa melimpahkan keberkahan, kesehatan, kekuatan, serta menjadikan setiap amanah dan dedikasi Saudara/i sebagai amal jariyah yang bernilai ibadah di sisi-Nya. Aamiin ya Rabbal 'alamin.",
  closing: 'Demikian surat penghargaan ini kami sampaikan. Atas perhatian dan dedikasinya, kami ucapkan terima kasih.'
- };
+ });
  }
 
  function getLetterContext(nama, dept, title, overrides = {}) {
