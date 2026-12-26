@@ -724,9 +724,11 @@
           wrap.innerHTML = '<div class="col-span-2 text-center py-6 text-xs text-slate-500">Belum ada jadwal aktif.</div>';
           return;
         }
+        const _qsView = (new URLSearchParams(window.location.search || '').get('view') || '').toLowerCase();
+        if (_qsView === 'peserta' || _qsView === 'gratis') window._roHideEditControls = true;
         const _listPeserta = schedules.map((s, idx) => ({ s, idx })).filter(({ s }) => !window._roOnlyFree || String(s.tipeAkses || '').toLowerCase() === 'gratis');
         if (window._roOnlyFree && !_listPeserta.length) {
-          wrap.innerHTML = '<div class="col-span-full p-6 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500">Belum ada acara berstatus <strong>Gratis</strong> yang aktif saat ini. Admin dapat mengubah Tipe Akses menjadi <strong>Gratis</strong> lewat menu <em>Edit Banner &amp; Link</em>.</div>';
+          wrap.innerHTML = '<div class="col-span-full p-6 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500">Belum ada acara berstatus <strong>Gratis</strong> yang aktif saat ini. Silakan hubungi panitia untuk informasi jadwal berikutnya.</div>';
           return;
         }
         wrap.innerHTML = _listPeserta.map(({ s, idx }) => `
@@ -743,10 +745,10 @@
                       : '<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9.5px] font-semibold shrink-0">Terdaftar</span>'}
                     <span class="text-[11px] text-slate-500 truncate">${esc(s.progress || '-')}</span>
                   </div>
-                  <button type="button" data-edit-banner="${idx}" title="Edit Banner, Judul & Link Meeting" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 text-[10px] font-semibold transition shrink-0">
+                  ${window._roHideEditControls ? '' : `<button type="button" data-edit-banner="${idx}" title="Edit Banner, Judul & Link Meeting" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 text-[10px] font-semibold transition shrink-0">
                     <i data-lucide="settings-2" class="w-3 h-3"></i>
                     <span>Edit Banner &amp; Link</span>
-                  </button>
+                  </button>`}
                 </div>
               </div>
             </div>
@@ -1669,7 +1671,7 @@
 
       document.getElementById('pesertaCards').addEventListener('click', e => {
         const be = e.target.closest('[data-edit-banner]');
-        if (be) {
+        if (be && !window._roHideEditControls) {
           e.stopPropagation();
           openBannerModal(Number(be.dataset.editBanner));
         }
@@ -2052,6 +2054,7 @@
       }
 
       if (view === 'peserta' || view === 'gratis') {
+        window._roHideEditControls = true;
         if (view === 'gratis') window._roOnlyFree = true;
         const navBar = document.getElementById('roTabNavBar');
         if (navBar) navBar.classList.add('hidden');
