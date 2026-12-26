@@ -1096,6 +1096,12 @@
     .overflow-x-auto { -webkit-overflow-scrolling: touch; }
   }
 </style>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f3d3e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LTI Layanan" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 </head>
 <body data-theme="lti-logo" class="bg-slate-100 text-slate-800 antialiased">
  <!-- Login Gate Overlay -->
@@ -16376,5 +16382,12 @@ async function submitAdminResetPassword(e) {
 })();
 </script>
 
+<script>
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
 </body>
 </html>

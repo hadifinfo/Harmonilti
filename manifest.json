@@ -1,0 +1,26 @@
+{
+  "name": "Pusat Layanan Yayasan LTI",
+  "short_name": "LTI Layanan",
+  "description": "Portal terpadu SDM, Absensi, KPI, Surat Pembinaan & Eksternal, MQC, dan Ruang Online Yayasan LTI.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0f3d3e",
+  "background_color": "#f8fafc",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
