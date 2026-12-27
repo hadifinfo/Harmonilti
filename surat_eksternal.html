@@ -870,6 +870,51 @@
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jabatan Penandatangan</label>
             <input id="genSignerRole" type="text" value="Manajer Pengembangan SDM Yayasan Tarbiyyah Islamiyyah" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
           </div>
+                    <div id="kpkDurationSalaryPanel" class="hidden sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-teal-900">Pengaturan Masa Akad &amp; Simulasi Upah/Bonus (Otomatis)</div>
+              <span id="kpkPeriodePreview" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Lama Perjanjian</label>
+                <select id="kpkDurasiBulan" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-600/30">
+                  <option value="3" selected>3 Bulan</option>
+                  <option value="6">6 Bulan</option>
+                  <option value="12">12 Bulan (1 Tahun)</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 flex items-end">
+                <p class="text-[11px] text-slate-600 leading-snug">Tanggal berakhir otomatis dihitung dari <strong>Tanggal Surat</strong> sesuai lama perjanjian yang dipilih.</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t border-teal-200/70">
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Gaji Pokok (Rp)</label>
+                <input id="kpkGapok" type="number" min="0" step="50000" value="2500000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Tunj. Operasional (Rp)</label>
+                <input id="kpkTunjOps" type="number" min="0" step="50000" value="0" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Tunj. Performa (Rp)</label>
+                <input id="kpkTunjPerf" type="number" min="0" step="50000" value="0" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Simulasi Lembur (Rp)</label>
+                <input id="kpkLembur" type="number" min="0" step="25000" value="250000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Simulasi Bonus (Rp)</label>
+                <input id="kpkBonus" type="number" min="0" step="25000" value="250000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-teal-900 mb-0.5">Total THP (Otomatis)</label>
+                <div id="kpkThpTotal" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-teal-300 bg-white text-right font-mono font-bold text-teal-900">Rp 3.000.000</div>
+              </div>
+            </div>
+          </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Isi Tambahan / Rincian Pokok</label>
             <textarea id="genBodyCustom" rows="4" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" placeholder="Rincian khusus yang ingin dimasukkan ke badan surat..."></textarea>
@@ -2110,8 +2155,61 @@
       return { htmlOut, nomor, ref, divisi, bulan, tahun, perihal, tujuan };
     }
 
+    function formatRpId_(n) {
+      const v = Math.max(0, Math.round(Number(n) || 0));
+      return v.toLocaleString('id-ID');
+    }
+    function calcKpkEndDateId_(startIso, months) {
+      if (!startIso) return '[Tanggal Berakhir]';
+      const parts = String(startIso).split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return '[Tanggal Berakhir]';
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      d.setMonth(d.getMonth() + (Number(months) || 3));
+      const bln = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      return `${d.getDate()} ${bln[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    function getKpkLiveValues_() {
+      const tgl = (document.getElementById('genTanggal') || {}).value || '';
+      const durasi = Number((document.getElementById('kpkDurasiBulan') || {}).value || 3);
+      const gapok = Number((document.getElementById('kpkGapok') || {}).value || 0);
+      const tunjOps = Number((document.getElementById('kpkTunjOps') || {}).value || 0);
+      const tunjPerf = Number((document.getElementById('kpkTunjPerf') || {}).value || 0);
+      const lembur = Number((document.getElementById('kpkLembur') || {}).value || 0);
+      const bonus = Number((document.getElementById('kpkBonus') || {}).value || 0);
+      const total = gapok + tunjOps + tunjPerf + lembur + bonus;
+      const tglBerakhir = calcKpkEndDateId_(tgl, durasi);
+      const tglMulaiId = tgl ? calcKpkEndDateId_(tgl, 0) : '-';
+      const prevEl = document.getElementById('kpkPeriodePreview');
+      if (prevEl) prevEl.textContent = `${tglMulaiId} s.d. ${tglBerakhir}`;
+      const totEl = document.getElementById('kpkThpTotal');
+      if (totEl) totEl.textContent = 'Rp ' + formatRpId_(total);
+      return { durasi, tglBerakhir, gapok, tunjOps, tunjPerf, lembur, bonus, total };
+    }
+    function toggleKpkPanel_() {
+      const panel = document.getElementById('kpkDurationSalaryPanel');
+      const jenis = (document.getElementById('genJenis') || {}).value || '';
+      if (!panel) return;
+      const show = (jenis === 'KPK_PKP' || jenis === 'KPK_PKK');
+      panel.classList.toggle('hidden', !show);
+      if (show) getKpkLiveValues_();
+    }
+
     function updateGeneratorPreview() {
-      const { htmlOut } = buildLetterText();
+      toggleKpkPanel_();
+      let { htmlOut } = buildLetterText();
+      const jenisNow = (document.getElementById('genJenis') || {}).value || '';
+      if (jenisNow === 'KPK_PKP' || jenisNow === 'KPK_PKK') {
+        const kv = getKpkLiveValues_();
+        htmlOut = htmlOut
+          .replaceAll('[Jumlah Bulan]', String(kv.durasi))
+          .replaceAll('[Tanggal Berakhir]', escapeHtml(kv.tglBerakhir))
+          .replaceAll('[Nominal Gaji Pokok]', formatRpId_(kv.gapok))
+          .replaceAll('[Simulasi Lembur]', formatRpId_(kv.lembur))
+          .replaceAll('[Simulasi Bonus]', formatRpId_(kv.bonus))
+          .replaceAll('[Total THP]', formatRpId_(kv.total))
+          .replace(/(Tunjangan Operasional \(Komunikasi \+ Transportasi\)\*<\/td>\s*<td[^>]*>)0(<\/td>)/, `$1${formatRpId_(kv.tunjOps)}$2`)
+          .replace(/(Tunjangan Performa<\/td>\s*<td[^>]*>)0(<\/td>)/, `$1${formatRpId_(kv.tunjPerf)}$2`);
+      }
       document.getElementById('previewContent').innerHTML = htmlOut;
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
       if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
@@ -3285,6 +3383,15 @@
     }
 
     async function syncDeleteRecord_(rec) {
+      try {
+        if (window.parent && window.parent !== window && rec && (rec.nomor || rec.noUrut)) {
+          window.parent.postMessage({
+            type: 'LTI_SYNC_DELETE_SURAT_AGENDA',
+            nomor: String(rec.nomor || '').trim(),
+            noUrut: String(rec.noUrut || '').trim()
+          }, '*');
+        }
+      } catch (e) {}
       const cfg = getSyncCfg();
       if (!cfg.auto || !isValidAppsScriptUrl(cfg.url) || !cfg.token) return;
       try {
@@ -3933,5 +4040,17 @@
       });
     })();
   </script>
+
+<script>
+(function() {
+  ['kpkDurasiBulan','kpkGapok','kpkTunjOps','kpkTunjPerf','kpkLembur','kpkBonus','genTanggal','genJenis'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function() { if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview(); });
+    el.addEventListener('change', function() { if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview(); });
+  });
+  setTimeout(function() { if (typeof toggleKpkPanel_ === 'function') toggleKpkPanel_(); }, 200);
+})();
+</script>
 </body>
 </html>

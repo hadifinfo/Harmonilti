@@ -1,14 +1,14 @@
 {
-  "id": "./",
-  "name": "Pusat Layanan Yayasan LTI",
-  "short_name": "LTI Layanan",
-  "description": "Portal terpadu SDM, Absensi, KPI, Surat Pembinaan & Eksternal, MQC, dan Ruang Online Yayasan LTI.",
-  "start_url": "./",
-  "scope": "./",
+  "id": "https://insanlti.web.id/",
+  "name": "Harmoni LTI — InsanLTI (GH)",
+  "short_name": "LTI Insan",
+  "description": "Portal terpadu SDM, Absensi, KPI, Surat, MQC, dan Ruang Online Yayasan LTI (insanlti.web.id).",
+  "start_url": "https://insanlti.web.id/",
+  "scope": "https://insanlti.web.id/",
   "display": "standalone",
   "orientation": "any",
   "theme_color": "#0f3d3e",
-  "background_color": "#f8fafc",
+  "background_color": "#e9eef2",
   "lang": "id",
   "icons": [
     {

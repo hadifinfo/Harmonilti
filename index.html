@@ -13808,6 +13808,30 @@ function applyCustomSuratOverride_(key, defObj) {
    resetIdleTimer(false);
    return;
   }
+  if (ev.data.type === 'LTI_SYNC_DELETE_SURAT_AGENDA') {
+   try {
+    const nomorDel = String(ev.data.nomor || '').trim().toLowerCase();
+    if (nomorDel) {
+     const allRecs = loadSuratRecords();
+     const matched = allRecs.filter(r => r && String(r.nomor || '').trim().toLowerCase() === nomorDel);
+     if (matched.length > 0) {
+      const next = allRecs.filter(r => !r || String(r.nomor || '').trim().toLowerCase() !== nomorDel);
+      saveSuratRecords(next);
+      matched.forEach(m => {
+       if (isValidGasUrl(state.gasSuratUrl) && m.id) {
+        postToGAS({ action: 'delete', id: m.id }, { silent: true });
+       }
+      });
+      if (typeof logAdminActivity === 'function') {
+       logAdminActivity('Surat', 'Hapus otomatis Agenda SDM', `Surat No. ${ev.data.nomor} ikut terhapus saat dibatalkan dari Indeks Nomor Surat.`);
+      }
+      if (typeof showToast === 'function') showToast(`Agenda Surat SDM: ${ev.data.nomor} ikut dihapus.`);
+      if (typeof render === 'function') render();
+     }
+    }
+   } catch (err) {}
+   return;
+  }
   if (ev.data.type === 'LTI_SYNC_NEW_SURAT_AGENDA' && ev.data.record) {
    try {
     const rec = ev.data.record;
