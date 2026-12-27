@@ -1150,7 +1150,7 @@
           </div>
           <div id="formKontrakPanel" class="hidden col-span-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (Tersinkron ke Pop-up)</div>
+              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v12 • Tersinkron ke Pop-up)</div>
               <span id="formKontrakPreview" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -3522,6 +3522,12 @@
         try {
           window.__seKontrakCache = window.__seKontrakCache || {};
           window.__seKontrakCache[km.nomor.toLowerCase()] = km;
+          const _ck = 'lti_kontrak_cache_v1';
+          const _arr = JSON.parse(localStorage.getItem(_ck) || '[]');
+          const _idx = Array.isArray(_arr) ? _arr.findIndex(x => String((x && x.nomor) || '').trim().toLowerCase() === km.nomor.toLowerCase()) : -1;
+          if (_idx >= 0) _arr[_idx] = Object.assign({}, _arr[_idx], km);
+          else if (Array.isArray(_arr)) _arr.push(km);
+          localStorage.setItem(_ck, JSON.stringify(_arr));
         } catch (e) {}
         return km;
       }
@@ -4354,10 +4360,9 @@
     var isTetap = /tetap|pkt/.test(txt);
     var isKontrak = /kontrak|pkk|1 tahun/.test(txt);
     var defaultDur = isTetap ? '0' : (/1 tahun|12/.test(txt) ? '12' : '3');
-    var defaultStart = record.tahun ? (String(record.tahun).replace(/\.0$/, '') + '-' + String(romanToMonth(record.bulan)).padStart(2, '0') + '-01') : '';
-    var startVal = cached ? (toIsoDate_(cached.tglMulai) || defaultStart) : defaultStart;
+    var startVal = cached ? toIsoDate_(cached.tglMulai) : '';
     var durVal = cached && cached.durasi !== undefined ? String(cached.durasi) : defaultDur;
-    var endVal = cached ? (toIsoDate_(cached.tglBerakhir) || calcEndIso_(startVal, durVal)) : calcEndIso_(startVal, durVal);
+    var endVal = cached ? (toIsoDate_(cached.tglBerakhir) || calcEndIso_(startVal, durVal)) : '';
 
     document.getElementById('formKontrakStatus').value = cached ? (cached.status || 'Aktif') : (isTetap ? 'Diangkat Tetap' : 'Perlu Cek');
     document.getElementById('formKontrakJenis').value = cached ? (cached.jenis || 'PKP') : (isTetap ? 'PKT' : (isKontrak ? 'PKK' : 'PKP'));
