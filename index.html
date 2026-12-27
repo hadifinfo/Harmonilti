@@ -16545,10 +16545,14 @@ async function submitAdminResetPassword(e) {
 
   function getSeSyncCfg_() {
     try {
-      var raw = localStorage.getItem('lti_surat_eksternal_sync_v1') || localStorage.getItem('se_sync_cfg') || '';
-      if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      return (parsed && parsed.url) ? parsed : null;
+      var raw = localStorage.getItem('lti_sync_cfg_v1') || localStorage.getItem('lti_surat_eksternal_sync_v1') || localStorage.getItem('se_sync_cfg') || '';
+      var parsed = raw ? JSON.parse(raw) : {};
+      var tok = '';
+      try { tok = sessionStorage.getItem('lti_sync_tok_session_v1') || ''; } catch (e2) {}
+      if (!tok) { try { tok = localStorage.getItem('lti_sync_tok_local_v1') || ''; } catch (e3) {} }
+      if (!tok && parsed && parsed.token) tok = parsed.token;
+      var url = (parsed && parsed.url) || 'https://script.google.com/macros/s/AKfycbw0409D_1FeJC_c4eKBTFxdJ4VDtRYkky0VMJWpsYXWnyO3Ws3qRCVq94yJOJZBmW06-g/exec';
+      return { url: url, token: tok };
     } catch (e) { return null; }
   }
 
@@ -16565,9 +16569,12 @@ async function submitAdminResetPassword(e) {
           KONTRAK_ITEMS = data.items;
           saveKontrakCache();
           renderKontrakWidget();
-          if (sub) sub.textContent = 'Tersinkron Live (' + data.items.length + ' baris)';
+          var nowLbl = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          if (sub) sub.textContent = 'Tersinkron Live (' + data.items.length + ' baris • ' + nowLbl + ')';
+        } else if (data && data.error) {
+          if (sub) sub.textContent = 'Belum live: ' + String(data.error).slice(0, 60);
         } else {
-          if (sub) sub.textContent = 'Monitoring_Kontrak (deploy Apps Script baru untuk live)';
+          if (sub) sub.textContent = 'Monitoring_Kontrak (periksa token di menu Sync Surat)';
         }
       })
       .catch(function() {
@@ -16615,7 +16622,11 @@ async function submitAdminResetPassword(e) {
       setTimeout(function() { popup.classList.remove('hidden'); }, 900);
     }
 
-    fabBtn.addEventListener('click', function() { popup.classList.toggle('hidden'); });
+    fabBtn.addEventListener('click', function() {
+      var willOpen = popup.classList.contains('hidden');
+      popup.classList.toggle('hidden');
+      if (willOpen) fetchKontrakLive_();
+    });
     closeBtn.addEventListener('click', function() { popup.classList.add('hidden'); });
     snoozeBtn.addEventListener('click', function() {
       try { localStorage.setItem(SNOOZE_KEY, todayIso); } catch (e) {}
@@ -16623,7 +16634,9 @@ async function submitAdminResetPassword(e) {
     });
     var refBtn = document.getElementById('ltiKontrakRefreshBtn');
     if (refBtn) refBtn.addEventListener('click', fetchKontrakLive_);
-    setTimeout(fetchKontrakLive_, 1400);
+    setTimeout(fetchKontrakLive_, 1200);
+    setInterval(function() { if (!document.hidden) fetchKontrakLive_(); }, 60000);
+    document.addEventListener('visibilitychange', function() { if (!document.hidden) fetchKontrakLive_(); });
     simBtn.addEventListener('click', function() {
       simMode = !simMode;
       renderKontrakWidget();
