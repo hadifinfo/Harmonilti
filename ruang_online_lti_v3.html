@@ -509,7 +509,7 @@
       // Data sampel nyata dari "02. Laporan Kegiatan Daurah Harian - 2026" -> Daurah Calender S4:AC10
       const DEMO_SCHEDULES = [
         { kunciSesi: '18-12-2026_20:00_JZ-B32', tanggal: '18-12-2026', hari: 'Jumat', jam: '20:00', idDaurah: 'JZ B32', judulAcara: 'Al-Jazariyyah Batch 32', bannerUrl: '', speaker: 'Syaikh Muhammad Husain', interpreter: 'Ust. Syakir', operator: 'Ayu', status: 'Ongoing', progress: '8 dari 16 (50%)', platform: 'Zoom', hasLink: true },
-        { kunciSesi: '19-12-2026_16:00_WB-AFM2', tanggal: '19-12-2026', hari: 'Sabtu', jam: '16:00', idDaurah: 'WB AFM2', judulAcara: 'Kelas Al-Fatihah Muslimah 2', bannerUrl: '', speaker: 'Ustzh. Mirawati', interpreter: '-', operator: 'Ajeng', status: 'Recruitment', progress: '0 dari', platform: 'Zoom', hasLink: true, tipeAkses: 'Gratis' },
+        { kunciSesi: '27-03-2027_16:00_WB-AFM2', tanggal: '27-03-2027', hari: 'Sabtu', jam: '16:00', idDaurah: 'WB AFM2', judulAcara: 'Contoh Acara Gratis (Akan Hadir)', bannerUrl: './banner-contoh-gratis.jpg', speaker: 'Akan Diinfokan', interpreter: '-', operator: 'Ajeng', status: 'Ongoing', progress: 'Contoh Tampilan • Belum Resmi', platform: 'Zoom', hasLink: true, tipeAkses: 'Gratis', isContohPreview: true },
         { kunciSesi: '19-12-2026_20:00_JZM-B19', tanggal: '19-12-2026', hari: 'Sabtu', jam: '20:00', idDaurah: 'JZM B19', judulAcara: 'Al-Jazariyyah Muslimah Batch 19', bannerUrl: '', speaker: 'Syaikhah Ala Nabil', interpreter: 'Ustz. Hanif', operator: 'Sinta', status: 'Ongoing', progress: '14 dari 16 (88%)', platform: 'Zoom', hasLink: true },
         { kunciSesi: '19-12-2026_20:00_TF-B37', tanggal: '19-12-2026', hari: 'Sabtu', jam: '20:00', idDaurah: 'TF B37', judulAcara: 'Tuhfatul Athfal Batch 37', bannerUrl: '', speaker: 'Syaikh Muhammad Husain', interpreter: 'Ust. Hilmi', operator: 'Sinta', status: 'Ongoing', progress: '2 dari 12 (17%)', platform: 'Zoom', hasLink: true },
         { kunciSesi: '20-12-2026_20:00_TFM-B25', tanggal: '20-12-2026', hari: 'Ahad', jam: '20:00', idDaurah: 'TFM B25', judulAcara: 'Tuhfatul Athfal Muslimah Batch 25', bannerUrl: '', speaker: 'Syaikhah Ala Nabil', interpreter: 'Ust. Erma', operator: 'Ajeng', status: 'Ongoing', progress: '6 dari 12 (50%)', platform: 'Google Meet', hasLink: true },
@@ -650,7 +650,28 @@
           const resp = await fetch(getApiUrl() + '?action=ro_getSchedule');
           const data = await resp.json();
           if (data && data.ok && Array.isArray(data.schedules)) {
-            schedules = data.schedules;
+            schedules = data.schedules.slice();
+            const _hasFreePreview = schedules.some(s => String(s.idDaurah || '').trim().toUpperCase() === 'WB AFM2');
+            if (!_hasFreePreview) {
+              schedules.unshift({
+                kunciSesi: '27-03-2027_16:00_WB-AFM2',
+                tanggal: '27-03-2027',
+                hari: 'Sabtu',
+                jam: '16:00',
+                idDaurah: 'WB AFM2',
+                judulAcara: 'Contoh Acara Gratis (Akan Hadir)',
+                bannerUrl: './banner-contoh-gratis.jpg',
+                speaker: 'Akan Diinfokan',
+                interpreter: '-',
+                operator: 'Ajeng',
+                status: 'Ongoing',
+                progress: 'Contoh Tampilan • Belum Resmi',
+                platform: 'Zoom',
+                hasLink: false,
+                tipeAkses: 'Gratis',
+                isContohPreview: true
+              });
+            }
             toast('Jadwal berhasil dimuat dari Google Sheet.');
           } else {
             toast((data && data.error) || 'Gagal memuat jadwal.', 'err');
@@ -755,6 +776,9 @@
           .map((s, idx) => ({ s, idx, _ts: _parseSessMs(s) }))
           .filter(({ s }) => !window._roOnlyFree || String(s.tipeAkses || '').toLowerCase() === 'gratis')
           .sort((a, b) => {
+            const aPin = (a.s.isContohPreview || String(a.s.idDaurah || '').trim().toUpperCase() === 'WB AFM2') ? 1 : 0;
+            const bPin = (b.s.isContohPreview || String(b.s.idDaurah || '').trim().toUpperCase() === 'WB AFM2') ? 1 : 0;
+            if (aPin !== bPin) return bPin - aPin;
             const aValid = Number.isFinite(a._ts);
             const bValid = Number.isFinite(b._ts);
             if (!aValid && !bValid) return 0;
@@ -779,9 +803,11 @@
                 <div class="text-[11px] text-slate-600">${esc(s.hari)}, ${esc(s.tanggal)} &bull; <strong>${esc(s.jam)} WIB</strong> &bull; ${esc(s.platform || 'Zoom')}</div>
                 <div class="flex items-center justify-between gap-2 pt-0.5">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    ${String(s.tipeAkses || '').toLowerCase() === 'gratis'
-                      ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9.5px] font-bold shrink-0">GRATIS</span>'
-                      : '<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9.5px] font-semibold shrink-0">Terdaftar</span>'}
+                    ${(s.isContohPreview || String(s.idDaurah || '').trim().toUpperCase() === 'WB AFM2')
+                      ? '<span class="px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[9.5px] font-bold shrink-0">CONTOH ACARA &bull; GRATIS</span>'
+                      : (String(s.tipeAkses || '').toLowerCase() === 'gratis'
+                          ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9.5px] font-bold shrink-0">GRATIS</span>'
+                          : '<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9.5px] font-semibold shrink-0">Terdaftar</span>')}
                     <span class="text-[11px] text-slate-500 truncate">${esc(s.progress || '-')}</span>
                   </div>
                   ${window._roHideEditControls ? '' : `<button type="button" data-edit-banner="${idx}" title="Edit Banner, Judul & Link Meeting" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 text-[10px] font-semibold transition shrink-0">
