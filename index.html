@@ -5106,13 +5106,6 @@
  const KPI_PORTAL_STORAGE_KEY = 'lti_kpi_portal_live_v2';
  const KPI_PORTAL_URL = "./kpi_portal.html"; let _kpiHtmlCache = "";
 
- function getDecodedKpiPortalHtml() {
-  const binary = atob(KPI_PORTAL_B64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder('utf-8').decode(bytes);
- }
-
  function ensureKpiLaporanData() {
   try {
    const raw = localStorage.getItem(KPI_PORTAL_STORAGE_KEY);
@@ -12737,7 +12730,7 @@ function applyCustomSuratOverride_(key, defObj) {
 
  function buildInboxWaNotifUrl(emp, surat) {
   const waNum = resolveEmployeeWaForInbox(emp);
-  const siteLink = 'https://www.harmonilti.my.id/';
+  const siteLink = 'https://insanlti.web.id/';
   const msg = [
    "Assalamu'alaikum Warahmatullahi Wabarakatuh,",
    '',

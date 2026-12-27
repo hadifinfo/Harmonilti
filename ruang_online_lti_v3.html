@@ -63,7 +63,7 @@
         </div>
       </div>
       <div id="modeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap">
-        Mode Uji Coba
+        Menghubungkan…
       </div>
     </div>
     <div class="lti-brand-stripe"></div>
@@ -535,11 +535,7 @@
       ];
 
       // Peserta demo untuk uji coba (+628 dan 08)
-      const DEMO_PESERTA = [
-        { idDaurah: 'JZ B32', nama: 'Ahmad Fauzi', email: 'ahmad@ltiquran.com', wa: '081234567890' },
-        { idDaurah: 'JZM B19', nama: 'Siti Aisyah', email: 'aisyah@ltiquran.com', wa: '+6281398765432' },
-        { idDaurah: 'TF B37', nama: 'Budi Santoso', email: 'budi@ltiquran.com', wa: '085211223344' }
-      ];
+      const DEMO_PESERTA = [];
 
       let schedules = DEMO_SCHEDULES.slice();
       let selectedPesertaSchedule = null;
@@ -647,7 +643,7 @@
           b.textContent = 'Terhubung Live';
           b.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 whitespace-nowrap';
         } else {
-          b.textContent = 'Mode Uji Coba';
+          b.textContent = 'Offline / Cek Koneksi';
           b.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap';
         }
       }
@@ -894,7 +890,7 @@
         document.getElementById('pvResultBox').classList.add('hidden');
         const demoUser = DEMO_PESERTA.find(p => p.idDaurah === s.idDaurah);
         document.getElementById('pvDemoHint').textContent = !isLive() && demoUser
-          ? `Uji coba cepat untuk ${s.idDaurah}: ketik "${demoUser.email}" atau "${demoUser.wa}" (bisa pakai 08 / +628).`
+          ? ` (bisa pakai 08 / +628).`
           : '';
         document.getElementById('pesertaVerifyCard').classList.remove('hidden');
         document.getElementById('pesertaVerifyCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -945,7 +941,7 @@
                 <a href="https://zoom.us/join" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto sm:min-w-[260px] inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg sm:text-xl font-extrabold shadow-lg shadow-emerald-700/25 transition">Buka ${esc(s.platform || 'Zoom')}</a>
               </div>
               <div class="text-base sm:text-lg font-extrabold text-emerald-900">Kehadiran tercatat! Selamat datang, ${esc(found.nama)}.</div>
-              <div class="text-xs text-slate-700">Passcode ruang (contoh uji coba): <code class="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-bold text-slate-900">LTI2026</code></div>
+              <div class="text-xs text-slate-700">Passcode ruang: <code class="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-bold text-slate-900">LTI2026</code></div>
             `;
             box.classList.remove('hidden');
             toast(`Absen peserta ${found.nama} berhasil dicatat.`);
@@ -1286,7 +1282,7 @@
         document.getElementById('mqcCountBadge').textContent = `${mqc.length} laporan`;
         const mw = document.getElementById('mqcSummaryTable');
         if (!mqc.length) {
-          mw.innerHTML = '<div class="text-xs text-slate-500 py-3">Belum ada draf laporan uji coba. Coba masuk sebagai <strong>Sinta</strong> di <code>JZM B19</code> lalu <code>TF B37</code> pada tab Pintu Petugas!</div>';
+          mw.innerHTML = '<div class="text-xs text-slate-500 py-3">Belum ada draf laporan MQC. <code>TF B37</code> pada tab Pintu Petugas!</div>';
         } else {
           mw.innerHTML = `<table class="w-full text-[11px] border-collapse">
             <thead><tr class="bg-emerald-50 text-emerald-900 text-left">
@@ -1436,7 +1432,7 @@
               email: p.email,
               noWa: p.wa,
               status: p.status || 'Aktif',
-              catatan: p.catatan || 'Data sampel mode uji coba',
+              catatan: p.catatan || 'Data belum tersinkron',
               totalHadir: matched.length,
               lastCheckIn: matched.length ? matched[0].timestamp : ''
             };
@@ -1608,7 +1604,7 @@
             const idxDemo = Number(item.rowNumber) - 2;
             if (DEMO_PESERTA[idxDemo]) DEMO_PESERTA[idxDemo].status = nextStatus;
             await loadPesertaList();
-            toast(`Status ${item.nama} diubah menjadi ${nextStatus} (Mode Uji Coba).`);
+            toast(`Status ${item.nama} diubah menjadi ${nextStatus} (Mode Offline).`);
             return;
           }
           bToggle.disabled = true;
@@ -1664,7 +1660,7 @@
             }
             closePesertaModal();
             await loadPesertaList();
-            toast(`Peserta ${nama} disimpan (Mode Uji Coba).`);
+            toast(`Peserta ${nama} disimpan (Mode Offline).`);
             return;
           }
           const resp = await fetch(getApiUrl(), {
