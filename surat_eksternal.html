@@ -1191,6 +1191,7 @@
                   <button id="btnAutoCalcBerakhir" type="button" class="text-[10px] font-semibold text-teal-700 hover:underline">Hitung Otomatis</button>
                 </div>
                 <input id="formKontrakBerakhir" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-teal-300 bg-white font-mono focus:border-teal-600 focus:outline-none" />
+                <p id="formKontrakBerakhirHint" class="hidden text-[10px] text-slate-500 mt-1">Dinonaktifkan otomatis karena status Karyawan Tetap / Selesai. Ubah Status Karyawan ke <b>Kontrak / Percobaan Aktif</b> untuk mengisi &amp; menghitung otomatis.</p>
               </div>
             </div>
           </div>
@@ -4333,13 +4334,25 @@
     var dur = Number((document.getElementById('formKontrakDurasi') || {}).value || 0);
     var endEl = document.getElementById('formKontrakBerakhir');
     var prev = document.getElementById('formKontrakPreview');
+    var hintEl = document.getElementById('formKontrakBerakhirHint');
+    var durEl = document.getElementById('formKontrakDurasi');
+    if (durEl && (st === 'Diangkat Tetap' || st === 'Selesai')) {
+      durEl.value = '0';
+      dur = 0;
+    }
     if (endEl) {
       if (st === 'Diangkat Tetap' || st === 'Selesai') {
         endEl.disabled = true;
         endEl.value = '';
+        endEl.classList.add('opacity-60', 'cursor-not-allowed', 'bg-slate-100');
+        endEl.classList.remove('bg-white');
+        if (hintEl) hintEl.classList.remove('hidden');
       } else {
         endEl.disabled = false;
-        if (autoFillEnd) {
+        endEl.classList.remove('opacity-60', 'cursor-not-allowed', 'bg-slate-100');
+        endEl.classList.add('bg-white');
+        if (hintEl) hintEl.classList.add('hidden');
+        if ((autoFillEnd || !endEl.value) && mul && dur > 0) {
           var calc = calcEndIso_(mul, dur);
           if (calc) endEl.value = calc;
         }
@@ -4396,11 +4409,27 @@
     var el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('change', function() {
-      if (id === 'formKontrakStatus' && el.value === 'Diangkat Tetap') {
-        document.getElementById('formKontrakJenis').value = 'PKT';
-        document.getElementById('formKontrakDurasi').value = '0';
+      var stEl = document.getElementById('formKontrakStatus');
+      var jnEl = document.getElementById('formKontrakJenis');
+      var durEl2 = document.getElementById('formKontrakDurasi');
+      if (id === 'formKontrakStatus') {
+        if (el.value === 'Diangkat Tetap') {
+          if (jnEl) jnEl.value = 'PKT';
+          if (durEl2) durEl2.value = '0';
+        } else if ((el.value === 'Aktif' || el.value === 'Perlu Cek') && durEl2 && durEl2.value === '0') {
+          durEl2.value = (jnEl && jnEl.value === 'PKK') ? '12' : '3';
+          if (jnEl && jnEl.value === 'PKT') jnEl.value = 'PKP';
+        }
+      } else if (id === 'formKontrakJenis') {
+        if (el.value === 'PKT') {
+          if (stEl) stEl.value = 'Diangkat Tetap';
+          if (durEl2) durEl2.value = '0';
+        } else {
+          if (stEl && stEl.value === 'Diangkat Tetap') stEl.value = 'Aktif';
+          if (durEl2 && durEl2.value === '0') durEl2.value = (el.value === 'PKK') ? '12' : '3';
+        }
       }
-      var autoEnd = (id === 'formKontrakMulai' || id === 'formKontrakDurasi');
+      var autoEnd = (id === 'formKontrakMulai' || id === 'formKontrakDurasi' || id === 'formKontrakStatus' || id === 'formKontrakJenis');
       if (id === 'formJenis') toggleEditKontrakPanel_();
       else updateFormKontrakPreview_(autoEnd);
     });
