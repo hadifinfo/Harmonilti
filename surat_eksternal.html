@@ -1160,7 +1160,7 @@
         </div>
           <div id="formKontrakPanel" class="hidden rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v15 • Tersinkron ke Pop-up)</div>
+              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v16 • Tersinkron ke Pop-up)</div>
               <span id="formKontrakPreview" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -2414,6 +2414,9 @@
       const _kpw = document.getElementById('kontrakProgressWrap'); if (_kpw) _kpw.classList.add('hidden');
       const _kim = document.getElementById('kontrakInlineMsg'); if (_kim) { _kim.className = 'hidden'; _kim.textContent = ''; }
       const _fpw = document.getElementById('formProgressWrap'); if (_fpw) _fpw.classList.add('hidden');
+      const _ftrOpen = document.getElementById('letterModalFooter');
+      if (_ftrOpen) _ftrOpen.classList.remove('hidden');
+      if (!record && typeof toggleEditKontrakPanel_ === 'function') toggleEditKontrakPanel_();
       document.getElementById('letterModal').classList.remove('hidden');
     }
 
@@ -4516,7 +4519,7 @@
     var isKpk = val.indexOf('KPK') === 0;
     panel.classList.toggle('hidden', !isKpk);
     var _ftr = document.getElementById('letterModalFooter');
-    if (_ftr) _ftr.classList.toggle('hidden', isKpk);
+    if (_ftr) _ftr.classList.remove('hidden');
     updateFormKontrakPreview_(false);
   }
 
