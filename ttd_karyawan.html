@@ -267,8 +267,13 @@
       <div id="statusMsg" class="msg"></div>
 
       <div id="doneActions" class="done-actions">
+        <div style="border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;padding:10px;text-align:center;">
+          <img id="sigResultPreview" src="" alt="Hasil Tanda Tangan" style="max-height:110px;max-width:100%;object-fit:contain;background:#ffffff;border:1px dashed #94a3b8;border-radius:8px;padding:6px;" />
+          <div style="font-size:11px;color:#475569;margin-top:6px;line-height:1.4;">Jika tombol Unduh tidak merespons di browser bawaan WhatsApp, <b>tekan tahan gambar di atas → Simpan gambar</b>, atau tekan <b>Bagikan File TTD</b> di bawah.</div>
+        </div>
+        <button id="btnShareFile" type="button" class="btn-primary" style="display:none;">Bagikan File TTD ke WhatsApp</button>
         <button id="btnDownloadPng" type="button" class="btn-outline">Unduh Gambar TTD (PNG Transparan)</button>
-        <a id="btnShareWa" href="#" target="_blank" rel="noopener" class="btn-link btn-wa">Konfirmasi ke HRD via WhatsApp</a>
+        <a id="btnShareWa" href="#" target="_blank" rel="noopener" class="btn-link btn-wa">Konfirmasi Teks ke HRD via WhatsApp</a>
       </div>
     </div>
 
@@ -408,6 +413,9 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       hasInk = false;
       lastPng = '';
+      lastBlob = null;
+      var pi = document.getElementById('sigResultPreview'); if (pi) pi.src = '';
+      if (btnShareFile) btnShareFile.style.display = 'none';
       placeholder.style.display = 'flex';
       padBox.classList.remove('has-ink');
       progWrap.classList.remove('show');
@@ -415,16 +423,66 @@
       doneActions.classList.remove('show');
     });
 
+    function dataUrlToBlob(dataUrl) {
+      var parts = dataUrl.split(',');
+      var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
+      var bin = atob(parts[1]);
+      var arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+    var lastBlob = null;
+    var lastFileName = 'TTD_surat.png';
+
     document.getElementById('btnDownloadPng').addEventListener('click', function() {
       if (!lastPng) return;
-      var safeNo = (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_');
-      var a = document.createElement('a');
-      a.href = lastPng;
-      a.download = 'TTD_' + safeNo + '.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
+      try {
+        lastBlob = lastBlob || dataUrlToBlob(lastPng);
+        var blobUrl = URL.createObjectURL(lastBlob);
+        var a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = lastFileName;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function() {
+          a.remove();
+          URL.revokeObjectURL(blobUrl);
+        }, 1200);
+        showMsg('ok', 'File ' + lastFileName + ' mulai diunduh. Jika tidak muncul (WebView WhatsApp), tekan tahan gambar di atas → Simpan gambar, atau buka link di Chrome.');
+      } catch (e) {
+        try {
+          window.open(lastPng, '_blank');
+        } catch (e2) {}
+        showMsg('warn', 'Browser ini membatasi unduhan otomatis. Tekan tahan gambar tanda tangan di atas lalu pilih "Simpan gambar", atau buka link ini di Chrome.');
+      }
     });
+
+    var btnShareFile = document.getElementById('btnShareFile');
+    if (btnShareFile) {
+      btnShareFile.addEventListener('click', async function() {
+        if (!lastPng) return;
+        try {
+          lastBlob = lastBlob || dataUrlToBlob(lastPng);
+          lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
+          var file = new File([lastBlob], lastFileName, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'TTD Elektronik ' + (nomor || ''),
+              text: 'Tanda tangan elektronik ' + (nama || 'karyawan') + ' untuk surat ' + (nomor || '')
+            });
+          } else {
+            showMsg('warn', 'Fitur berbagi file tidak tersedia di browser ini. Gunakan tombol Unduh atau tekan tahan gambar di atas → Simpan gambar.');
+          }
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showMsg('warn', 'Tidak dapat membuka menu berbagi. Gunakan tombol Unduh atau tekan tahan gambar di atas → Simpan gambar.');
+          }
+        }
+      });
+    }
 
     document.getElementById('btnSend').addEventListener('click', async function() {
       if (!hasInk) {
@@ -439,6 +497,18 @@
       btn.disabled = true;
       setProg(20, 'Merapikan gambar tanda tangan…');
       lastPng = trimCanvasPng(canvas);
+      lastBlob = dataUrlToBlob(lastPng);
+      lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
+      var prevImg = document.getElementById('sigResultPreview');
+      if (prevImg) prevImg.src = lastPng;
+      if (btnShareFile) {
+        try {
+          var testFile = new File([lastBlob], lastFileName, { type: 'image/png' });
+          btnShareFile.style.display = (navigator.canShare && navigator.canShare({ files: [testFile] })) ? 'inline-flex' : 'none';
+        } catch (e) {
+          btnShareFile.style.display = 'none';
+        }
+      }
       var waText = 'Assalamu\'alaikum, saya ' + (nama || 'karyawan') + ' sudah menandatangani surat ' + (nomor || '') + '.';
       document.getElementById('btnShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(waText);
       doneActions.classList.add('show');
