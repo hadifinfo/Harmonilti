@@ -16450,14 +16450,23 @@ async function submitAdminResetPassword(e) {
     { nomor: '098/KPK-HR.LTI/VIII/2026', nama: 'Nathan', jenis: 'PKK', tglMulai: '2026-08-01', durasi: 12, status: 'Aktif' },
     { nomor: '099/KPK-HR.LTI/VIII/2026', nama: 'Tristan', jenis: 'PKK', tglMulai: '2026-08-01', durasi: 12, status: 'Aktif' },
     { nomor: '109/KPK-HR.LTI/X/2026', nama: 'Tajul', jenis: 'Perlu Cek', tglMulai: '', durasi: 0, status: 'Perlu Cek' },
-    { nomor: '041/KPK-HR.LTI/VII/2024', nama: 'Jamal', jenis: 'PKK', tglMulai: '2024-07-01', durasi: 12, status: 'Perlu Cek' }
+    { nomor: '041/KPK-HR.LTI/VII/2024', nama: 'Jamal', jenis: 'PKK', tglMulai: '2024-07-01', durasi: 12, status: 'Perlu Cek' },
+    { nomor: '074/KPK-HR.LTI/I/2026', nama: 'Mutiara Andini Dermawan', jenis: 'PKK', tglMulai: '2026-01-19', durasi: 12, tglBerakhir: '2027-01-19', status: 'Aktif' }
   ];
 
+  function parseDateAny(val) {
+    if (!val) return null;
+    var s = String(val).trim();
+    var m1 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m1) return new Date(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+    var m2 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m2) return new Date(Number(m2[3]), Number(m2[2]) - 1, Number(m2[1]));
+    return null;
+  }
+
   function calcEndDate(startIso, months) {
-    if (!startIso || !months) return null;
-    var p = startIso.split('-').map(Number);
-    if (p.length !== 3 || p.some(isNaN)) return null;
-    var d = new Date(p[0], p[1] - 1, p[2]);
+    var d = parseDateAny(startIso);
+    if (!d || !months) return null;
     d.setMonth(d.getMonth() + Number(months));
     return d;
   }
@@ -16475,7 +16484,7 @@ async function submitAdminResetPassword(e) {
       if (item.status === 'Diangkat Tetap' || item.status === 'Selesai') {
         return Object.assign({}, item, { endStr: '-', sisa: 9999, label: 'Selesai / Tetap', tone: 'blue' });
       }
-      var end = calcEndDate(item.tglMulai, item.durasi);
+      var end = parseDateAny(item.tglBerakhir) || calcEndDate(item.tglMulai, item.durasi);
       if (!end) {
         return Object.assign({}, item, { endStr: '-', sisa: null, label: 'Lengkapi Tanggal', tone: 'amber' });
       }
@@ -16507,7 +16516,7 @@ async function submitAdminResetPassword(e) {
     var sub = document.getElementById('ltiKontrakSubtitle');
     var simBtn = document.getElementById('ltiKontrakSimBtn');
     if (badge) badge.textContent = String(alertCount);
-    if (sub) sub.textContent = simMode ? 'Mode Simulasi Aktif (Admin LTI Care = H-10)' : 'Monitoring_Kontrak • Indeks Surat';
+    if (sub) sub.textContent = simMode ? 'Mode Simulasi Aktif (Admin LTI Care = H-10)' : ('Monitoring_Kontrak • ' + rows.length + ' data (' + alertCount + ' perlu cek)');
     if (simBtn) simBtn.textContent = simMode ? 'Matikan Simulasi' : 'Simulasi H-15';
     if (!list) return;
     list.innerHTML = rows.map(function(r) {
