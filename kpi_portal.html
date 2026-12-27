@@ -261,7 +261,33 @@
   html.lti-dark .lti-mode-icon-moon { display: none; }
   html:not(.lti-dark) .lti-mode-icon-sun { display: none; }
   html:not(.lti-dark) .lti-mode-icon-moon { display: inline-block; }
-  /* =====================================================================
+  </style>
+
+  <style id="kpi-design-system">
+    body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    main .bg-white.rounded-xl,
+    main .bg-white.rounded-2xl {
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    @media (max-width: 640px) {
+      #mainNav { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap !important; }
+      #mainNav button { white-space: nowrap; flex-shrink: 0; font-size: 12px !important; }
+      .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+      .text-\[10px\], .text-\[11px\] { font-size: 12px !important; }
+    }
+  </style>
+<style id="kpi-dual-mode-palette">
+/* =====================================================================
      BALANCED DUAL-MODE PALETTE (Comfortable Light & Rich Teal-Slate Dark)
      ===================================================================== */
 
@@ -443,31 +469,8 @@
   html.lti-dark .text-slate-700, html.lti-dark .text-slate-800 { color: #e2edf3 !important; }
   html.lti-dark .text-slate-900 { color: #f4f9fb !important; }
 
-</style>
 
-  <style id="kpi-design-system">
-    body {
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-    main .bg-white.rounded-xl,
-    main .bg-white.rounded-2xl {
-      border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-    }
-    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
-    @media (max-width: 640px) {
-      #mainNav { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap !important; }
-      #mainNav button { white-space: nowrap; flex-shrink: 0; font-size: 12px !important; }
-      .overflow-x-auto { -webkit-overflow-scrolling: touch; }
-      .text-\[10px\], .text-\[11px\] { font-size: 12px !important; }
-    }
-  </style>
+</style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
