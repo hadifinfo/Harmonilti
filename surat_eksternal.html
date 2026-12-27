@@ -1150,7 +1150,7 @@
           </div>
           <div id="formKontrakPanel" class="hidden col-span-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v12 • Tersinkron ke Pop-up)</div>
+              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v13 • Tersinkron ke Pop-up)</div>
               <span id="formKontrakPreview" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -2495,6 +2495,7 @@
           _msgEl.textContent = txt;
           _msgEl.className = 'rounded-xl border px-3 py-2 text-[11px] font-medium ' + (isErr ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800');
         };
+        try {
         const idVal = document.getElementById('formId').value;
         const rawNo = document.getElementById('formNoUrut').value.trim();
         if (!/^\d{1,4}$/.test(rawNo)) {
@@ -2564,6 +2565,12 @@
         }
         closeModal();
         refreshAll();
+        } catch (_submitErr) {
+          if (_btnEl) { _btnEl.disabled = false; _btnEl.textContent = 'Simpan Data'; }
+          const _em = 'Error simpan: ' + String((_submitErr && _submitErr.message) || _submitErr);
+          _showModalMsg(_em, true);
+          showToast(_em);
+        }
       });
     });
 
@@ -2950,7 +2957,7 @@
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Sinkronisasi Google Sheet &amp; Keamanan</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Terhubung aman ke <a href="https://docs.google.com/spreadsheets/d/1JTN95akgKVxYXfBnJUdZIUipY0s3YtEcohoj8nAcw7s/edit" target="_blank" rel="noopener noreferrer" class="text-orange-600 font-semibold hover:underline">00. Indeks Nomor Surat</a> melalui Apps Script</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Terhubung aman ke <a href="https://docs.google.com/spreadsheets/d/1Hq56Iuuk_7VzJcn8_KKBXC3Ohfo5gu4U2u750rpV2IQ/edit" target="_blank" rel="noopener noreferrer" class="text-orange-600 font-semibold hover:underline">00. Indeks Nomor Surat</a> melalui Apps Script</p>
         </div>
         <button id="btnCloseSyncModal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
           <i data-lucide="x" class="w-4 h-4"></i>
