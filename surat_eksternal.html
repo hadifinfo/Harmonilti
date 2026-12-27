@@ -872,7 +872,7 @@
           </div>
                     <div id="kpkDurationSalaryPanel" class="hidden sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-teal-900">Pengaturan Masa Akad &amp; Simulasi Upah/Bonus (Otomatis)</div>
+              <div class="text-xs font-bold text-teal-900">Pengaturan Masa Akad &amp; Nominal Upah (Otomatis)</div>
               <span id="kpkPeriodePreview" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -880,26 +880,32 @@
                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Lama Perjanjian</label>
                 <select id="kpkDurasiBulan" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-teal-600/30">
                   <option value="3" selected>3 Bulan</option>
+                  <option value="4">4 Bulan</option>
                   <option value="6">6 Bulan</option>
                   <option value="12">12 Bulan (1 Tahun)</option>
                 </select>
               </div>
-              <div class="sm:col-span-2 flex items-end">
-                <p class="text-[11px] text-slate-600 leading-snug">Tanggal berakhir otomatis dihitung dari <strong>Tanggal Surat</strong> sesuai lama perjanjian yang dipilih.</p>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Berakhir (Otomatis)</label>
+                <input id="kpkTglBerakhirInput" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-teal-300 bg-white font-mono focus:ring-2 focus:ring-teal-600/30" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tarif Lembur / Jam (Rp)</label>
+                <input id="kpkLemburJam" type="number" min="0" step="1000" value="15000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
               </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t border-teal-200/70">
               <div>
                 <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Gaji Pokok (Rp)</label>
-                <input id="kpkGapok" type="number" min="0" step="50000" value="2500000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+                <input id="kpkGapok" type="number" min="0" step="50000" value="2000000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
               </div>
               <div>
                 <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Tunj. Operasional (Rp)</label>
-                <input id="kpkTunjOps" type="number" min="0" step="50000" value="0" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+                <input id="kpkTunjOps" type="number" min="0" step="50000" value="300000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
               </div>
               <div>
                 <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Tunj. Performa (Rp)</label>
-                <input id="kpkTunjPerf" type="number" min="0" step="50000" value="0" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
+                <input id="kpkTunjPerf" type="number" min="0" step="50000" value="300000" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-right font-mono" />
               </div>
               <div>
                 <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Simulasi Lembur (Rp)</label>
@@ -911,7 +917,7 @@
               </div>
               <div>
                 <label class="block text-[10.5px] font-semibold text-teal-900 mb-0.5">Total THP (Otomatis)</label>
-                <div id="kpkThpTotal" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-teal-300 bg-white text-right font-mono font-bold text-teal-900">Rp 3.000.000</div>
+                <div id="kpkThpTotal" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-teal-300 bg-white text-right font-mono font-bold text-teal-900">Rp 3.100.000</div>
               </div>
             </div>
           </div>
@@ -1945,95 +1951,140 @@
         `;
       } else if (typeKey === 'KPK_PKK') {
         htmlOut = `
-          <div class="doc-title">AKAD KARYAWAN KONTRAK</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-title">AKAD KARYAWAN</div>
+          <div class="doc-nomor">No: ${escapeHtml(nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
+          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan dibawah ini:</p>
           <div class="parties-box">
-            <div class="parties-heading">1. Pihak Kesatu</div>
+            <div class="parties-head">Pihak Pertama</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(signer)}</strong></td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td>${escapeHtml(signer)}</td></tr>
               <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${escapeHtml(signerRole)}</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>Jl. Pahlawan No. 64, Bandung</td></tr>
             </table>
-            <p class="parties-note">Dalam melakukan perbuatan hukum ini bertindak atas nama Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) selanjutnya disebut sebagai <strong>Pihak Kesatu</strong>.</p>
-            <div class="parties-sep"></div>
-            <div class="parties-heading">2. Pihak Kedua</div>
+            <p class="align-left" style="margin:4px 0 0 0;">Dalam melakukan perbuatan hukum ini bertindak atas nama <strong>Lembaga Tarbiyyah Islamiyyah (LTI)</strong> selanjutnya disebut <strong>Pihak Pertama</strong>.</p>
+          </div>
+          <div class="parties-box" style="margin-top:6px;">
+            <div class="parties-head">Pihak Kedua</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(tujuan)}</strong></td></tr>
-              <tr><td class="lbl">NIK</td><td class="col">:</td><td>[Nomor KTP]</td></tr>
-              <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap]</td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td>${escapeHtml(tujuan)}</td></tr>
+              <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
             </table>
-            <p class="parties-note">Dalam hal ini bertindak untuk dan atas nama pribadi, yang selanjutnya disebut sebagai <strong>Pihak Kedua</strong>.</p>
+            <p class="align-left" style="margin:4px 0 0 0;">Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut <strong>Pihak Kedua</strong>.</p>
           </div>
-          <div class="pasal-title">Pasal 1<span class="pasal-sub">Ruang Lingkup Pekerjaan dan Kewajiban Karyawan</span></div>
-          <ol>
-            <li>Menjalankan tugas pokok dan fungsi sebagai <strong>${escapeHtml(perihal)}</strong>.</li>
-            <li>${customHtml || 'Memenuhi target yang ditetapkan oleh Pihak Kesatu serta menjaga kerahasiaan Lembaga Tarbiyyah Islamiyyah.'}</li>
-            <li>Evaluasi kinerja dilakukan setiap bulannya dan menjadi dasar pertimbangan kelanjutan kerja sama berikutnya.</li>
-          </ol>
-          <div class="pasal-title">Pasal 2<span class="pasal-sub">Upah dan Pembayaran</span></div>
-          <ol>
-            <li>Upah ditetapkan berdasarkan kesepakatan dan pencapaian target yang berhasil dipenuhi oleh Pihak Kedua.</li>
-            <li>Besaran gaji per bulan adalah Rp [Nominal Gaji].</li>
-            <li>Pembayaran Gaji dilakukan pada awal bulan berikutnya, yaitu di tanggal 1 (satu) atau 2 (dua).</li>
-            <li>Simulasi atas upah dan bonus diberikan pada tabel di bawah ini:</li>
-          </ol>
-          <div style="margin:6px 0 8px 0;break-inside:avoid;page-break-inside:avoid;">
-            <table class="asset-tbl" style="width:100%;border-collapse:collapse;margin:4px 0 6px 0;">
-              <thead>
-                <tr>
-                  <th style="text-align:left;padding:6px 10px;border:1px solid #cbd5e1;background:#f1f5f9;">KOMPONEN GAJI</th>
-                  <th style="text-align:right;padding:6px 10px;border:1px solid #cbd5e1;background:#f1f5f9;width:150px;">NOMINAL (Rp)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;">Gaji Pokok</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Nominal Gaji Pokok]</td>
-                </tr>
-                <tr>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;">Tunjangan Operasional (Komunikasi + Transportasi)*</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">0</td>
-                </tr>
-                <tr>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;">Tunjangan Performa</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">0</td>
-                </tr>
-                <tr>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;">Lembur**</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Simulasi Lembur]</td>
-                </tr>
-                <tr>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;">Bonus Performa (relatif tergantung capaian target)***</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Simulasi Bonus]</td>
-                </tr>
-                <tr>
-                  <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;"><strong>THP (Take Home Pay)</strong></td>
-                  <td style="padding:6px 10px;border:1px solid #cbd5e1;background:#f8fafc;text-align:right;"><strong>[Total THP]</strong></td>
-                </tr>
-              </tbody>
-            </table>
-            <div style="font-size:11.5px;color:#334155;line-height:1.42;margin-top:4px;">
-              <div><strong>*)</strong> Diberikan jika diangkat menjadi karyawan tetap.</div>
-              <div><strong>**)</strong> Hanya simulasi, besaran lembur tergantung pada ketentuan:</div>
-              <div style="padding-left:16px;">&bull; Diketahui dan atas izin Kepala Divisi.</div>
-              <div style="padding-left:16px;">&bull; Maksimal 72 jam per bulan.</div>
-              <div><strong>***)</strong> Ketentuan bonus performa:</div>
-              <div style="padding-left:16px;">&bull; Hanya diberikan saat target himpunan tercapai.</div>
-              <div style="padding-left:16px;">&bull; Target himpunan dapat berubah dalam siklus waktu tertentu bergantung pada evaluasi yang dilakukan.</div>
-              <div style="padding-left:16px;">&bull; Bonus adalah 2% dari selisih antara target himpunan dan capaian per bulan.</div>
-            </div>
-          </div>
+          <p>Pihak Pertama dan Pihak Kedua selanjutnya disebut <strong>Para Pihak</strong>. Para Pihak setuju bersepakat dan berjanji untuk mengikatkan diri yang selanjutnya disebut dengan Akad dengan ketentuan sebagai berikut:</p>
 
-          <div class="pasal-title">Pasal 3<span class="pasal-sub">Masa Akad</span></div>
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup Akad</span></div>
+          <p>Lingkup Akad adalah pengangkatan karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu Akad</span></div>
           <ol>
-            <li>Akad ini berlaku sejak tanggal dibuat sampai dengan [Jumlah Bulan] bulan ke depan, yaitu [Tanggal Berakhir] dan dapat diperpanjang sesuai kesepakatan.</li>
-            <li>Setelah periode akad berakhir, perjanjian kerja dinyatakan berakhir dan kedua belah pihak tidak lagi memiliki kewajiban apapun satu sama lain.</li>
+            <li>Jangka Waktu Akad adalah sejak ditandatangani akad ini sampai dengan [Jumlah Bulan] bulan ke depan, yaitu [Tanggal Berakhir] dengan tiga bulan pertama merupakan masa percobaan.</li>
+            <li>Apabila sebelum masa percobaan berakhir dan karyawan dianggap tidak mampu, yayasan berhak memutuskan hubungan kerja dan karyawan tidak akan menuntut kompensasi apapun.</li>
           </ol>
-          <p style="margin-top:12px;">Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
+
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad</span></div>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> dengan Jabatan sebagai <strong>${escapeHtml(perihal)}</strong> divisi ${escapeHtml(divisi)}.</p>
+          <p>Uraian pekerjaan (<em>Job Description</em>) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.</p>
+
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Ruang Lingkup Pekerjaan</span></div>
+          <p class="align-left" style="margin-bottom:4px;">Tanggung jawab utama Pihak Kedua sebagai berikut:</p>
+          <ol>
+            ${bodyCustom ? bodyCustom.split(/\n+/).filter(Boolean).map(l => `<li>${escapeHtml(l)}</li>`).join('') : `<li>Melayani komunikasi donatur secara profesional, amanah, dan responsif.</li>
+            <li>Melakukan <em>follow-up</em> donatur secara berkala untuk menjaga relasi dan retensi.</li>
+            <li>Mengelola data donatur dan memastikan kerahasiaannya.</li>
+            <li>Menyampaikan informasi program LTI Care secara jelas dan etis.</li>
+            <li>Memastikan seluruh transaksi donasi hanya melalui rekening resmi Yayasan.</li>
+            <li>Menyusun laporan aktivitas harian dan laporan performa bulanan.</li>`}
+          </ol>
+
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Waktu Kerja</span></div>
+          <ol>
+            <li>Jam kerja utama: Senin&ndash;Jumat, pukul 08.30&ndash;16.00 WIB.</li>
+            <li>Respon di luar jam kerja dapat dilakukan secara kondisional dan menjadi bagian dari nilai layanan, tanpa kewajiban lembur tetap, namun diperhitungkan dalam evaluasi kinerja dan mekanisme lembur.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Hak dan Kompensasi</span></div>
+          <p class="align-left" style="margin-bottom:4px;">Pihak Kedua berhak mendapatkan Upah/gaji dengan ketentuan sebagai berikut:</p>
+          <ol>
+            <li>Upah/gaji pokok sebesar Rp [Nominal Gaji Pokok].</li>
+            <li>Berhak atas tunjangan:
+              <ul style="list-style:none;padding-left:14px;margin:2px 0;">
+                <li>- Tunjangan Operasional: Rp [Tunjangan Operasional]</li>
+                <li>- Tunjangan Performa: Rp [Tunjangan Performa]</li>
+              </ul>
+            </li>
+            <li>Lembur sebesar Rp [Tarif Lembur Per Jam] per jam.</li>
+            <li>Bonus Performa diberikan jika melebihi pencapaian target dengan skema 2% dari selisih antara target dan capaian.</li>
+            <li>Upah, tunjangan, lembur, dan bonus dibayarkan sebulan sekali pada awal bulan berikutnya dari bulan berjalan.</li>
+            <li>Upah, tunjangan, dan bonus akan ditinjau dari waktu ke waktu sesuai dengan prestasi kerja Pihak Kedua.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Bonus dan Evaluasi</span></div>
+          <ol>
+            <li>Bonus performa bersifat tidak tetap dan diberikan berdasarkan hasil evaluasi bulanan.</li>
+            <li>Evaluasi dilakukan secara objektif berdasarkan indikator:
+              <ul style="list-style:none;padding-left:14px;margin:2px 0;">
+                <li>- Pencapaian dana</li>
+                <li>- Retensi donatur</li>
+                <li>- Kualitas pelayanan</li>
+                <li>- Kepatuhan administrasi</li>
+              </ul>
+            </li>
+          </ol>
+
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Kewajiban Pihak Pertama</span></div>
+          <p class="align-left" style="margin-bottom:4px;">Kewajiban Pihak Pertama adalah sebagai berikut:</p>
+          <ol>
+            <li>Memberikan upah sebagaimana disebutkan pada Pasal 6.</li>
+            <li>Mengatur jadwal kerja yang sesuai dengan Peraturan Yayasan LTI.</li>
+            <li>Memberikan Hak Karyawan sesuai dengan Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 9<span class="pasal-sub">Kewajiban Pihak Kedua</span></div>
+          <p class="align-left" style="margin-bottom:4px;">Kewajiban Pihak Kedua adalah sebagai berikut:</p>
+          <ol>
+            <li>Melaksanakan pekerjaan dan amanah sesuai dengan tanggung jawab yang diberikan oleh Pihak Pertama.</li>
+            <li>Melaksanakan pekerjaan sesuai dengan jadwal kerja yang ditetapkan oleh Pihak Pertama.</li>
+            <li>Menyimpan dan menjaga kerahasiaan baik dokumen maupun informasi apa pun milik Pihak Pertama, cetak maupun digital, dan tidak dibenarkan memberikan dokumen atau informasi yang diketahui baik secara lisan maupun tertulis kepada pihak lain.</li>
+            <li>Menjaga dan bertanggung jawab penuh terhadap peralatan kerja.</li>
+            <li>Apabila Pihak Kedua ingin mengundurkan diri maka surat pengunduran diri kepada Pihak Pertama sekurang-kurangnya 1 (satu) bulan sebelumnya, dan mengembalikan seluruh sarana dan prasarana kerja sebagaimana mestinya serta menyelesaikan seluruh tanggung jawab yang diemban Pihak Kedua pada saat berakhirnya hubungan kerja.</li>
+            <li>Mengikuti aturan yang berlaku sesuai dengan Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 10<span class="pasal-sub">Hak Pihak Pertama</span></div>
+          <p>Pihak Pertama berhak mendapatkan hasil kerja dari Pihak Kedua sebagaimana dituangkan dalam Pasal 3 Objek Akad.</p>
+
+          <div class="pasal-title">Pasal 11<span class="pasal-sub">Hak Pihak Kedua</span></div>
+          <p class="align-left" style="margin-bottom:4px;">Pihak Kedua berhak:</p>
+          <ol>
+            <li>Mendapatkan upah sebagaimana disebutkan dalam Pasal 6 Hak dan Kompensasi.</li>
+            <li>Mendapatkan Hak Cuti (setelah menunaikan 1 tahun bekerja) dan Hak lainnya sesuai dengan Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 12<span class="pasal-sub">Etika dan Kepatuhan</span></div>
+          <ol>
+            <li>Karyawan dilarang menggunakan rekening pribadi atau pihak lain untuk transaksi donasi.</li>
+            <li>Karyawan wajib menjaga adab, akhlak, dan nilai Islami dalam seluruh interaksi.</li>
+            <li>Pelanggaran berat terhadap amanah donatur dapat menjadi dasar sanksi atau pemutusan hubungan kerja.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 13<span class="pasal-sub">Cidera Janji</span></div>
+          <ol>
+            <li>Yang dimaksud Cidera Janji adalah apabila Pihak Pertama dan atau Pihak Kedua tidak melaksanakan kewajibannya.</li>
+            <li>Jika Cidera Janji dilakukan oleh Pihak Pertama maka Pihak Kedua terbebas dari tanggung jawabnya dan berhak untuk meminta Pihak Pertama tetap memberikan hak sampai dengan jangka waktu akad berakhir.</li>
+            <li>Jika Cidera Janji dilakukan oleh Pihak Kedua maka Pihak Pertama terbebas dari kewajibannya dan berhak untuk meminta ganti rugi sebesar kerugian materiil dan atau memutuskan Akad ini.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 14<span class="pasal-sub">Penutup</span></div>
+          <ol>
+            <li>Dalam pelaksanaan Akad ini apabila terjadi permasalahan maka Para Pihak sepakat menyelesaikannya dengan cara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah.</li>
+            <li>Apabila ada hal-hal yang belum atau belum cukup diatur dalam Akad, Para Pihak akan mengaturnya bersama secara musyawarah untuk mufakat dalam suatu <em>addendum</em> atau dokumen tertulis lainnya dan merupakan bagian yang tidak terpisahkan dari Akad.</li>
+          </ol>
+
+          <p>Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
           <p class="align-left" style="margin-top:6px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Pihak Kesatu', 'Lembaga Tarbiyyah Islamiyyah Bandung', signer.toUpperCase(), signerRole, 'Pihak Kedua', 'Karyawan', tujuan, perihal)}
+          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah', signer, signerRole, 'Pihak Kedua', 'Karyawan', tujuan, perihal)}
         `;
       } else if (ref.kode === 'KUA') {
         htmlOut = `
@@ -2159,31 +2210,50 @@
       const v = Math.max(0, Math.round(Number(n) || 0));
       return v.toLocaleString('id-ID');
     }
-    function calcKpkEndDateId_(startIso, months) {
-      if (!startIso) return '[Tanggal Berakhir]';
+    function calcKpkEndIso_(startIso, months) {
+      if (!startIso) return '';
       const parts = String(startIso).split('-').map(Number);
-      if (parts.length !== 3 || parts.some(isNaN)) return '[Tanggal Berakhir]';
+      if (parts.length !== 3 || parts.some(isNaN)) return '';
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       d.setMonth(d.getMonth() + (Number(months) || 3));
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${mm}-${dd}`;
+    }
+    function formatIsoToId_(iso) {
+      if (!iso) return '[Tanggal Berakhir]';
+      const parts = String(iso).split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return '[Tanggal Berakhir]';
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const bln = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
       return `${d.getDate()} ${bln[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    function syncKpkEndDateInput_() {
+      const tgl = (document.getElementById('genTanggal') || {}).value || '';
+      const durasi = Number((document.getElementById('kpkDurasiBulan') || {}).value || 3);
+      const endEl = document.getElementById('kpkTglBerakhirInput');
+      if (endEl && tgl) endEl.value = calcKpkEndIso_(tgl, durasi);
     }
     function getKpkLiveValues_() {
       const tgl = (document.getElementById('genTanggal') || {}).value || '';
       const durasi = Number((document.getElementById('kpkDurasiBulan') || {}).value || 3);
+      const endEl = document.getElementById('kpkTglBerakhirInput');
+      if (endEl && !endEl.value && tgl) endEl.value = calcKpkEndIso_(tgl, durasi);
+      const endIso = endEl ? endEl.value : calcKpkEndIso_(tgl, durasi);
       const gapok = Number((document.getElementById('kpkGapok') || {}).value || 0);
       const tunjOps = Number((document.getElementById('kpkTunjOps') || {}).value || 0);
       const tunjPerf = Number((document.getElementById('kpkTunjPerf') || {}).value || 0);
+      const lemburJam = Number((document.getElementById('kpkLemburJam') || {}).value || 15000);
       const lembur = Number((document.getElementById('kpkLembur') || {}).value || 0);
       const bonus = Number((document.getElementById('kpkBonus') || {}).value || 0);
       const total = gapok + tunjOps + tunjPerf + lembur + bonus;
-      const tglBerakhir = calcKpkEndDateId_(tgl, durasi);
-      const tglMulaiId = tgl ? calcKpkEndDateId_(tgl, 0) : '-';
+      const tglBerakhir = formatIsoToId_(endIso);
+      const tglMulaiId = tgl ? formatIsoToId_(tgl) : '-';
       const prevEl = document.getElementById('kpkPeriodePreview');
       if (prevEl) prevEl.textContent = `${tglMulaiId} s.d. ${tglBerakhir}`;
       const totEl = document.getElementById('kpkThpTotal');
       if (totEl) totEl.textContent = 'Rp ' + formatRpId_(total);
-      return { durasi, tglBerakhir, gapok, tunjOps, tunjPerf, lembur, bonus, total };
+      return { durasi, tglBerakhir, gapok, tunjOps, tunjPerf, lemburJam, lembur, bonus, total };
     }
     function toggleKpkPanel_() {
       const panel = document.getElementById('kpkDurationSalaryPanel');
@@ -2204,6 +2274,9 @@
           .replaceAll('[Jumlah Bulan]', String(kv.durasi))
           .replaceAll('[Tanggal Berakhir]', escapeHtml(kv.tglBerakhir))
           .replaceAll('[Nominal Gaji Pokok]', formatRpId_(kv.gapok))
+          .replaceAll('[Tunjangan Operasional]', formatRpId_(kv.tunjOps))
+          .replaceAll('[Tunjangan Performa]', formatRpId_(kv.tunjPerf))
+          .replaceAll('[Tarif Lembur Per Jam]', formatRpId_(kv.lemburJam))
           .replaceAll('[Simulasi Lembur]', formatRpId_(kv.lembur))
           .replaceAll('[Simulasi Bonus]', formatRpId_(kv.bonus))
           .replaceAll('[Total THP]', formatRpId_(kv.total))
@@ -4043,7 +4116,13 @@
 
 <script>
 (function() {
-  ['kpkDurasiBulan','kpkGapok','kpkTunjOps','kpkTunjPerf','kpkLembur','kpkBonus','genTanggal','genJenis'].forEach(function(id) {
+  ['kpkDurasiBulan','genTanggal'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function() { if (typeof syncKpkEndDateInput_ === 'function') syncKpkEndDateInput_(); });
+    el.addEventListener('change', function() { if (typeof syncKpkEndDateInput_ === 'function') syncKpkEndDateInput_(); });
+  });
+  ['kpkDurasiBulan','kpkTglBerakhirInput','kpkLemburJam','kpkGapok','kpkTunjOps','kpkTunjPerf','kpkLembur','kpkBonus','genTanggal','genJenis'].forEach(function(id) {
     var el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', function() { if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview(); });
