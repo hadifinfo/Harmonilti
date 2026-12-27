@@ -1195,9 +1195,10 @@
             </div>
           </div>
         </div>
+        <div id="formSyncMsg" class="hidden rounded-xl border px-3 py-2 text-[11px] font-medium"></div>
         <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
           <button id="btnCancelModal" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">Batal</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-semibold transition">Simpan Data</button>
+          <button id="btnSubmitModal" type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-semibold transition">Simpan Data</button>
         </div>
       </form>
     </div>
@@ -1216,7 +1217,7 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 no-print">
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 max-w-[92vw] no-print">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
     <span id="toastMsg"></span>
   </div>
@@ -1392,7 +1393,7 @@
       document.getElementById('toastMsg').textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
     }
 
     function openConfirm(title, message, onOk) {
@@ -2371,6 +2372,7 @@
         document.getElementById('formLink').value = '';
       }
       updateModalNomorPreview();
+      const _sm = document.getElementById('formSyncMsg'); if (_sm) { _sm.className = 'hidden'; _sm.textContent = ''; }
       document.getElementById('letterModal').classList.remove('hidden');
     }
 
@@ -2485,7 +2487,14 @@
 
     document.getElementById('letterForm').addEventListener('submit', e => {
       e.preventDefault();
-      guardEdit(() => {
+      guardEdit(async () => {
+        const _msgEl = document.getElementById('formSyncMsg');
+        const _btnEl = document.getElementById('btnSubmitModal');
+        const _showModalMsg = (txt, isErr) => {
+          if (!_msgEl) return;
+          _msgEl.textContent = txt;
+          _msgEl.className = 'rounded-xl border px-3 py-2 text-[11px] font-medium ' + (isErr ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800');
+        };
         const idVal = document.getElementById('formId').value;
         const rawNo = document.getElementById('formNoUrut').value.trim();
         if (!/^\d{1,4}$/.test(rawNo)) {
@@ -2524,7 +2533,15 @@
             records[idx] = { ...records[idx], noUrut, jenisSurat: ref.nama, kodeJenis: ref.kode, divisi: DIVISI_MAP[kodeDivisi], kodeDivisi, bulan, tahun, nomor, keterangan, pembuat, linkSurat, sifat };
             if (typeof addAudit === 'function') addAudit('UPDATE', `${nomor} — ${keterangan}`);
             _origSaveRecords();
-            if (typeof syncUpsertRecord_ === 'function') syncUpsertRecord_(records[idx], oldNomor);
+            if (_btnEl) { _btnEl.disabled = true; _btnEl.textContent = 'Menyimpan…'; }
+            _showModalMsg('Menyimpan ke Google Sheet & Monitoring_Kontrak…', false);
+            const _res = (typeof syncUpsertRecord_ === 'function') ? await syncUpsertRecord_(records[idx], oldNomor) : { ok: true, msg: `Data surat ${noUrut} diperbarui.` };
+            if (_btnEl) { _btnEl.disabled = false; _btnEl.textContent = 'Simpan Data'; }
+            if (_res && _res.ok === false) {
+              _showModalMsg(_res.msg || 'Gagal menyimpan ke Google Sheet.', true);
+              refreshAll();
+              return;
+            }
           }
           showToast(`Data surat ${noUrut} diperbarui.`);
         } else {
@@ -3538,8 +3555,9 @@
       const cfg = getSyncCfg();
       if (!cfg.auto || !isValidAppsScriptUrl(cfg.url) || !cfg.token) {
         const reason = !isValidAppsScriptUrl(cfg.url) ? 'URL Web App belum valid' : (!cfg.token ? 'Token Sync belum diisi' : 'Auto-Sync belum aktif');
-        showToast(`Tersimpan lokal saja (${reason} — buka Sync Sheet & Keamanan).`);
-        return;
+        const m = `Tersimpan lokal saja (${reason} — buka menu Sync Sheet & Keamanan).`;
+        showToast(m);
+        return { ok: false, msg: m };
       }
       try {
         const d = await callSheetApi('POST', {
@@ -3555,19 +3573,27 @@
         const _rowInfo = (d && Number(d.row) > 0) ? ` • baris ${d.row}` : '';
         if (d && d.kontrakError) {
           addAudit('SYNC KONTRAK ERR', d.kontrakError);
-          showToast(`Indeks tersimpan, tapi Monitoring_Kontrak gagal: ${d.kontrakError}`);
+          const m = `Indeks tersimpan, tapi Monitoring_Kontrak gagal: ${d.kontrakError}`;
+          showToast(m);
+          return { ok: false, msg: m };
         } else if (kontrakPayload && d && d.kontrakSaved) {
           addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo}) + Monitoring_Kontrak`);
-          showToast(`Tersimpan ke Indeks & Monitoring_Kontrak: ${rec.nomor}`);
+          const m = `Tersimpan ke Indeks & Monitoring_Kontrak: ${rec.nomor}`;
+          showToast(m);
+          return { ok: true, msg: m };
         } else {
           addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo})`);
-          showToast(`Tersimpan ke Google Sheet: ${rec.nomor}`);
+          const m = `Tersimpan ke Google Sheet: ${rec.nomor}`;
+          showToast(m);
+          return { ok: true, msg: m };
         }
       } catch (err) {
         setSyncStatus('err', 'Gagal Sync');
         const msg = String((err && err.message) || err);
         addAudit('SYNC GAGAL', msg);
-        showToast('Gagal simpan ke Sheet: ' + msg);
+        const m = 'Gagal simpan ke Sheet: ' + msg;
+        showToast(m);
+        return { ok: false, msg: m };
       }
     }
 
