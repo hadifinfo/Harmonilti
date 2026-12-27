@@ -1,5 +1,5 @@
 // Service Worker — Pusat Layanan Yayasan LTI (PWA)
-const CACHE_NAME = 'lti-layanan-v24';
+const CACHE_NAME = 'lti-layanan-v25';
 const SHELL_ASSETS = [
   './',
   './index.html',
