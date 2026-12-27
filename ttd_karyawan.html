@@ -272,12 +272,12 @@
           <div style="font-size:11px;color:#475569;margin-top:6px;line-height:1.4;">Jika tombol Unduh tidak merespons di browser bawaan WhatsApp, <b>tekan tahan gambar di atas → Simpan gambar</b>, atau tekan <b>Bagikan File TTD</b> di bawah.</div>
         </div>
         <button id="btnShareFile" type="button" class="btn-primary" style="display:none;">Bagikan File TTD ke WhatsApp</button>
-        <button id="btnDownloadPng" type="button" class="btn-outline">Unduh Gambar TTD (PNG Transparan)</button>
+        <button id="btnDownloadPng" type="button" class="btn-outline">Unduh Gambar TTD (PNG)</button>
         <a id="btnShareWa" href="#" target="_blank" rel="noopener" class="btn-link btn-wa">Konfirmasi Teks ke HRD via WhatsApp</a>
       </div>
     </div>
 
-    <div class="foot">Halaman ini menggunakan koneksi aman • PNG transparan otomatis dipotong rapi</div>
+    <div class="foot">Halaman ini menggunakan koneksi aman • PNG berlatar putih bersih • aman dikirim lewat WhatsApp</div>
   </div>
 
   <script>
@@ -387,7 +387,10 @@
       var out = document.createElement('canvas');
       out.width = tw;
       out.height = th;
-      out.getContext('2d').drawImage(srcCanvas, minX, minY, tw, th, 0, 0, tw, th);
+      var octx = out.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, tw, th);
+      octx.drawImage(srcCanvas, minX, minY, tw, th, 0, 0, tw, th);
       return out.toDataURL('image/png');
     }
 
