@@ -528,7 +528,7 @@
       let latestLogs = [];
       let latestPeserta = [];
 
-      const DEFAULT_LIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxI-Y_3GK7zZ8CitdFapQE0gYr5asOzcEPpgqXYCHMweo9R1kPKFRXNLijiNzwqbe8V/exec';
+      const DEFAULT_LIVE_API_URL = 'https://script.google.com/macros/s/AKfycbySVxNyhwEnnG0sFDcp5VQ3JyqEXzryM0caTnr1e8SMvhON9riAg0Ci5KgAocuTiSR2/exec';
       function getApiUrl() {
         return (localStorage.getItem(LS_API_KEY) || DEFAULT_LIVE_API_URL).trim();
       }
@@ -892,6 +892,103 @@
           });
           const res = await resp.json();
           if (!res || !res.ok) {
+            if (res && res.requiresInternalOtp) {
+              const masked = res.maskedEmail || 'email resmi Anda';
+              box.className = 'p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-2.5 text-left';
+              box.innerHTML = `
+                <div class="text-xs font-bold text-amber-950">Verifikasi OTP Email Internal LTI/MQC</div>
+                <div class="text-[11px] text-amber-900 leading-relaxed">${esc(res.error || ('Kirim kode OTP ke ' + masked + ' untuk melanjutkan.'))}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-[auto_120px_auto] gap-2 items-center pt-1">
+                  <button type="button" id="btnSendIntOtp_${idx}" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white whitespace-nowrap transition">Kirim OTP Email</button>
+                  <input id="intOtpInput_${idx}" type="text" inputmode="numeric" maxlength="6" placeholder="OTP 6 digit" class="px-3 py-2 text-xs font-mono font-bold tracking-widest text-center rounded-xl border border-amber-400 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/40" />
+                  <button type="button" id="btnVerifyIntOtp_${idx}" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white whitespace-nowrap transition">Verifikasi &amp; Masuk</button>
+                </div>
+                <div id="intOtpStatus_${idx}" class="hidden text-[11px] rounded-xl px-3 py-2 border"></div>
+              `;
+              box.classList.remove('hidden');
+              const stEl = document.getElementById('intOtpStatus_' + idx);
+              const showIntSt = (msg, ok) => {
+                if (!stEl) return;
+                stEl.textContent = msg;
+                stEl.className = 'text-[11px] rounded-xl px-3 py-2 border ' + (ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-semibold' : 'bg-rose-50 border-rose-200 text-rose-800 font-semibold');
+                stEl.classList.remove('hidden');
+              };
+              const sendBtn = document.getElementById('btnSendIntOtp_' + idx);
+              if (sendBtn) {
+                sendBtn.addEventListener('click', async () => {
+                  sendBtn.disabled = true;
+                  sendBtn.textContent = 'Mengirim...';
+                  try {
+                    const r2 = await fetch(getApiUrl(), {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        action: 'ro_requestInternalParticipantOtp',
+                        idDaurah: s.idDaurah,
+                        tanggal: s.tanggal,
+                        jam: s.jam,
+                        identifier
+                      })
+                    });
+                    const d2 = await r2.json();
+                    showIntSt((d2 && (d2.message || d2.error)) || 'Gagal mengirim OTP.', Boolean(d2 && d2.ok));
+                  } catch (e2) {
+                    showIntSt('Gagal terhubung ke server: ' + e2.message, false);
+                  } finally {
+                    sendBtn.disabled = false;
+                    sendBtn.textContent = 'Kirim OTP Email';
+                  }
+                });
+              }
+              const verBtn = document.getElementById('btnVerifyIntOtp_' + idx);
+              if (verBtn) {
+                verBtn.addEventListener('click', async () => {
+                  const otpVal = (document.getElementById('intOtpInput_' + idx)?.value || '').replace(/\D+/g, '').trim();
+                  if (otpVal.length !== 6) return showIntSt('Masukkan kode OTP 6 digit terlebih dahulu.', false);
+                  verBtn.disabled = true;
+                  verBtn.textContent = 'Memeriksa...';
+                  try {
+                    const r3 = await fetch(getApiUrl(), {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        action: 'ro_participantCheckIn',
+                        idDaurah: s.idDaurah,
+                        tanggal: s.tanggal,
+                        jam: s.jam,
+                        nama: namaInput,
+                        identifier,
+                        internalOtp: otpVal
+                      })
+                    });
+                    const d3 = await r3.json();
+                    if (!d3 || !d3.ok) {
+                      showIntSt((d3 && d3.error) || 'Kode OTP tidak valid.', false);
+                      return;
+                    }
+                    if (d3.registeredOnly) {
+                      box.className = 'p-4 rounded-xl bg-emerald-50 border border-emerald-300 space-y-1.5';
+                      box.innerHTML = `<div class="text-xs font-bold text-emerald-900">Pendaftaran Berhasil — Jazakallahu khairan, ${esc(d3.nama)}!</div><div class="text-xs text-emerald-800 leading-relaxed">${esc(d3.message || 'Terima kasih sudah melakukan pendaftaran.')}</div>`;
+                      await loadLiveLogs();
+                      toast('Verifikasi OTP berhasil!');
+                      return;
+                    }
+                    box.className = 'p-5 sm:p-6 rounded-2xl bg-emerald-50/70 border-2 border-emerald-300 text-center space-y-3';
+                    box.innerHTML = `
+                      <div><a href="${esc(d3.linkRoom)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto sm:min-w-[260px] inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg sm:text-xl font-extrabold shadow-lg shadow-emerald-700/25 transition">Buka ${esc(d3.platform || 'Zoom')}</a></div>
+                      <div class="text-base sm:text-lg font-extrabold text-emerald-900">Verifikasi OTP berhasil! Selamat datang, ${esc(d3.nama)}.</div>
+                      ${d3.passcode ? `<div class="text-xs text-slate-700">Passcode: <code class="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-bold text-slate-900">${esc(d3.passcode)}</code></div>` : ''}
+                    `;
+                    await loadLiveLogs();
+                    toast('Verifikasi OTP & kehadiran berhasil dicatat!');
+                  } catch (e3) {
+                    showIntSt('Gagal terhubung ke server: ' + e3.message, false);
+                  } finally {
+                    verBtn.disabled = false;
+                    verBtn.textContent = 'Verifikasi & Masuk';
+                  }
+                });
+              }
+              return;
+            }
             box.className = 'p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800';
             box.innerHTML = `${esc((res && res.error) || 'Verifikasi gagal.')} <a href="https://wa.me/6285323066065" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-rose-900">Hubungi Admin WA (0853-2306-6065)</a>`;
             box.classList.remove('hidden');
@@ -1918,7 +2015,7 @@
       async function populateSubSessionOptions_() {
         const sel = document.getElementById('subSessionSelect');
         if (!sel) return;
-        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbxI-Y_3GK7zZ8CitdFapQE0gYr5asOzcEPpgqXYCHMweo9R1kPKFRXNLijiNzwqbe8V/exec').trim();
+        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbySVxNyhwEnnG0sFDcp5VQ3JyqEXzryM0caTnr1e8SMvhON9riAg0Ci5KgAocuTiSR2/exec').trim();
         if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(apiUrl)) return;
         try {
           const resp = await fetch(apiUrl + '?action=ro_getSchedule');
@@ -1966,7 +2063,7 @@
         const reason = (document.getElementById('subReasonInput')?.value || '').trim();
         const selVal = (document.getElementById('subSessionSelect')?.value || '').trim();
         const targetOverride = (document.getElementById('subTargetNameInput')?.value || '').trim();
-        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbxI-Y_3GK7zZ8CitdFapQE0gYr5asOzcEPpgqXYCHMweo9R1kPKFRXNLijiNzwqbe8V/exec').trim();
+        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbySVxNyhwEnnG0sFDcp5VQ3JyqEXzryM0caTnr1e8SMvhON9riAg0Ci5KgAocuTiSR2/exec').trim();
 
         const showSt = (msg, ok) => {
           if (!st) return;
@@ -2012,7 +2109,7 @@
       document.getElementById('btnLookupOfficer')?.addEventListener('click', async () => {
         const idVal = (document.getElementById('officerIdInput')?.value || '').trim();
         const stEl = document.getElementById('officerLookupStatus');
-        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbxI-Y_3GK7zZ8CitdFapQE0gYr5asOzcEPpgqXYCHMweo9R1kPKFRXNLijiNzwqbe8V/exec').trim();
+        const apiUrl = (localStorage.getItem('lti_ro_api_url_v1') || 'https://script.google.com/macros/s/AKfycbySVxNyhwEnnG0sFDcp5VQ3JyqEXzryM0caTnr1e8SMvhON9riAg0Ci5KgAocuTiSR2/exec').trim();
         const isLiveMode = /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(apiUrl);
         if (!idVal) {
           if (stEl) { stEl.textContent = 'Masukkan No. WA atau Email petugas terlebih dahulu.'; stEl.className = 'text-[11px] text-rose-700 font-semibold'; stEl.classList.remove('hidden'); }
