@@ -15087,7 +15087,7 @@ async function submitAdminResetPassword(e) {
         frame.srcdoc = _seHtmlCache;
       } else {
         frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
-        fetch(SURAT_EKSTERNAL_URL + '?v=20261227e', { cache: 'no-store' }).then(r => {
+        fetch(SURAT_EKSTERNAL_URL + '?v=20261227g', { cache: 'no-store' }).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         }).then(txt => {
@@ -16422,12 +16422,13 @@ async function submitAdminResetPassword(e) {
   <div class="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#0f3d3e] to-[#175456] text-white">
     <div class="min-w-0">
       <div class="text-xs font-bold leading-tight">Pengingat Masa Kontrak (H-15)</div>
-      <div id="ltiKontrakSubtitle" class="text-[10.5px] text-teal-100 leading-tight">Monitoring_Kontrak • Indeks Surat</div>
+      <div id="ltiKontrakSubtitle" class="text-[10.5px] text-teal-100 leading-tight">Monitoring_Kontrak • Live Sync</div>
     </div>
     <button id="ltiKontrakCloseBtn" type="button" aria-label="Tutup" class="p-1 rounded-lg hover:bg-white/15 text-white text-sm leading-none">&times;</button>
   </div>
   <div id="ltiKontrakList" class="max-h-72 overflow-y-auto divide-y divide-slate-100 px-3 py-2 text-xs"></div>
   <div class="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+    <button id="ltiKontrakRefreshBtn" type="button" class="px-2 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold transition">Muat Live</button>
     <button id="ltiKontrakSimBtn" type="button" class="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Simulasi H-15</button>
     <div class="flex items-center gap-1.5">
       <a href="https://docs.google.com/spreadsheets/d/1Hq56Iuuk_7VzJcn8_KKBXC3Ohfo5gu4U2u750rpV2IQ/edit" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium transition">Buka Sheet</a>
@@ -16521,6 +16522,70 @@ async function submitAdminResetPassword(e) {
     }).join('');
   }
 
+
+  var KONTRAK_CACHE_KEY = 'lti_kontrak_cache_v1';
+  try {
+    var cachedK = JSON.parse(localStorage.getItem(KONTRAK_CACHE_KEY) || 'null');
+    if (Array.isArray(cachedK) && cachedK.length > 0) KONTRAK_ITEMS = cachedK;
+  } catch (e) {}
+
+  function saveKontrakCache() {
+    try { localStorage.setItem(KONTRAK_CACHE_KEY, JSON.stringify(KONTRAK_ITEMS)); } catch (e) {}
+  }
+
+  function getSeSyncCfg_() {
+    try {
+      var raw = localStorage.getItem('lti_surat_eksternal_sync_v1') || localStorage.getItem('se_sync_cfg') || '';
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return (parsed && parsed.url) ? parsed : null;
+    } catch (e) { return null; }
+  }
+
+  function fetchKontrakLive_() {
+    var sub = document.getElementById('ltiKontrakSubtitle');
+    var cfg = getSeSyncCfg_();
+    var seUrl = (cfg && cfg.url) || 'https://script.google.com/macros/s/AKfycbw0409D_1FeJC_c4eKBTFxdJ4VDtRYkky0VMJWpsYXWnyO3Ws3qRCVq94yJOJZBmW06-g/exec';
+    var tok = (cfg && cfg.token) ? ('&token=' + encodeURIComponent(cfg.token)) : '';
+    if (sub) sub.textContent = 'Menyinkronkan Monitoring_Kontrak…';
+    fetch(seUrl + '?action=getkontrak' + tok + '&_ts=' + Date.now(), { cache: 'no-store' })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data && data.ok && Array.isArray(data.items)) {
+          KONTRAK_ITEMS = data.items;
+          saveKontrakCache();
+          renderKontrakWidget();
+          if (sub) sub.textContent = 'Tersinkron Live (' + data.items.length + ' baris)';
+        } else {
+          if (sub) sub.textContent = 'Monitoring_Kontrak (deploy Apps Script baru untuk live)';
+        }
+      })
+      .catch(function() {
+        if (sub) sub.textContent = 'Monitoring_Kontrak • Mode Cache';
+      });
+  }
+
+  window.addEventListener('message', function(ev) {
+    if (!ev || !ev.data) return;
+    if (ev.data.type === 'LTI_SYNC_KONTRAK_UPSERT' && ev.data.kontrak && ev.data.kontrak.nomor) {
+      var k = ev.data.kontrak;
+      var idxK = KONTRAK_ITEMS.findIndex(function(x) { return String(x.nomor || '').trim().toLowerCase() === String(k.nomor).trim().toLowerCase(); });
+      if (idxK >= 0) KONTRAK_ITEMS[idxK] = Object.assign({}, KONTRAK_ITEMS[idxK], k);
+      else KONTRAK_ITEMS.unshift(k);
+      saveKontrakCache();
+      renderKontrakWidget();
+    }
+    if (ev.data.type === 'LTI_SYNC_DELETE_SURAT_AGENDA' && ev.data.nomor) {
+      var target = String(ev.data.nomor).trim().toLowerCase();
+      var nextK = KONTRAK_ITEMS.filter(function(x) { return String(x.nomor || '').trim().toLowerCase() !== target; });
+      if (nextK.length !== KONTRAK_ITEMS.length) {
+        KONTRAK_ITEMS = nextK;
+        saveKontrakCache();
+        renderKontrakWidget();
+      }
+    }
+  });
+
   function initKontrakWidget() {
     var fab = document.getElementById('ltiKontrakFab');
     var popup = document.getElementById('ltiKontrakPopup');
@@ -16546,6 +16611,9 @@ async function submitAdminResetPassword(e) {
       try { localStorage.setItem(SNOOZE_KEY, todayIso); } catch (e) {}
       popup.classList.add('hidden');
     });
+    var refBtn = document.getElementById('ltiKontrakRefreshBtn');
+    if (refBtn) refBtn.addEventListener('click', fetchKontrakLive_);
+    setTimeout(fetchKontrakLive_, 1400);
     simBtn.addEventListener('click', function() {
       simMode = !simMode;
       renderKontrakWidget();

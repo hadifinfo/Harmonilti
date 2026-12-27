@@ -1148,6 +1148,45 @@
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama File / Link Arsip</label>
             <input id="formLink" type="text" placeholder="Contoh: Surat.pdf" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white" />
           </div>
+          <div id="formKontrakPanel" class="hidden col-span-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (Tersinkron ke Pop-up)</div>
+              <span id="formKontrakPreview" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Status Karyawan</label>
+                <select id="formKontrakStatus" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white">
+                  <option value="Aktif">Kontrak / Percobaan Aktif</option>
+                  <option value="Perlu Cek">Perlu Cek</option>
+                  <option value="Diangkat Tetap">Karyawan Tetap (Aman)</option>
+                  <option value="Selesai">Selesai / Tidak Lanjut</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Jenis Akad</label>
+                <select id="formKontrakJenis" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white">
+                  <option value="PKP">PKP (Masa Percobaan)</option>
+                  <option value="PKK">PKK (Kontrak)</option>
+                  <option value="PKT">PKT (Tetap)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Tanggal Mulai</label>
+                <input id="formKontrakMulai" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Lama Kontrak</label>
+                <select id="formKontrakDurasi" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white">
+                  <option value="3">3 Bulan</option>
+                  <option value="4">4 Bulan</option>
+                  <option value="6">6 Bulan</option>
+                  <option value="12">12 Bulan (1 Tahun)</option>
+                  <option value="0">Tetap / Tanpa Batas</option>
+                </select>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
           <button id="btnCancelModal" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">Batal</button>
@@ -2313,6 +2352,7 @@
         document.getElementById('formKeterangan').value = record.keterangan;
         document.getElementById('formPembuat').value = record.pembuat || '';
         document.getElementById('formLink').value = record.linkSurat || '';
+        setTimeout(() => { if (typeof syncEditKontrakPanel_ === 'function') syncEditKontrakPanel_(record); }, 0);
       } else {
         document.getElementById('formJenis').value = 'PER_PERMOHONAN';
         document.getElementById('formDivisi').value = 'YYS';
@@ -3430,12 +3470,64 @@
       } catch (e) {}
     }
 
+    function buildKontrakFromRec_(rec) {
+      if (!rec || String(rec.kodeJenis || '').toUpperCase() !== 'KPK') return null;
+      const modalEl = document.getElementById('letterModal');
+      const modalOpen = modalEl && !modalEl.classList.contains('hidden');
+      const statusSel = document.getElementById('formKontrakStatus');
+      const jenisModalSel = document.getElementById('formKontrakJenis');
+      const mulaiModalEl = document.getElementById('formKontrakMulai');
+      const durasiModalSel = document.getElementById('formKontrakDurasi');
+      if (modalOpen && statusSel && jenisModalSel && durasiModalSel) {
+        const namaE = String(rec.keterangan || '').replace(/^(perjanjian kerja|akad karyawan|kontrak|percobaan|masa percobaan)\s*[-–:]?\s*/i, '').trim() || String(rec.nomor || '').trim();
+        const st = statusSel.value || 'Aktif';
+        const jn = jenisModalSel.value || 'PKP';
+        const dur = st === 'Diangkat Tetap' ? 0 : Number(durasiModalSel.value || 0);
+        const km = {
+          nomor: String(rec.nomor || '').trim(),
+          nama: namaE,
+          jenis: st === 'Diangkat Tetap' ? 'PKT' : jn,
+          tglMulai: (mulaiModalEl && mulaiModalEl.value) || '',
+          durasi: dur,
+          status: st,
+          catatan: 'Diperbarui dari ikon Edit Indeks Surat'
+        };
+        try {
+          window.__seKontrakCache = window.__seKontrakCache || {};
+          window.__seKontrakCache[km.nomor.toLowerCase()] = km;
+        } catch (e) {}
+        return km;
+      }
+      const jenisSel = (document.getElementById('genJenis') || {}).value || '';
+      const tglMulai = (document.getElementById('genTanggal') || {}).value || new Date().toISOString().slice(0, 10);
+      const durasi = Number((document.getElementById('kpkDurasiBulan') || {}).value || 3);
+      const isPkk = jenisSel === 'KPK_PKK' || /kontrak/i.test(String(rec.jenisSurat || '') + ' ' + String(rec.keterangan || ''));
+      const nama = String(rec.keterangan || '').replace(/^(perjanjian kerja|akad karyawan|kontrak|percobaan|masa percobaan)\s*[-–:]?\s*/i, '').trim() || String(rec.pihak || rec.keterangan || '').trim();
+      return {
+        nomor: String(rec.nomor || '').trim(),
+        nama: nama || String(rec.nomor || '').trim(),
+        jenis: isPkk ? 'PKK' : 'PKP',
+        tglMulai: tglMulai,
+        durasi: durasi,
+        status: 'Aktif',
+        catatan: 'Otomatis dari penerbitan surat'
+      };
+    }
+
     async function syncUpsertRecord_(rec, matchNomor = '') {
+      const kontrakPayload = buildKontrakFromRec_(rec);
+      if (kontrakPayload) {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'LTI_SYNC_KONTRAK_UPSERT', kontrak: kontrakPayload }, '*');
+          }
+        } catch (e) {}
+      }
       const cfg = getSyncCfg();
       if (!cfg.auto || !isValidAppsScriptUrl(cfg.url) || !cfg.token) return;
       try {
         const d = await callSheetApi('POST', {
-          action: 'upsert',
+          action: 'upsert', kontrak: kontrakPayload || undefined,
           record: matchNomor ? { ...rec, matchNomor } : rec
         });
         if (d && Number(d.row) > 0) {
@@ -4129,6 +4221,94 @@
     el.addEventListener('change', function() { if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview(); });
   });
   setTimeout(function() { if (typeof toggleKpkPanel_ === 'function') toggleKpkPanel_(); }, 200);
+})();
+</script>
+
+<script>
+(function() {
+  window.__seKontrakCache = window.__seKontrakCache || {};
+
+  function romanToMonth(r) {
+    var map = { I:1, II:2, III:3, IV:4, V:5, VI:6, VII:7, VIII:8, IX:9, X:10, XI:11, XII:12 };
+    return map[String(r || '').trim().toUpperCase()] || 1;
+  }
+
+  function updateFormKontrakPreview_() {
+    var st = (document.getElementById('formKontrakStatus') || {}).value || 'Aktif';
+    var mul = (document.getElementById('formKontrakMulai') || {}).value || '';
+    var dur = Number((document.getElementById('formKontrakDurasi') || {}).value || 0);
+    var prev = document.getElementById('formKontrakPreview');
+    if (!prev) return;
+    if (st === 'Diangkat Tetap' || st === 'Selesai') {
+      prev.textContent = st === 'Diangkat Tetap' ? 'Karyawan Tetap (tidak muncul peringatan)' : 'Kontrak selesai';
+      return;
+    }
+    if (!mul || !dur) {
+      prev.textContent = 'Isi tgl mulai & lama kontrak';
+      return;
+    }
+    var p = mul.split('-').map(Number);
+    if (p.length !== 3 || p.some(isNaN)) { prev.textContent = '-'; return; }
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    d.setMonth(d.getMonth() + dur);
+    var bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
+    prev.textContent = 'Berakhir: ' + d.getDate() + ' ' + bln[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function toggleEditKontrakPanel_() {
+    var panel = document.getElementById('formKontrakPanel');
+    var fJenis = document.getElementById('formJenis');
+    if (!panel || !fJenis) return;
+    var val = String(fJenis.value || '');
+    panel.classList.toggle('hidden', val.indexOf('KPK') !== 0);
+    updateFormKontrakPreview_();
+  }
+
+  window.syncEditKontrakPanel_ = function(record) {
+    toggleEditKontrakPanel_();
+    if (!record || String(record.kodeJenis || '').toUpperCase() !== 'KPK') return;
+    var key = String(record.nomor || '').trim().toLowerCase();
+    var cached = (window.__seKontrakCache && window.__seKontrakCache[key]) || null;
+    var txt = (String(record.jenisSurat || '') + ' ' + String(record.keterangan || '')).toLowerCase();
+    var isTetap = /tetap|pkt/.test(txt);
+    var isKontrak = /kontrak|pkk|1 tahun/.test(txt);
+    var defaultDur = isTetap ? '0' : (/1 tahun|12/.test(txt) ? '12' : '3');
+    var defaultStart = record.tahun ? (String(record.tahun).replace(/\.0$/, '') + '-' + String(romanToMonth(record.bulan)).padStart(2, '0') + '-01') : '';
+
+    document.getElementById('formKontrakStatus').value = cached ? (cached.status || 'Aktif') : (isTetap ? 'Diangkat Tetap' : 'Perlu Cek');
+    document.getElementById('formKontrakJenis').value = cached ? (cached.jenis || 'PKP') : (isTetap ? 'PKT' : (isKontrak ? 'PKK' : 'PKP'));
+    document.getElementById('formKontrakMulai').value = cached ? (cached.tglMulai || defaultStart) : defaultStart;
+    document.getElementById('formKontrakDurasi').value = cached && cached.durasi !== undefined ? String(cached.durasi) : defaultDur;
+    updateFormKontrakPreview_();
+  };
+
+  ['formJenis','formKontrakStatus','formKontrakJenis','formKontrakMulai','formKontrakDurasi'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', function() {
+      if (id === 'formKontrakStatus' && el.value === 'Diangkat Tetap') {
+        document.getElementById('formKontrakJenis').value = 'PKT';
+        document.getElementById('formKontrakDurasi').value = '0';
+      }
+      toggleEditKontrakPanel_();
+    });
+    el.addEventListener('input', updateFormKontrakPreview_);
+  });
+
+  // Load existing Monitoring_Kontrak cache lazily so edit modal pre-fills accurately
+  setTimeout(function() {
+    try {
+      var raw = localStorage.getItem('lti_kontrak_cache_v1');
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach(function(it) {
+            if (it && it.nomor) window.__seKontrakCache[String(it.nomor).trim().toLowerCase()] = it;
+          });
+        }
+      }
+    } catch (e) {}
+  }, 300);
 })();
 </script>
 </body>
