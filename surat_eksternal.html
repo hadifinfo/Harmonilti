@@ -2673,7 +2673,11 @@
         records.push(newRec);
         if (typeof addAudit === 'function') addAudit('CREATE', `${info.nomor} — ${info.perihal}`);
         _origSaveRecords();
-        if (typeof syncUpsertRecord_ === 'function') syncUpsertRecord_(newRec);
+        const _gb = document.getElementById('btnSaveFromGen');
+        if (_gb) { _gb.disabled = true; _gb.dataset.origTxt = _gb.innerHTML; _gb.textContent = 'Mengirim ke Sheet…'; }
+        if (typeof syncUpsertRecord_ === 'function') {
+          syncUpsertRecord_(newRec).finally(() => { if (_gb) { _gb.disabled = false; _gb.innerHTML = _gb.dataset.origTxt || 'Simpan ke Indeks & Agenda'; } });
+        } else if (_gb) { _gb.disabled = false; _gb.innerHTML = _gb.dataset.origTxt || 'Simpan ke Indeks & Agenda'; }
         if (typeof notifyParentSuratAgenda_ === 'function') {
           const tglGen = (document.getElementById('genTanggal') && document.getElementById('genTanggal').value) || new Date().toISOString().slice(0, 10);
           const tujuanGen = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value.trim()) || '';
@@ -3567,10 +3571,12 @@
           }
         } catch (e) {}
       }
+      if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('sending', 'Mengirim ' + rec.nomor + '…', 'Menyimpan ke Indeks & Monitoring_Kontrak');
       const cfg = getSyncCfg();
       if (!cfg.auto || !isValidAppsScriptUrl(cfg.url) || !cfg.token) {
         const reason = !isValidAppsScriptUrl(cfg.url) ? 'URL Web App belum valid' : (!cfg.token ? 'Token Sync belum diisi' : 'Auto-Sync belum aktif');
         const m = `Tersimpan lokal saja (${reason} — buka menu Sync Sheet & Keamanan).`;
+        if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('err', 'Tidak Terkirim ke Sheet', m);
         showToast(m);
         return { ok: false, msg: m };
       }
@@ -3589,16 +3595,19 @@
         if (d && d.kontrakError) {
           addAudit('SYNC KONTRAK ERR', d.kontrakError);
           const m = `Indeks tersimpan, tapi Monitoring_Kontrak gagal: ${d.kontrakError}`;
+          if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('err', 'Monitoring_Kontrak Gagal', m);
           showToast(m);
           return { ok: false, msg: m };
         } else if (kontrakPayload && d && d.kontrakSaved) {
           addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo}) + Monitoring_Kontrak`);
           const m = `Tersimpan ke Indeks & Monitoring_Kontrak: ${rec.nomor}`;
+          if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('ok', 'Terkirim 100%!', m);
           showToast(m);
           return { ok: true, msg: m };
         } else {
           addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo})`);
           const m = `Tersimpan ke Google Sheet: ${rec.nomor}`;
+          if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('ok', 'Terkirim ke Google Sheet!', m);
           showToast(m);
           return { ok: true, msg: m };
         }
@@ -3607,6 +3616,7 @@
         const msg = String((err && err.message) || err);
         addAudit('SYNC GAGAL', msg);
         const m = 'Gagal simpan ke Sheet: ' + msg;
+        if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('err', 'Gagal Terkirim ke Sheet', msg);
         showToast(m);
         return { ok: false, msg: m };
       }
@@ -4421,5 +4431,59 @@
   }, 300);
 })();
 </script>
+
+  <!-- Global Send Progress Indicator (seperti upload bar) -->
+  <div id="ltiSendBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[120] w-[340px] max-w-[92vw] rounded-2xl border shadow-2xl bg-white overflow-hidden no-print">
+    <div class="px-3.5 py-2.5 flex items-center gap-2.5 text-xs">
+      <span id="ltiSendIcon" class="shrink-0 w-4 h-4 rounded-full border-2 border-teal-600 border-t-transparent animate-spin"></span>
+      <div class="min-w-0 flex-1">
+        <div id="ltiSendTitle" class="font-bold text-slate-900 leading-tight truncate">Mengirim ke Google Sheet…</div>
+        <div id="ltiSendSub" class="text-[10.5px] text-slate-500 leading-tight truncate">Mohon tunggu sebentar</div>
+      </div>
+      <button id="ltiSendClose" type="button" class="text-slate-400 hover:text-slate-700 text-sm px-1 leading-none">&times;</button>
+    </div>
+    <div class="h-1 bg-slate-100 w-full overflow-hidden">
+      <div id="ltiSendBar" class="h-full bg-teal-600 transition-all duration-300" style="width: 35%"></div>
+    </div>
+  </div>
+  <script>
+  (function() {
+    var timer = null;
+    window.showSendBanner_ = function(state, title, sub) {
+      var box = document.getElementById('ltiSendBanner');
+      var icon = document.getElementById('ltiSendIcon');
+      var tEl = document.getElementById('ltiSendTitle');
+      var sEl = document.getElementById('ltiSendSub');
+      var bar = document.getElementById('ltiSendBar');
+      if (!box) return;
+      clearTimeout(timer);
+      box.classList.remove('hidden', 'border-emerald-300', 'border-rose-300', 'border-teal-200');
+      if (tEl) tEl.textContent = title || '';
+      if (sEl) sEl.textContent = sub || '';
+      if (state === 'sending') {
+        box.classList.add('border-teal-200');
+        if (icon) icon.className = 'shrink-0 w-4 h-4 rounded-full border-2 border-teal-600 border-t-transparent animate-spin';
+        if (bar) { bar.className = 'h-full bg-teal-600 transition-all duration-500'; bar.style.width = '68%'; }
+      } else if (state === 'ok') {
+        box.classList.add('border-emerald-300');
+        if (icon) icon.className = 'shrink-0 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-white text-[10px] font-bold';
+        if (icon) icon.textContent = '✓';
+        if (bar) { bar.className = 'h-full bg-emerald-500 transition-all duration-300'; bar.style.width = '100%'; }
+        timer = setTimeout(function() { box.classList.add('hidden'); }, 4500);
+      } else {
+        box.classList.add('border-rose-300');
+        if (icon) icon.className = 'shrink-0 w-4 h-4 rounded-full bg-rose-500 flex items-center justify-center text-white text-[10px] font-bold';
+        if (icon) icon.textContent = '!';
+        if (bar) { bar.className = 'h-full bg-rose-500 transition-all duration-300'; bar.style.width = '100%'; }
+      }
+      if (state === 'sending' && icon) icon.textContent = '';
+    };
+    var cl = document.getElementById('ltiSendClose');
+    if (cl) cl.addEventListener('click', function() {
+      var b = document.getElementById('ltiSendBanner');
+      if (b) b.classList.add('hidden');
+    });
+  })();
+  </script>
 </body>
 </html>
