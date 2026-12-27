@@ -509,7 +509,7 @@
       // Data sampel nyata dari "02. Laporan Kegiatan Daurah Harian - 2026" -> Daurah Calender S4:AC10
       const DEMO_SCHEDULES = [
         { kunciSesi: '18-12-2026_20:00_JZ-B32', tanggal: '18-12-2026', hari: 'Jumat', jam: '20:00', idDaurah: 'JZ B32', judulAcara: 'Al-Jazariyyah Batch 32', bannerUrl: '', speaker: 'Syaikh Muhammad Husain', interpreter: 'Ust. Syakir', operator: 'Ayu', status: 'Ongoing', progress: '8 dari 16 (50%)', platform: 'Zoom', hasLink: true },
-        { kunciSesi: '19-12-2026_16:00_WB-AFM2', tanggal: '19-12-2026', hari: 'Sabtu', jam: '16:00', idDaurah: 'WB AFM2', judulAcara: 'Kelas Al-Fatihah Muslimah 2', bannerUrl: '', speaker: 'Ustzh. Mirawati', interpreter: '-', operator: 'Ajeng', status: 'Recruitment', progress: '0 dari', platform: 'Zoom', hasLink: true },
+        { kunciSesi: '19-12-2026_16:00_WB-AFM2', tanggal: '19-12-2026', hari: 'Sabtu', jam: '16:00', idDaurah: 'WB AFM2', judulAcara: 'Kelas Al-Fatihah Muslimah 2', bannerUrl: '', speaker: 'Ustzh. Mirawati', interpreter: '-', operator: 'Ajeng', status: 'Recruitment', progress: '0 dari', platform: 'Zoom', hasLink: true, tipeAkses: 'Gratis' },
         { kunciSesi: '19-12-2026_20:00_JZM-B19', tanggal: '19-12-2026', hari: 'Sabtu', jam: '20:00', idDaurah: 'JZM B19', judulAcara: 'Al-Jazariyyah Muslimah Batch 19', bannerUrl: '', speaker: 'Syaikhah Ala Nabil', interpreter: 'Ustz. Hanif', operator: 'Sinta', status: 'Ongoing', progress: '14 dari 16 (88%)', platform: 'Zoom', hasLink: true },
         { kunciSesi: '19-12-2026_20:00_TF-B37', tanggal: '19-12-2026', hari: 'Sabtu', jam: '20:00', idDaurah: 'TF B37', judulAcara: 'Tuhfatul Athfal Batch 37', bannerUrl: '', speaker: 'Syaikh Muhammad Husain', interpreter: 'Ust. Hilmi', operator: 'Sinta', status: 'Ongoing', progress: '2 dari 12 (17%)', platform: 'Zoom', hasLink: true },
         { kunciSesi: '20-12-2026_20:00_TFM-B25', tanggal: '20-12-2026', hari: 'Ahad', jam: '20:00', idDaurah: 'TFM B25', judulAcara: 'Tuhfatul Athfal Muslimah Batch 25', bannerUrl: '', speaker: 'Syaikhah Ala Nabil', interpreter: 'Ust. Erma', operator: 'Ajeng', status: 'Ongoing', progress: '6 dari 12 (50%)', platform: 'Google Meet', hasLink: true },
@@ -737,7 +737,35 @@
         }
         const _qsView = (new URLSearchParams(window.location.search || '').get('view') || '').toLowerCase();
         if (_qsView === 'peserta' || _qsView === 'gratis') window._roHideEditControls = true;
-        const _listPeserta = schedules.map((s, idx) => ({ s, idx })).filter(({ s }) => !window._roOnlyFree || String(s.tipeAkses || '').toLowerCase() === 'gratis');
+        const _parseSessMs = (s) => {
+          const tRaw = String(s.tanggal || '').trim();
+          let y = 0, mo = 0, d = 0;
+          const mDmy = tRaw.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+          const mYmd = tRaw.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/);
+          if (mDmy) { d = +mDmy[1]; mo = +mDmy[2]; y = +mDmy[3]; }
+          else if (mYmd) { y = +mYmd[1]; mo = +mYmd[2]; d = +mYmd[3]; }
+          else return Number.POSITIVE_INFINITY;
+          const mJam = String(s.jam || '').trim().match(/(\d{1,2})[:.](\d{2})/);
+          const hh = mJam ? +mJam[1] : 0;
+          const mm = mJam ? +mJam[2] : 0;
+          return new Date(y, mo - 1, d, hh, mm, 0, 0).getTime();
+        };
+        const _nowCutoff = Date.now() - (2 * 60 * 60 * 1000); // toleransi 2 jam acara masih berlangsung
+        const _listPeserta = schedules
+          .map((s, idx) => ({ s, idx, _ts: _parseSessMs(s) }))
+          .filter(({ s }) => !window._roOnlyFree || String(s.tipeAkses || '').toLowerCase() === 'gratis')
+          .sort((a, b) => {
+            const aValid = Number.isFinite(a._ts);
+            const bValid = Number.isFinite(b._ts);
+            if (!aValid && !bValid) return 0;
+            if (!aValid) return 1;
+            if (!bValid) return -1;
+            const aUpcoming = a._ts >= _nowCutoff;
+            const bUpcoming = b._ts >= _nowCutoff;
+            if (aUpcoming && !bUpcoming) return -1;
+            if (!aUpcoming && bUpcoming) return 1;
+            return aUpcoming ? (a._ts - b._ts) : (b._ts - a._ts);
+          });
         if (window._roOnlyFree && !_listPeserta.length) {
           wrap.innerHTML = '<div class="col-span-full p-6 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500">Belum ada acara berstatus <strong>Gratis</strong> yang aktif saat ini. Silakan hubungi panitia untuk informasi jadwal berikutnya.</div>';
           return;
