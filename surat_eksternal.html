@@ -1160,7 +1160,7 @@
         </div>
           <div id="formKontrakPanel" class="hidden rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v16 • Tersinkron ke Pop-up)</div>
+              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v17 • Tersinkron ke Pop-up)</div>
               <span id="formKontrakPreview" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -2592,10 +2592,11 @@
           } catch (_ce) {}
           if (_resK && _resK.ok) {
             if (typeof addAudit === 'function') addAudit('UPDATE', km.nomor + ' • ' + st + ' • ' + dur + ' bln');
-            if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('ok', 'Tersimpan!', 'Masa kontrak ' + km.nomor + ' diperbarui.');
+            if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('ok', 'Tersimpan 100% ke Monitoring_Kontrak!', 'Masa kontrak ' + km.nomor + ' berhasil diperbarui.');
+            _showModalMsg('Tersimpan 100%! Masa kontrak ' + km.nomor + ' berhasil diperbarui di Google Sheet.', false);
             showToast('Masa kontrak ' + km.nomor + ' tersimpan ke Monitoring_Kontrak!');
-            closeModal();
             refreshAll();
+            setTimeout(() => closeModal(), 1100);
           } else {
             const _errK = (_resK && _resK.error) || 'Gagal menyimpan ke Monitoring_Kontrak.';
             if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('err', 'Gagal Simpan', _errK);
@@ -2705,8 +2706,9 @@
         refreshAll();
         setTimeout(() => closeModal(), 650);
         } catch (_submitErr) {
-          if (_btnEl) { _btnEl.disabled = false; _btnEl.textContent = 'Simpan Data'; }
+          if (_btnEl) { _btnEl.disabled = false; _btnEl.textContent = window.__seModalKpkOnlyMode ? 'Simpan Masa Kontrak' : 'Simpan Data'; }
           const _em = 'Error simpan: ' + String((_submitErr && _submitErr.message) || _submitErr);
+          if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('err', 'Gagal Simpan', _em);
           _showModalMsg(_em, true);
           showToast(_em);
         }
@@ -3360,7 +3362,7 @@
           text = await res.text();
         } catch (postErr) {
           // Fallback otomatis ke GET untuk upsert/delete bila iframe/browser memblokir redirect 302 POST Apps Script
-          if (payload.action === 'upsert' || payload.action === 'delete') {
+          if (payload.action === 'upsert' || payload.action === 'delete' || payload.action === 'upsertkontrak') {
             const pJson = JSON.stringify(payload);
             const u = `${cfg.url}?action=${encodeURIComponent(payload.action)}&token=${encodeURIComponent(cfg.token)}&payload=${encodeURIComponent(pJson)}`;
             const res2 = await fetch(u, { method: 'GET', redirect: 'follow' });
@@ -4776,42 +4778,52 @@
   <script>
   (function() {
     var timer = null;
+    var stepTimers = [];
+    function clearSteps() {
+      while (stepTimers.length) clearTimeout(stepTimers.pop());
+    }
     window.showSendBanner_ = function(state, title, sub) {
       var box = document.getElementById('ltiSendBanner');
       var icon = document.getElementById('ltiSendIcon');
       var tEl = document.getElementById('ltiSendTitle');
       var sEl = document.getElementById('ltiSendSub');
       var bar = document.getElementById('ltiSendBar');
-      if (!box) return;
-      clearTimeout(timer);
-      box.classList.remove('hidden', 'border-emerald-300', 'border-rose-300', 'border-teal-200');
-      if (tEl) tEl.textContent = title || '';
-      if (sEl) sEl.textContent = sub || '';
       var fw = document.getElementById('formProgressWrap');
       var fl = document.getElementById('formProgressLabel');
       var fp = document.getElementById('formProgressPct');
       var fb = document.getElementById('formProgressBar');
-      if (state === 'sending') {
-        box.classList.add('border-teal-200');
-        if (icon) icon.className = 'shrink-0 w-4 h-4 rounded-full border-2 border-teal-600 border-t-transparent animate-spin';
-        if (bar) { bar.className = 'h-full bg-teal-600 transition-all duration-500'; bar.style.width = '30%'; setTimeout(function() { if (bar.style.width === '30%') bar.style.width = '72%'; }, 180); }
+      clearTimeout(timer);
+      clearSteps();
+      if (box) {
+        box.classList.remove('hidden', 'border-emerald-300', 'border-rose-300', 'border-teal-200');
+        if (tEl) tEl.textContent = title || '';
+        if (sEl) sEl.textContent = sub || '';
+      }
+      function applyStep(pct, msg) {
+        if (bar) {
+          bar.className = 'h-full bg-teal-600 transition-all duration-300';
+          bar.style.width = pct + '%';
+        }
         if (fw && fb) {
           fw.classList.remove('hidden');
-          if (fl) { fl.textContent = title || 'Menyimpan ke Google Sheet…'; fl.className = 'text-teal-800 truncate'; }
-          if (fp) { fp.textContent = '30%'; fp.className = 'text-teal-700 font-mono shrink-0 ml-2'; }
-          fb.className = 'h-full bg-teal-600 rounded-full transition-all duration-500 ease-out';
-          fb.style.width = '30%';
-          setTimeout(function() {
-            if (fb.style.width === '30%') {
-              fb.style.width = '72%';
-              if (fp) fp.textContent = '72%';
-            }
-          }, 220);
+          if (fl) { fl.textContent = msg; fl.className = 'text-teal-800 truncate'; }
+          if (fp) { fp.textContent = pct + '%'; fp.className = 'text-teal-700 font-mono shrink-0 ml-2'; }
+          fb.className = 'h-full bg-teal-600 rounded-full transition-all duration-300 ease-out';
+          fb.style.width = pct + '%';
         }
+        if (tEl) tEl.textContent = msg;
+      }
+      if (state === 'sending') {
+        if (box) box.classList.add('border-teal-200');
+        if (icon) { icon.className = 'shrink-0 w-4 h-4 rounded-full border-2 border-teal-600 border-t-transparent animate-spin'; icon.textContent = ''; }
+        applyStep(10, title || 'Menyiapkan data…');
+        stepTimers.push(setTimeout(function() { applyStep(25, 'Memvalidasi data kontrak…'); }, 180));
+        stepTimers.push(setTimeout(function() { applyStep(45, sub || 'Mengirim ke Google Sheet…'); }, 450));
+        stepTimers.push(setTimeout(function() { applyStep(70, 'Menunggu balasan Apps Script…'); }, 1100));
+        stepTimers.push(setTimeout(function() { applyStep(85, 'Memperbarui tabel & sinkronisasi…'); }, 2200));
       } else if (state === 'ok') {
-        box.classList.add('border-emerald-300');
-        if (icon) icon.className = 'shrink-0 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-white text-[10px] font-bold';
-        if (icon) icon.textContent = '✓';
+        if (box) box.classList.add('border-emerald-300');
+        if (icon) { icon.className = 'shrink-0 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-white text-[10px] font-bold'; icon.textContent = '✓'; }
         if (bar) { bar.className = 'h-full bg-emerald-500 transition-all duration-300'; bar.style.width = '100%'; }
         if (fw && fb) {
           fw.classList.remove('hidden');
@@ -4819,13 +4831,12 @@
           if (fp) { fp.textContent = '100%'; fp.className = 'text-emerald-700 font-mono shrink-0 ml-2'; }
           fb.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300 ease-out';
           fb.style.width = '100%';
-          setTimeout(function() { if (fb.style.width === '100%' && fw) fw.classList.add('hidden'); }, 3000);
+          stepTimers.push(setTimeout(function() { if (fw) fw.classList.add('hidden'); }, 3000));
         }
-        timer = setTimeout(function() { box.classList.add('hidden'); }, 4500);
+        timer = setTimeout(function() { if (box) box.classList.add('hidden'); }, 4500);
       } else {
-        box.classList.add('border-rose-300');
-        if (icon) icon.className = 'shrink-0 w-4 h-4 rounded-full bg-rose-500 flex items-center justify-center text-white text-[10px] font-bold';
-        if (icon) icon.textContent = '!';
+        if (box) box.classList.add('border-rose-300');
+        if (icon) { icon.className = 'shrink-0 w-4 h-4 rounded-full bg-rose-500 flex items-center justify-center text-white text-[10px] font-bold'; icon.textContent = '!'; }
         if (bar) { bar.className = 'h-full bg-rose-500 transition-all duration-300'; bar.style.width = '100%'; }
         if (fw && fb) {
           fw.classList.remove('hidden');
@@ -4835,7 +4846,6 @@
           fb.style.width = '100%';
         }
       }
-      if (state === 'sending' && icon) icon.textContent = '';
     };
     var cl = document.getElementById('ltiSendClose');
     if (cl) cl.addEventListener('click', function() {
