@@ -2364,8 +2364,9 @@
       } else {
         document.getElementById('formJenis').value = 'PER_PERMOHONAN';
         document.getElementById('formDivisi').value = 'YYS';
-        document.getElementById('formBulan').value = 'XII';
-        document.getElementById('formTahun').value = '2026';
+        const _mNow = new Date();
+        document.getElementById('formBulan').value = ROMAN_MONTHS[_mNow.getMonth()];
+        document.getElementById('formTahun').value = String(_mNow.getFullYear());
         document.getElementById('formSifat').value = 'Eksternal';
         document.getElementById('formKeterangan').value = '';
         document.getElementById('formPembuat').value = '';
@@ -2938,7 +2939,8 @@
     });
 
     // Init
-    document.getElementById('genTanggal').value = '2026-12-22';
+    const _nowDt = new Date();
+    document.getElementById('genTanggal').value = `${_nowDt.getFullYear()}-${String(_nowDt.getMonth() + 1).padStart(2, '0')}-${String(_nowDt.getDate()).padStart(2, '0')}`;
     populateDropdowns();
     document.getElementById('genJenis').value = 'KPK_PKT';
     document.getElementById('genDivisi').value = 'HR';
@@ -4283,7 +4285,7 @@
     el.addEventListener('input', function() { if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview(); });
     el.addEventListener('change', function() { if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview(); });
   });
-  setTimeout(function() { if (typeof toggleKpkPanel_ === 'function') toggleKpkPanel_(); }, 200);
+  setTimeout(function() { if (typeof toggleKpkPanel_ === 'function') toggleKpkPanel_(); if (typeof syncKpkEndDateInput_ === 'function') syncKpkEndDateInput_(); }, 200);
 })();
 </script>
 
