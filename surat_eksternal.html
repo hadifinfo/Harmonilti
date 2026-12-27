@@ -1092,7 +1092,15 @@
       <form id="letterForm" novalidate class="flex-1 flex flex-col min-h-0 text-xs">
         <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
         <input id="formId" type="hidden" />
-        <div class="grid grid-cols-2 gap-3">
+        <div id="kpkLockedSummary" class="hidden rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span id="kpkLockedNomor" class="font-mono font-bold text-slate-900 text-xs">-</span>
+            <span id="kpkLockedBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Arsip Terbit (Terkunci)</span>
+          </div>
+          <div id="kpkLockedKet" class="text-[11.5px] font-medium text-slate-700 truncate">-</div>
+          <div id="kpkLockedMeta" class="text-[10.5px] text-slate-500">-</div>
+        </div>
+        <div id="letterCoreFieldsGrid" class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">No. Urut (3 digit)</label>
             <input id="formNoUrut" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white font-mono" />
@@ -1149,9 +1157,10 @@
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama File / Link Arsip</label>
             <input id="formLink" type="text" placeholder="Contoh: Surat.pdf" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white" />
           </div>
-          <div id="formKontrakPanel" class="hidden col-span-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
+        </div>
+          <div id="formKontrakPanel" class="hidden rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v13 • Tersinkron ke Pop-up)</div>
+              <div class="text-[11px] font-bold text-teal-900">Monitoring Masa Kontrak (v14 • Tersinkron ke Pop-up)</div>
               <span id="formKontrakPreview" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white border border-teal-200 text-teal-800">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -1194,26 +1203,11 @@
                 <input id="formKontrakBerakhir" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-teal-300 bg-white font-mono focus:border-teal-600 focus:outline-none" />
                 <p id="formKontrakBerakhirHint" class="hidden text-[10px] text-slate-500 mt-1">Dinonaktifkan otomatis karena status Karyawan Tetap / Selesai. Ubah Status Karyawan ke <b>Kontrak / Percobaan Aktif</b> untuk mengisi &amp; menghitung otomatis.</p>
               </div>
-              <div class="col-span-2 pt-2 border-t border-teal-200/80 space-y-2">
-                <button id="btnSaveKontrakOnly" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:cursor-wait text-white text-[11.5px] font-semibold shadow-sm transition">
-                  <span>Simpan Masa Kontrak ke Monitoring</span>
-                </button>
-                <div id="kontrakProgressWrap" class="hidden space-y-1">
-                  <div class="flex items-center justify-between text-[10.5px] font-semibold">
-                    <span id="kontrakProgressLabel" class="text-teal-900 truncate">Menyimpan masa kontrak…</span>
-                    <span id="kontrakProgressPct" class="text-teal-700 font-mono shrink-0 ml-2">0%</span>
-                  </div>
-                  <div class="w-full h-2 rounded-full bg-teal-100 overflow-hidden">
-                    <div id="kontrakProgressBar" class="h-full bg-teal-600 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-                  </div>
-                </div>
-                <div id="kontrakInlineMsg" class="hidden rounded-lg border px-2.5 py-1.5 text-[10.5px] font-medium"></div>
-              </div>
+
             </div>
           </div>
         </div>
-        </div>
-        <div class="shrink-0 px-4 sm:px-5 py-3 border-t border-slate-200 bg-white space-y-2">
+        <div id="letterModalFooter" class="shrink-0 px-4 sm:px-5 py-3 border-t border-slate-200 bg-white space-y-2">
           <div id="formProgressWrap" class="hidden space-y-1">
             <div class="flex items-center justify-between text-[10.5px] font-semibold">
               <span id="formProgressLabel" class="text-teal-800 truncate">Menyimpan…</span>
@@ -2376,7 +2370,23 @@
     }
 
     function openModal(record = null) {
-      document.getElementById('modalTitle').textContent = record ? `Ubah Surat ${record.noUrut}` : 'Catat Surat Baru';
+      const _isKpkEdit = Boolean(record && String(record.kodeJenis || '').toUpperCase() === 'KPK');
+      window.__seModalKpkOnlyMode = _isKpkEdit;
+      const _coreGrid = document.getElementById('letterCoreFieldsGrid');
+      const _lockSum = document.getElementById('kpkLockedSummary');
+      const _subBtn = document.getElementById('btnSubmitModal');
+      if (_coreGrid) _coreGrid.classList.toggle('hidden', _isKpkEdit);
+      if (_lockSum) _lockSum.classList.toggle('hidden', !_isKpkEdit);
+      if (_isKpkEdit) {
+        const _ln = document.getElementById('kpkLockedNomor'); if (_ln) _ln.textContent = record.nomor || '-';
+        const _lk = document.getElementById('kpkLockedKet'); if (_lk) _lk.textContent = record.keterangan || '-';
+        const _lm = document.getElementById('kpkLockedMeta'); if (_lm) _lm.textContent = (record.jenisSurat || 'KPK') + ' • Terbit ' + (record.bulan || '-') + '/' + (record.tahun || '-');
+        document.getElementById('modalTitle').textContent = `Edit Masa Kontrak • ${record.noUrut}`;
+        if (_subBtn) _subBtn.textContent = 'Simpan Masa Kontrak';
+      } else {
+        document.getElementById('modalTitle').textContent = record ? `Ubah Surat ${record.noUrut}` : 'Catat Surat Baru';
+        if (_subBtn) _subBtn.textContent = 'Simpan Data';
+      }
       document.getElementById('formId').value = record ? record.id : '';
       document.getElementById('formNoUrut').value = record ? record.noUrut : getNextNoUrut();
       if (record) {
@@ -2537,6 +2547,61 @@
         };
         try {
         const idVal = document.getElementById('formId').value;
+        if (idVal && window.__seModalKpkOnlyMode) {
+          const idxK = records.findIndex(r => String(r.id) === String(idVal));
+          const recK = idxK >= 0 ? records[idxK] : null;
+          if (!recK) { _showModalMsg('Data surat tidak ditemukan.', true); return; }
+          const st = (document.getElementById('formKontrakStatus') || {}).value || 'Aktif';
+          const jn = (document.getElementById('formKontrakJenis') || {}).value || 'PKP';
+          const tglMulai = (document.getElementById('formKontrakMulai') || {}).value || '';
+          const durSel = Number((document.getElementById('formKontrakDurasi') || {}).value || 0);
+          const isTetap = (st === 'Diangkat Tetap' || st === 'Selesai' || jn === 'PKT');
+          const dur = isTetap ? 0 : durSel;
+          const tglBerakhir = isTetap ? '' : ((document.getElementById('formKontrakBerakhir') || {}).value || '');
+          const nama = String(recK.keterangan || '').replace(/^(perjanjian kerja|akad karyawan|kontrak|percobaan|masa percobaan)\s*[-–:]?\s*/i, '').trim() || String(recK.nomor || '').trim();
+          const km = {
+            nomor: String(recK.nomor || '').trim(),
+            nama: nama,
+            jenis: (st === 'Diangkat Tetap' || jn === 'PKT') ? 'PKT' : jn,
+            tglMulai: tglMulai,
+            durasi: dur,
+            tglBerakhir: tglBerakhir,
+            status: st,
+            catatan: 'Diperbarui dari Edit Masa Kontrak'
+          };
+          if (_btnEl) { _btnEl.disabled = true; _btnEl.textContent = 'Menyimpan…'; }
+          _showModalMsg('Menyimpan masa kontrak ke Monitoring_Kontrak…', false);
+          if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('sending', 'Menyimpan ' + km.nomor + '…', 'Memperbarui Monitoring_Kontrak');
+          const _resK = await callSheetApi('POST', { action: 'upsertkontrak', kontrak: km });
+          if (_btnEl) { _btnEl.disabled = false; _btnEl.textContent = 'Simpan Masa Kontrak'; }
+          try {
+            window.__seKontrakCache = window.__seKontrakCache || {};
+            window.__seKontrakCache[km.nomor.toLowerCase()] = km;
+            const _ck = 'lti_kontrak_cache_v1';
+            const _arr = JSON.parse(localStorage.getItem(_ck) || '[]');
+            if (Array.isArray(_arr)) {
+              const _ki = _arr.findIndex(x => String((x && x.nomor) || '').trim().toLowerCase() === km.nomor.toLowerCase());
+              if (_ki >= 0) _arr[_ki] = Object.assign({}, _arr[_ki], km);
+              else _arr.push(km);
+              localStorage.setItem(_ck, JSON.stringify(_arr));
+            }
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: 'LTI_SYNC_KONTRAK_UPSERT', kontrak: km }, '*');
+            }
+          } catch (_ce) {}
+          if (_resK && _resK.ok) {
+            if (typeof addAudit === 'function') addAudit('UPDATE', km.nomor + ' • ' + st + ' • ' + dur + ' bln');
+            if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('ok', 'Tersimpan!', 'Masa kontrak ' + km.nomor + ' diperbarui.');
+            showToast('Masa kontrak ' + km.nomor + ' tersimpan ke Monitoring_Kontrak!');
+            closeModal();
+            refreshAll();
+          } else {
+            const _errK = (_resK && _resK.error) || 'Gagal menyimpan ke Monitoring_Kontrak.';
+            if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('err', 'Gagal Simpan', _errK);
+            _showModalMsg(_errK, true);
+          }
+          return;
+        }
         if (typeof window.showSendBanner_ === 'function') window.showSendBanner_('sending', 'Memeriksa data surat…', 'Validasi kolom sebelum dikirim');
         const rawNo = document.getElementById('formNoUrut').value.trim();
         if (!/^\d{1,4}$/.test(rawNo)) {
@@ -4450,7 +4515,10 @@
     var fJenis = document.getElementById('formJenis');
     if (!panel || !fJenis) return;
     var val = String(fJenis.value || '');
-    panel.classList.toggle('hidden', val.indexOf('KPK') !== 0);
+    var isKpk = val.indexOf('KPK') === 0;
+    panel.classList.toggle('hidden', !isKpk);
+    var _ftr = document.getElementById('letterModalFooter');
+    if (_ftr) _ftr.classList.toggle('hidden', isKpk);
     updateFormKontrakPreview_(false);
   }
 
@@ -4603,34 +4671,79 @@
 
         try {
           setTimeout(function() { if (pb && pb.style.width === '25%') setProg(68, 'Mengirim ke tab Monitoring_Kontrak…', 'run'); }, 180);
-          var data = await callSheetApi('POST', { action: 'upsertkontrak', kontrak: km });
-          if (data && data.ok) {
-            // Update local cache & notify parent Pengingat Kontrak popup immediately!
-            try {
-              window.__seKontrakCache = window.__seKontrakCache || {};
-              if (Array.isArray(data.items)) {
-                data.items.forEach(function(it) {
-                  if (it && it.nomor) window.__seKontrakCache[String(it.nomor).trim().toLowerCase()] = it;
-                });
-                localStorage.setItem('lti_kontrak_cache_v1', JSON.stringify(data.items));
-              } else {
-                window.__seKontrakCache[nomor.toLowerCase()] = km;
-              }
-              if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ type: 'LTI_SYNC_KONTRAK_UPSERT', kontrak: km }, '*');
-              }
-            } catch (_ce) {}
-            if (typeof addAudit === 'function') addAudit('KONTRAK UPDATE', nomor + ' • ' + st + ' • ' + dur + ' bln');
-            setProg(100, 'Masa kontrak tersimpan live ke Sheet!', 'ok');
-            showMsg('Berhasil! ' + nomor + ' (' + (st === 'Diangkat Tetap' ? 'PKT / Tetap' : (dur + ' bulan')) + (akh ? ', berakhir ' + akh : '') + ') sudah masuk Monitoring_Kontrak.', false);
-            if (typeof showToast === 'function') showToast('Masa kontrak tersimpan ke Monitoring_Kontrak!');
-            setTimeout(function() { if (typeof closeModal === 'function') closeModal(); }, 700);
-          } else {
-            var er = (data && data.error) || 'Respons server tidak valid.';
-            setProg(100, 'Gagal menyimpan', 'err');
-            showMsg('Gagal: ' + er, true);
+          // Save BOTH Indeks No Surat + Monitoring_Kontrak in ONE atomic upsert!
+        var _idVal = String((document.getElementById('formId') || {}).value || '').trim();
+        var _rawNo = String((document.getElementById('formNoUrut') || {}).value || '').trim();
+        var _noUrut = _rawNo.padStart(3, '0');
+        var _typeKey = String((document.getElementById('formJenis') || {}).value || '');
+        var _ref = (typeof REF_TYPES !== 'undefined' && (REF_TYPES.find(function(t) { return t.key === _typeKey; }) || REF_TYPES[0])) || { kode: 'KPK', nama: 'Surat Kontrak/Perjanjian Kerja' };
+        var _div = String((document.getElementById('formDivisi') || {}).value || 'HR');
+        var _bln = String((document.getElementById('formBulan') || {}).value || 'XII');
+        var _thn = parseInt((document.getElementById('formTahun') || {}).value, 10) || 2026;
+        var _sifat = String((document.getElementById('formSifat') || {}).value || 'Internal');
+        var _pembuat = String((document.getElementById('formPembuat') || {}).value || '').trim();
+        var _rawLink = String((document.getElementById('formLink') || {}).value || '').trim();
+        var _link = (typeof safeUrl === 'function') ? safeUrl(_rawLink) : _rawLink;
+        var _oldNomor = nomor;
+        var _recToSave = null;
+        if (typeof records !== 'undefined' && Array.isArray(records)) {
+          var _ri = _idVal ? records.findIndex(function(r) { return String(r.id) === _idVal; }) : -1;
+          if (_ri < 0) _ri = records.findIndex(function(r) { return String(r.nomor || '').trim().toLowerCase() === nomor.toLowerCase() || String(r.noUrut || '').padStart(3, '0') === _noUrut; });
+          if (_ri >= 0) {
+            _oldNomor = records[_ri].nomor;
+            records[_ri] = Object.assign({}, records[_ri], {
+              noUrut: _noUrut,
+              jenisSurat: _ref.nama,
+              kodeJenis: _ref.kode,
+              divisi: (typeof DIVISI_MAP !== 'undefined' ? DIVISI_MAP[_div] : _div),
+              kodeDivisi: _div,
+              bulan: _bln,
+              tahun: _thn,
+              nomor: nomor,
+              keterangan: ket || nama,
+              pembuat: _pembuat,
+              linkSurat: _link,
+              sifat: _sifat
+            });
+            _recToSave = records[_ri];
           }
-        } catch (err) {
+        }
+        var _resAll = null;
+        if (_recToSave && typeof syncUpsertRecord_ === 'function') {
+          if (typeof _origSaveRecords === 'function') _origSaveRecords();
+          _resAll = await syncUpsertRecord_(_recToSave, _oldNomor);
+        } else {
+          _resAll = await callSheetApi('POST', { action: 'upsertkontrak', kontrak: km });
+        }
+        var data = _resAll;
+        if (data && data.ok) {
+          try {
+            window.__seKontrakCache = window.__seKontrakCache || {};
+            window.__seKontrakCache[nomor.toLowerCase()] = km;
+            var _ck = 'lti_kontrak_cache_v1';
+            var _arr = JSON.parse(localStorage.getItem(_ck) || '[]');
+            if (Array.isArray(_arr)) {
+              var _ki = _arr.findIndex(function(x) { return String((x && x.nomor) || '').trim().toLowerCase() === nomor.toLowerCase(); });
+              if (_ki >= 0) _arr[_ki] = Object.assign({}, _arr[_ki], km);
+              else _arr.push(km);
+              localStorage.setItem(_ck, JSON.stringify(_arr));
+            }
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: 'LTI_SYNC_KONTRAK_UPSERT', kontrak: km }, '*');
+            }
+          } catch (_ce) {}
+          if (typeof addAudit === 'function') addAudit('UPDATE', nomor + ' • ' + st + ' • ' + dur + ' bln');
+          if (typeof refreshAll === 'function') refreshAll();
+          setProg(100, 'Surat & Masa Kontrak tersimpan 100%!', 'ok');
+          showMsg('Berhasil! Data surat & masa kontrak ' + nomor + ' sudah tersinkron ke Google Sheet.', false);
+          if (typeof showToast === 'function') showToast('Surat & masa kontrak tersimpan!');
+          setTimeout(function() { if (typeof closeModal === 'function') closeModal(); }, 700);
+        } else {
+          var er = (data && (data.msg || data.error)) || 'Respons server tidak valid.';
+          setProg(100, 'Gagal menyimpan', 'err');
+          showMsg('Gagal: ' + er, true);
+        }
+                } catch (err) {
           var em = String((err && err.message) || err);
           setProg(100, 'Gagal terhubung ke Sheet', 'err');
           showMsg('Gagal: ' + em, true);
