@@ -3536,7 +3536,11 @@
         } catch (e) {}
       }
       const cfg = getSyncCfg();
-      if (!cfg.auto || !isValidAppsScriptUrl(cfg.url) || !cfg.token) return;
+      if (!cfg.auto || !isValidAppsScriptUrl(cfg.url) || !cfg.token) {
+        const reason = !isValidAppsScriptUrl(cfg.url) ? 'URL Web App belum valid' : (!cfg.token ? 'Token Sync belum diisi' : 'Auto-Sync belum aktif');
+        showToast(`Tersimpan lokal saja (${reason} — buka Sync Sheet & Keamanan).`);
+        return;
+      }
       try {
         const d = await callSheetApi('POST', {
           action: 'upsert', kontrak: kontrakPayload || undefined,
@@ -3549,8 +3553,16 @@
           _origSaveRecords();
         }
         const _rowInfo = (d && Number(d.row) > 0) ? ` • baris ${d.row}` : '';
-        addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo})`);
-        showToast(`Tersimpan ke Google Sheet: ${rec.nomor}`);
+        if (d && d.kontrakError) {
+          addAudit('SYNC KONTRAK ERR', d.kontrakError);
+          showToast(`Indeks tersimpan, tapi Monitoring_Kontrak gagal: ${d.kontrakError}`);
+        } else if (kontrakPayload && d && d.kontrakSaved) {
+          addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo}) + Monitoring_Kontrak`);
+          showToast(`Tersimpan ke Indeks & Monitoring_Kontrak: ${rec.nomor}`);
+        } else {
+          addAudit('SYNC UPSERT', `${rec.nomor} (${d.action || 'saved'}${_rowInfo})`);
+          showToast(`Tersimpan ke Google Sheet: ${rec.nomor}`);
+        }
       } catch (err) {
         setSyncStatus('err', 'Gagal Sync');
         const msg = String((err && err.message) || err);
