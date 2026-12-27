@@ -16406,5 +16406,159 @@ async function submitAdminResetPassword(e) {
     });
   }
 </script>
+<!-- LTI_KONTRAK_REMINDER_START -->
+<div id="ltiKontrakFab" class="fixed bottom-4 right-4 z-40 hidden">
+  <button id="ltiKontrakFabBtn" type="button" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-teal-900 hover:bg-teal-800 text-white text-xs font-semibold shadow-lg border border-teal-700/60 transition">
+    <span class="relative flex h-2.5 w-2.5">
+      <span id="ltiKontrakPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+      <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+    </span>
+    <span>Pengingat Kontrak</span>
+    <span id="ltiKontrakBadge" class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">0</span>
+  </button>
+</div>
+
+<div id="ltiKontrakPopup" class="fixed bottom-16 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] hidden rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+  <div class="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#0f3d3e] to-[#175456] text-white">
+    <div class="min-w-0">
+      <div class="text-xs font-bold leading-tight">Pengingat Masa Kontrak (H-15)</div>
+      <div id="ltiKontrakSubtitle" class="text-[10.5px] text-teal-100 leading-tight">Monitoring_Kontrak • Indeks Surat</div>
+    </div>
+    <button id="ltiKontrakCloseBtn" type="button" aria-label="Tutup" class="p-1 rounded-lg hover:bg-white/15 text-white text-sm leading-none">&times;</button>
+  </div>
+  <div id="ltiKontrakList" class="max-h-72 overflow-y-auto divide-y divide-slate-100 px-3 py-2 text-xs"></div>
+  <div class="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+    <button id="ltiKontrakSimBtn" type="button" class="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">Simulasi H-15</button>
+    <div class="flex items-center gap-1.5">
+      <a href="https://docs.google.com/spreadsheets/d/1Hq56Iuuk_7VzJcn8_KKBXC3Ohfo5gu4U2u750rpV2IQ/edit" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium transition">Buka Sheet</a>
+      <button id="ltiKontrakSnoozeBtn" type="button" class="px-2 py-1 rounded-lg bg-teal-900 hover:bg-teal-800 text-white font-semibold transition">Tunda Hari Ini</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var SNOOZE_KEY = 'lti_kontrak_snooze_date_v1';
+  var simMode = false;
+
+  // Baseline data tersinkron dari tab Monitoring_Kontrak (27 Des 2026)
+  var KONTRAK_ITEMS = [
+    { nomor: '100/KPK-HR.LTI/IX/2026', nama: 'Aghistna', jenis: 'PKP', tglMulai: '2026-09-01', durasi: 3, status: 'Perlu Cek' },
+    { nomor: '101/KPK-HR.LTI/IX/2026', nama: 'Susan Susanti', jenis: 'PKP', tglMulai: '2026-09-01', durasi: 3, status: 'Perlu Cek' },
+    { nomor: '110/KPK-HR.LTI/XII/2026', nama: 'Admin Divisi LTI Care', jenis: 'PKP', tglMulai: '2026-12-01', durasi: 3, status: 'Aktif' },
+    { nomor: '098/KPK-HR.LTI/VIII/2026', nama: 'Nathan', jenis: 'PKK', tglMulai: '2026-08-01', durasi: 12, status: 'Aktif' },
+    { nomor: '099/KPK-HR.LTI/VIII/2026', nama: 'Tristan', jenis: 'PKK', tglMulai: '2026-08-01', durasi: 12, status: 'Aktif' },
+    { nomor: '109/KPK-HR.LTI/X/2026', nama: 'Tajul', jenis: 'Perlu Cek', tglMulai: '', durasi: 0, status: 'Perlu Cek' },
+    { nomor: '041/KPK-HR.LTI/VII/2024', nama: 'Jamal', jenis: 'PKK', tglMulai: '2024-07-01', durasi: 12, status: 'Perlu Cek' }
+  ];
+
+  function calcEndDate(startIso, months) {
+    if (!startIso || !months) return null;
+    var p = startIso.split('-').map(Number);
+    if (p.length !== 3 || p.some(isNaN)) return null;
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    d.setMonth(d.getMonth() + Number(months));
+    return d;
+  }
+
+  function fmtId(d) {
+    if (!d) return '-';
+    var b = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
+    return d.getDate() + ' ' + b[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function computeRows() {
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return KONTRAK_ITEMS.map(function(item, idx) {
+      if (item.status === 'Diangkat Tetap' || item.status === 'Selesai') {
+        return Object.assign({}, item, { endStr: '-', sisa: 9999, label: 'Selesai / Tetap', tone: 'blue' });
+      }
+      var end = calcEndDate(item.tglMulai, item.durasi);
+      if (!end) {
+        return Object.assign({}, item, { endStr: '-', sisa: null, label: 'Lengkapi Tanggal', tone: 'amber' });
+      }
+      end.setHours(0, 0, 0, 0);
+      var sisa = Math.round((end.getTime() - today.getTime()) / 86400000);
+      if (simMode && idx === 2) sisa = 10; // Simulasi Admin LTI Care sisa 10 hari (H-15)
+      if (sisa < 0) return Object.assign({}, item, { endStr: fmtId(end), sisa: sisa, label: 'Lewat ' + Math.abs(sisa) + ' hr', tone: 'rose' });
+      if (sisa <= 15) return Object.assign({}, item, { endStr: fmtId(end), sisa: sisa, label: 'H-' + sisa + ' (Segera!)', tone: 'orange' });
+      return Object.assign({}, item, { endStr: fmtId(end), sisa: sisa, label: 'Sisa ' + sisa + ' hr', tone: 'emerald' });
+    }).sort(function(a, b) {
+      var rank = { rose: 0, orange: 1, amber: 2, emerald: 3, blue: 4 };
+      return (rank[a.tone] - rank[b.tone]) || ((a.sisa ?? 999) - (b.sisa ?? 999));
+    });
+  }
+
+  function badgeClass(tone) {
+    if (tone === 'rose') return 'bg-rose-100 text-rose-800 border-rose-200';
+    if (tone === 'orange') return 'bg-orange-100 text-orange-800 border-orange-300';
+    if (tone === 'amber') return 'bg-amber-100 text-amber-800 border-amber-200';
+    if (tone === 'blue') return 'bg-sky-100 text-sky-800 border-sky-200';
+    return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+  }
+
+  function renderKontrakWidget() {
+    var rows = computeRows();
+    var alertCount = rows.filter(function(r) { return r.tone === 'rose' || r.tone === 'orange' || r.tone === 'amber'; }).length;
+    var badge = document.getElementById('ltiKontrakBadge');
+    var list = document.getElementById('ltiKontrakList');
+    var sub = document.getElementById('ltiKontrakSubtitle');
+    var simBtn = document.getElementById('ltiKontrakSimBtn');
+    if (badge) badge.textContent = String(alertCount);
+    if (sub) sub.textContent = simMode ? 'Mode Simulasi Aktif (Admin LTI Care = H-10)' : 'Monitoring_Kontrak • Indeks Surat';
+    if (simBtn) simBtn.textContent = simMode ? 'Matikan Simulasi' : 'Simulasi H-15';
+    if (!list) return;
+    list.innerHTML = rows.map(function(r) {
+      return '<div class="py-2 flex items-start justify-between gap-2">' +
+        '<div class="min-w-0">' +
+          '<div class="font-semibold text-slate-800 truncate">' + r.nama + ' <span class="font-normal text-[10px] text-slate-500">(' + r.jenis + ')</span></div>' +
+          '<div class="text-[10.5px] text-slate-500 font-mono truncate">' + r.nomor + '</div>' +
+          '<div class="text-[10.5px] text-slate-500">Berakhir: ' + r.endStr + '</div>' +
+        '</div>' +
+        '<span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ' + badgeClass(r.tone) + '">' + r.label + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function initKontrakWidget() {
+    var fab = document.getElementById('ltiKontrakFab');
+    var popup = document.getElementById('ltiKontrakPopup');
+    var fabBtn = document.getElementById('ltiKontrakFabBtn');
+    var closeBtn = document.getElementById('ltiKontrakCloseBtn');
+    var snoozeBtn = document.getElementById('ltiKontrakSnoozeBtn');
+    var simBtn = document.getElementById('ltiKontrakSimBtn');
+    if (!fab || !popup) return;
+
+    renderKontrakWidget();
+    fab.classList.remove('hidden');
+
+    var todayIso = new Date().toISOString().slice(0, 10);
+    var snoozed = '';
+    try { snoozed = localStorage.getItem(SNOOZE_KEY) || ''; } catch (e) {}
+    if (snoozed !== todayIso) {
+      setTimeout(function() { popup.classList.remove('hidden'); }, 900);
+    }
+
+    fabBtn.addEventListener('click', function() { popup.classList.toggle('hidden'); });
+    closeBtn.addEventListener('click', function() { popup.classList.add('hidden'); });
+    snoozeBtn.addEventListener('click', function() {
+      try { localStorage.setItem(SNOOZE_KEY, todayIso); } catch (e) {}
+      popup.classList.add('hidden');
+    });
+    simBtn.addEventListener('click', function() {
+      simMode = !simMode;
+      renderKontrakWidget();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initKontrakWidget);
+  } else {
+    initKontrakWidget();
+  }
+})();
+</script>
+<!-- LTI_KONTRAK_REMINDER_END -->
 </body>
 </html>
