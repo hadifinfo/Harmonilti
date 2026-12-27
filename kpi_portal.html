@@ -144,20 +144,20 @@
   /* === LTI DARK MODE (default on mobile) === */
   html.lti-dark,
   html.lti-dark body {
-    background-color: #0b1120 !important;
+    background-color: #1e293b !important;
     color: #e2e8f0 !important;
   }
   html.lti-dark header,
   html.lti-dark aside#dpVerticalAside,
   html.lti-dark .bg-white:not(#letterPreview):not(.letter-sheet):not(.print-paper) {
-    background-color: #161f33 !important;
+    background-color: #263449 !important;
     color: #e2e8f0 !important;
   }
   html.lti-dark .bg-slate-50,
   html.lti-dark .bg-slate-50\/70,
   html.lti-dark .bg-slate-50\/80,
   html.lti-dark .bg-gray-50 {
-    background-color: #0f172a !important;
+    background-color: #1f2d40 !important;
   }
   html.lti-dark .bg-slate-100,
   html.lti-dark .bg-gray-100 {
@@ -187,7 +187,7 @@
   html.lti-dark .border-gray-200,
   html.lti-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
   html.lti-dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #2c3a55 !important;
+    border-color: #3d506b !important;
   }
   html.lti-dark .border-amber-100,
   html.lti-dark .border-amber-200,
@@ -240,7 +240,7 @@
   html.lti-dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   html.lti-dark select,
   html.lti-dark textarea {
-    background-color: #0f172a !important;
+    background-color: #1f2d40 !important;
     color: #f1f5f9 !important;
     border-color: #3b4b69 !important;
   }
@@ -261,6 +261,188 @@
   html.lti-dark .lti-mode-icon-moon { display: none; }
   html:not(.lti-dark) .lti-mode-icon-sun { display: none; }
   html:not(.lti-dark) .lti-mode-icon-moon { display: inline-block; }
+  /* =====================================================================
+     BALANCED DUAL-MODE PALETTE (Comfortable Light & Rich Teal-Slate Dark)
+     ===================================================================== */
+
+  /* --- LIGHT MODE: Soft muted canvas + LTI Teal header + colored KPI accents --- */
+  html:not(.lti-dark),
+  html:not(.lti-dark) body {
+    background-color: #e9eef2 !important;
+    color: #1e293b !important;
+  }
+  html:not(.lti-dark) header {
+    background: linear-gradient(135deg, #0f3d3e 0%, #175456 100%) !important;
+    border-bottom: 1px solid #0c2f30 !important;
+    box-shadow: 0 4px 14px rgba(15, 61, 62, 0.16);
+  }
+  html:not(.lti-dark) header #headerBrandText h1 { color: #ffffff !important; }
+  html:not(.lti-dark) header #headerBrandText p { color: #cde3e1 !important; }
+  html:not(.lti-dark) header #headerControls button:not(#syncBadge),
+  html:not(.lti-dark) header #kpiDarkToggleBtn,
+  html:not(.lti-dark) header #refreshSheetBtn,
+  html:not(.lti-dark) header #userMenuBtn {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    color: #f8fafc !important;
+  }
+  html:not(.lti-dark) header #headerControls button:hover {
+    background: rgba(255, 255, 255, 0.22) !important;
+  }
+  html:not(.lti-dark) header #headerControls svg { color: #f8fafc !important; }
+  html:not(.lti-dark) header #syncBadge {
+    background: rgba(16, 185, 129, 0.2) !important;
+    border-color: rgba(110, 231, 183, 0.45) !important;
+    color: #d1fae5 !important;
+  }
+  html:not(.lti-dark) header #currentUserRole {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+  }
+  html:not(.lti-dark) header #mainNav .nav-tab.tab-inactive {
+    color: #dbeceb !important;
+    background: transparent !important;
+  }
+  html:not(.lti-dark) header #mainNav .nav-tab.tab-inactive:hover {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+  }
+  html:not(.lti-dark) header #mainNav .nav-tab.tab-active {
+    background: #e87818 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+  html:not(.lti-dark) .bg-white {
+    background-color: #fafcfd !important;
+    border-color: #d2dce3 !important;
+  }
+  html:not(.lti-dark) table thead,
+  html:not(.lti-dark) table thead tr {
+    background-color: #e2eaee !important;
+  }
+  html:not(.lti-dark) table thead th {
+    color: #0f3d3e !important;
+    font-weight: 700 !important;
+  }
+  html:not(.lti-dark) #dashCards > div:nth-child(1) {
+    border-top: 4px solid #0f766e !important;
+    background: linear-gradient(180deg, #f0faf8 0%, #fafcfd 42%) !important;
+  }
+  html:not(.lti-dark) #dashCards > div:nth-child(2) {
+    border-top: 4px solid #059669 !important;
+    background: linear-gradient(180deg, #effaf4 0%, #fafcfd 42%) !important;
+  }
+  html:not(.lti-dark) #dashCards > div:nth-child(3) {
+    border-top: 4px solid #d97706 !important;
+    background: linear-gradient(180deg, #fff8eb 0%, #fafcfd 42%) !important;
+  }
+  html:not(.lti-dark) #dashCards > div:nth-child(4) {
+    border-top: 4px solid #2563eb !important;
+    background: linear-gradient(180deg, #eff5ff 0%, #fafcfd 42%) !important;
+  }
+
+  /* --- DARK MODE: Rich twilight teal-slate + colorful KPI card accents --- */
+  html.lti-dark,
+  html.lti-dark body {
+    background-color: #13222b !important;
+    color: #e6eff3 !important;
+  }
+  html.lti-dark header {
+    background: linear-gradient(135deg, #0d3234 0%, #164b4e 100%) !important;
+    border-bottom: 1px solid #285257 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  }
+  html.lti-dark header #headerBrandText h1 { color: #f8fafc !important; }
+  html.lti-dark header #headerBrandText p { color: #b7dad8 !important; }
+  html.lti-dark header #kpiDarkToggleBtn,
+  html.lti-dark header #refreshSheetBtn,
+  html.lti-dark header #userMenuBtn {
+    background: rgba(255, 255, 255, 0.09) !important;
+    border-color: rgba(167, 224, 220, 0.28) !important;
+    color: #eaf4f4 !important;
+  }
+  html.lti-dark header #headerControls svg { color: #eaf4f4 !important; }
+  html.lti-dark header #syncBadge {
+    background: rgba(16, 185, 129, 0.2) !important;
+    border-color: rgba(52, 211, 153, 0.45) !important;
+    color: #a7f3d0 !important;
+  }
+  html.lti-dark header #currentUserRole {
+    background: rgba(245, 158, 11, 0.22) !important;
+    color: #fde68a !important;
+    border-color: rgba(251, 191, 36, 0.45) !important;
+  }
+  html.lti-dark header #mainNav .nav-tab.tab-inactive {
+    color: #cde3e1 !important;
+    background: transparent !important;
+  }
+  html.lti-dark header #mainNav .nav-tab.tab-inactive:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+  html.lti-dark header #mainNav .nav-tab.tab-active {
+    background: #e87818 !important;
+    color: #ffffff !important;
+  }
+  html.lti-dark .bg-white:not(#letterPreview):not(.letter-sheet):not(.print-paper) {
+    background-color: #1c303c !important;
+    color: #e6eff3 !important;
+  }
+  html.lti-dark .bg-slate-50,
+  html.lti-dark .bg-slate-50\/70,
+  html.lti-dark .bg-slate-50\/80,
+  html.lti-dark .bg-gray-50 {
+    background-color: #172832 !important;
+  }
+  html.lti-dark .bg-slate-100,
+  html.lti-dark .bg-gray-100 {
+    background-color: #243b49 !important;
+  }
+  html.lti-dark .border-slate-100,
+  html.lti-dark .border-slate-200,
+  html.lti-dark .border-slate-200\/80,
+  html.lti-dark .border-slate-300,
+  html.lti-dark .border-gray-200,
+  html.lti-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  html.lti-dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #2f4c5c !important;
+  }
+  html.lti-dark #dashCards > div:nth-child(1) {
+    border-top: 4px solid #2dd4bf !important;
+    background: linear-gradient(180deg, rgba(20, 184, 166, 0.18) 0%, #1c303c 48%) !important;
+  }
+  html.lti-dark #dashCards > div:nth-child(2) {
+    border-top: 4px solid #34d399 !important;
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.18) 0%, #1c303c 48%) !important;
+  }
+  html.lti-dark #dashCards > div:nth-child(3) {
+    border-top: 4px solid #fbbf24 !important;
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.18) 0%, #1c303c 48%) !important;
+  }
+  html.lti-dark #dashCards > div:nth-child(4) {
+    border-top: 4px solid #60a5fa !important;
+    background: linear-gradient(180deg, rgba(59, 130, 246, 0.18) 0%, #1c303c 48%) !important;
+  }
+  html.lti-dark table thead,
+  html.lti-dark table thead tr {
+    background-color: #17343e !important;
+  }
+  html.lti-dark table thead th {
+    color: #b7e4df !important;
+    font-weight: 700 !important;
+  }
+  html.lti-dark .bg-teal-100 { background-color: rgba(20, 184, 166, 0.24) !important; color: #99f6e4 !important; border-color: rgba(45, 212, 191, 0.45) !important; }
+  html.lti-dark .text-teal-900 { color: #99f6e4 !important; }
+  html.lti-dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.24) !important; color: #a7f3d0 !important; }
+  html.lti-dark .text-emerald-800 { color: #a7f3d0 !important; }
+  html.lti-dark .bg-sky-100 { background-color: rgba(56, 189, 248, 0.24) !important; color: #bae6fd !important; }
+  html.lti-dark .text-sky-900, html.lti-dark .text-sky-800 { color: #bae6fd !important; }
+  html.lti-dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.24) !important; color: #fde68a !important; }
+  html.lti-dark .text-slate-500, html.lti-dark .text-slate-600 { color: #bfd1db !important; }
+  html.lti-dark .text-slate-700, html.lti-dark .text-slate-800 { color: #e2edf3 !important; }
+  html.lti-dark .text-slate-900 { color: #f4f9fb !important; }
+
 </style>
 
   <style id="kpi-design-system">
@@ -308,11 +490,6 @@
         </div>
 
         <div id="headerControls" class="flex items-center gap-2 shrink-0">
-          <div class="flex items-center gap-1.5 px-2 py-1 rounded-full bg-slate-100 border border-slate-200" title="Pilih Tema Warna">
-            <button type="button" data-set-theme="lti" title="Tema LTI (Hitam & Oranye Logo)" class="theme-swatch active" style="background: linear-gradient(135deg, #1a1816 55%, #e87811 55%);"></button>
-            <button type="button" data-set-theme="emerald" title="Tema Hijau Emerald" class="theme-swatch" style="background: linear-gradient(135deg, #065f46 55%, #10b981 55%);"></button>
-            <button type="button" data-set-theme="navy" title="Tema Biru Navy" class="theme-swatch" style="background: linear-gradient(135deg, #1e3a5f 55%, #0284c7 55%);"></button>
-          </div>
           <button type="button" id="kpiDarkToggleBtn" onclick="toggleLtiColorMode()" title="Ganti Mode Gelap / Terang" class="flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition" aria-label="Ganti Mode Gelap atau Terang">
             <span class="lti-mode-icon-moon text-sm leading-none">&#9790;</span>
             <span class="lti-mode-icon-sun text-sm leading-none">&#9728;</span>
@@ -325,11 +502,7 @@
             <i data-lucide="refresh-cw" id="refreshSheetIcon" class="w-4 h-4 text-emerald-700"></i>
             <span class="hidden md:inline">Refresh</span>
           </button>
-          <button id="openPasswordBtn" title="Pengaturan Kata Sandi" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-emerald-50 hover:border-emerald-200 text-xs sm:text-sm font-medium text-slate-700 hover:text-emerald-800 transition">
-            <i data-lucide="key-round" class="w-4 h-4 text-emerald-700"></i>
-            <span class="hidden sm:inline">Kata Sandi</span>
-          </button>
-          <button id="userMenuBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition">
+          <button id="userMenuBtn" title="Ganti Mode Peran Portal KPI (bukan akun login web utama)" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition">
             <i data-lucide="user-circle" class="w-4 h-4 text-emerald-700"></i>
             <span id="currentUserName" class="max-w-[110px] sm:max-w-[160px] truncate">Admin / HRD</span>
             <span id="currentUserRole" class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Admin</span>
@@ -780,9 +953,6 @@
         <div id="quickSwitchSection" class="space-y-2">
           <select id="quickUserSelect" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
           <button id="switchAdminBtn" class="w-full py-2 rounded-lg border border-emerald-700 text-emerald-800 hover:bg-emerald-50 text-xs sm:text-sm font-semibold transition">Masuk Mode Admin / HRD (Akses Penuh)</button>
-          <button id="modalPasswordBtn" type="button" class="w-full py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition">
-            <i data-lucide="key-round" class="w-4 h-4 text-emerald-700"></i> Pengaturan Kata Sandi
-          </button>
         </div>
       </div>
     </div>
@@ -3069,12 +3239,16 @@
 
     // ================== USER / AUTH UI ==================
     function updateUserHeader() {
+      const isAdminMode = currentUser.mode === 'admin';
       document.getElementById('currentUserName').textContent = currentUser.nama;
       const roleEl = document.getElementById('currentUserRole');
-      roleEl.textContent = currentUser.mode === 'admin' ? 'Admin' : currentUser.divisi;
-      roleEl.className = currentUser.mode === 'admin'
-        ? 'hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800'
-        : 'hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800';
+      roleEl.textContent = isAdminMode ? 'Mode Admin' : currentUser.divisi;
+      roleEl.className = isAdminMode
+        ? 'hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 border border-teal-200'
+        : 'hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-200';
+      document.querySelectorAll('button.nav-tab[data-tab="master"], button.nav-tab[data-tab="integrasi"]').forEach(btn => {
+        btn.classList.toggle('hidden', !isAdminMode);
+      });
       const skTab = document.getElementById('tab-skormu');
       if (skTab && !skTab.classList.contains('hidden') && typeof renderSkormu === 'function') renderSkormu();
     }
@@ -3153,8 +3327,8 @@
     }
     document.getElementById('pwdTargetSelect').addEventListener('change', syncPwdEmailField);
 
-    document.getElementById('openPasswordBtn').addEventListener('click', openPasswordModal);
-    document.getElementById('modalPasswordBtn').addEventListener('click', () => {
+    document.getElementById('openPasswordBtn')?.addEventListener('click', openPasswordModal);
+    document.getElementById('modalPasswordBtn')?.addEventListener('click', () => {
       closeModal('userModal');
       openPasswordModal();
     });
@@ -3916,9 +4090,7 @@
         showToast(`Tema diubah ke ${labels[btn.dataset.setTheme] || btn.dataset.setTheme}.`, 'info');
       });
     });
-    let savedTheme = 'lti';
-    try { savedTheme = localStorage.getItem(THEME_KEY) || 'lti'; } catch (e) {}
-    applyTheme(savedTheme, false);
+    applyTheme('lti', false);
 
     applyHostStaffRestrictions();
     applyHostKadivRestrictions();
@@ -3956,7 +4128,7 @@
     };
     var saved = null;
     try { saved = localStorage.getItem('lti_color_mode'); } catch (e) {}
-    var initial = saved === 'dark' || saved === 'light' ? saved : (window.__isMobileDeviceLti() ? 'dark' : 'light');
+    var initial = saved === 'dark' ? 'dark' : 'light';
     window.applyLtiColorMode(initial, false);
     window.addEventListener('message', function(e) {
       if (e && e.data && e.data.type === 'lti-color-mode' && (e.data.mode === 'dark' || e.data.mode === 'light')) {
