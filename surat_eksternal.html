@@ -4061,6 +4061,15 @@
         window.handleSeUploadSignedResult_(msg);
         return;
       }
+      if (msg.type === 'LTI_SE_REFRESH_ANTREAN') {
+        if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+        return;
+      }
+      if (msg.type === 'LTI_SE_OPEN_ANTREAN') {
+        if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+        if (typeof switchTab === 'function') switchTab('antrean');
+        return;
+      }
       if (msg.type === 'LTI_THEME_SYNC') {
         const th = msg.theme === 'emerald-obsidian' || msg.theme === 'emerald' ? 'emerald-obsidian' : 'lti-logo';
         document.documentElement.setAttribute('data-theme', th);
@@ -5934,7 +5943,7 @@
         ? '<span class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Masuk Agenda ✓</span>'
         : '<button type="button" data-act="publish" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">Terbitkan ke Agenda</button>';
       return '<tr class="hover:bg-slate-50/80">' +
-        '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + '</div></td>' +
+        '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + (item.source === 'evaluasi' ? ' <span class="inline-flex items-center px-1.5 py-0.5 ml-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">Evaluasi Staf</span>' : '') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-medium text-slate-800">' + esc_(item.perihal || '-') + '</div><div class="text-[11px] text-slate-500">Pihak: ' + esc_(item.pihak || '-') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? '<span class="text-emerald-700">Terbit final</span>' : remainDaysText_(item.createdAt)) + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium">' + opts + '</select></td>' +

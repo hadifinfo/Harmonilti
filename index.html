@@ -5680,7 +5680,7 @@
  </select>
  <button type="button" id="btnBulkMoveEvalToSurat" onclick="moveCheckedEvalToSurat()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition whitespace-nowrap shadow-sm">
   <i data-lucide="folder-input" class="w-3.5 h-3.5"></i>
-  <span id="btnBulkMoveEvalLabel">Pindah ke Keluar Masuk Surat</span>
+  <span id="btnBulkMoveEvalLabel">Simpan ke Antrean TTD</span>
  </button>
  </div>
  </div>
@@ -5723,6 +5723,7 @@
   const recLabel = s.eval.recLetterLabel || (s.eval.defaultLetter === 'SP3' ? 'SP-3' : (s.eval.defaultLetter === 'SP2' ? 'SP-2' : (s.eval.defaultLetter === 'SP' ? 'SP-1' : (s.eval.defaultLetter === 'PEMBINAAN' ? 'Pembinaan' : (s.eval.defaultLetter === 'NONE' ? 'Tanpa Surat' : 'Penghargaan')))));
   const _rowTgl = getEffectiveLetterDateIso();
   const _rowSuratExist = (typeof findExistingKeluarInMonth === 'function') ? findExistingKeluarInMonth(loadSuratRecords(), s.nama, _rowTgl) : null;
+  const _rowInAntrean = (typeof findEvalInAntreanTtd_ === 'function') ? findEvalInAntreanTtd_(s.nama, state.month) : null;
   const _rowChecked = !!(window._evalValidateSelected && window._evalValidateSelected[s.nama]);
   const _canValidate = s.eval.defaultLetter !== 'NONE';
   return `
@@ -5745,7 +5746,9 @@
    <input type="checkbox" data-eval-validate="${escapeHtml(s.nama)}" data-eval-letter="${escapeHtml(s.eval.defaultLetter || 'PENGHARGAAN')}" data-eval-dept="${escapeHtml(s.dept || '-')}" ${_rowChecked ? 'checked' : ''} ${_canValidate ? '' : 'disabled'} onchange="toggleEvalValidateRow('${escapeHtml(s.nama)}', this.checked)" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-40" title="${_canValidate ? 'Centang untuk validasi & pindah ke Keluar Masuk Surat' : 'Tanpa rekomendasi surat otomatis'}" />
    ${_rowSuratExist
     ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold" title="No. ${escapeHtml(_rowSuratExist.nomor || '-')}">Tercatat</span>`
-    : (_canValidate ? `<button type="button" onclick="moveSingleEvalToSurat('${escapeHtml(s.nama)}')" class="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 text-[10px] font-semibold transition" title="Pindahkan surat staf ini ke Keluar Masuk Surat">Pindah</button>` : `<span class="text-[10px] text-slate-400">-</span>`)}
+    : (_rowInAntrean
+      ? `<button type="button" onclick="openSuratEksternalAntrean_()" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[10px] font-semibold transition" title="Sudah di Antrean TTD: ${escapeHtml(_rowInAntrean.nomor || '-')}">Antre TTD</button>`
+      : (_canValidate ? `<button type="button" onclick="moveSingleEvalToSurat('${escapeHtml(s.nama)}')" class="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 text-[10px] font-semibold transition" title="Simpan draf surat ke Antrean TTD">Antre TTD</button>` : `<span class="text-[10px] text-slate-400">-</span>`))}
   </div>
  </td>
  </tr>`;
@@ -5976,23 +5979,9 @@
  </div>
  <input id="letterNumberInput" type="text" value="${escapeHtml(currentLetterNo)}" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
  </div>
- <div class="p-2.5 rounded-lg bg-slate-50/80 border border-slate-200 space-y-1.5">
-  <div class="text-[11px] font-semibold text-slate-600">Opsi Pengesahan Surat</div>
-  <div class="flex flex-wrap gap-x-4 gap-y-1.5">
-   <label class="flex items-center gap-1.5 text-xs ${state.showSignature ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer'} select-none" ${state.showSignature ? 'title="Hapus ceklis Tanda Tangan untuk memilih Paraf"' : ''}>
-    <input id="letterParafToggle" type="checkbox" ${state.showParaf ? 'checked' : ''} ${state.showSignature ? 'disabled' : ''} class="rounded border-slate-300 text-teal-700 focus:ring-teal-500 disabled:opacity-50 disabled:cursor-not-allowed" />
-    <span>Paraf</span>
-   </label>
-   <label class="flex items-center gap-1.5 text-xs ${state.showParaf ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer'} select-none" ${state.showParaf ? 'title="Hapus ceklis Paraf untuk memilih Tanda Tangan"' : ''}>
-    <input id="letterSignatureToggle" type="checkbox" ${state.showSignature ? 'checked' : ''} ${state.showParaf ? 'disabled' : ''} class="rounded border-slate-300 text-teal-700 focus:ring-teal-500 disabled:opacity-50 disabled:cursor-not-allowed" />
-    <span>Tanda Tangan</span>
-   </label>
-   <label class="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none">
-    <input id="letterStampToggle" type="checkbox" ${state.showStamp !== false ? 'checked' : ''} class="rounded border-slate-300 text-teal-700 focus:ring-teal-500" />
-    <span>Stempel</span>
-   </label>
-  </div>
-  <p class="text-[10px] text-slate-500 leading-snug">Paraf dan Tanda Tangan hanya dapat dipilih salah satu. Bawaan: Paraf untuk surat evaluasi/umum, Tanda Tangan untuk kontrak &amp; kerja sama.</p>
+ <div class="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200 space-y-1">
+  <div class="text-[11px] font-semibold text-amber-800">Tahap 1 • Draf Awal (Tanpa TTD, Stempel &amp; QR)</div>
+  <p class="text-[10px] text-amber-700 leading-snug">Proses tanda tangan, stempel resmi, QR verifikasi, dan pencatatan ke Agenda Surat dilakukan di tab <strong>Keluar Masuk Surat → Antrean TTD</strong>.</p>
  </div>
  <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs flex items-center justify-between gap-2">
  <span class="text-slate-500">No. Terdaftar:</span>
@@ -6006,9 +5995,9 @@
   <button type="button" id="btnCopyLetterText"></button>
  </div>
  <button type="button" id="btnSyncEvalToSurat" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 border border-emerald-400/40 transition flex items-center justify-center gap-2 whitespace-nowrap">
-  <i data-lucide="folder-sync" class="w-4 h-4 shrink-0"></i><span>Catat ke Agenda Surat</span>
+  <i data-lucide="file-signature" class="w-4 h-4 shrink-0"></i><span>Simpan ke Antrean TTD</span>
  </button>
- <button type="button" id="btnIssueDocVerify" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs sm:text-sm font-semibold shadow-md border border-slate-700/60 transition flex items-center justify-center gap-2 whitespace-nowrap">
+ <button type="button" id="btnIssueDocVerify" class="hidden w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs sm:text-sm font-semibold shadow-md border border-slate-700/60 transition items-center justify-center gap-2 whitespace-nowrap" aria-hidden="true">
   <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i><span>Terbitkan Kode &amp; QR Verifikasi</span>
  </button>
  <div id="docVerifyStatusBox" class="hidden p-2.5 rounded-lg text-[11px] border"></div>
@@ -6069,10 +6058,8 @@
  <div class="text-slate-600">Bandung, ${escapeHtml(getFormattedLetterDate())}</div>
  <div class="text-[10px] text-slate-400 italic js-print-timestamp">Dicetak: ${escapeHtml(getCurrentPrintTimestampLabel())}</div>
  <div class="text-slate-600">Disahkan oleh: <span class="font-medium text-slate-800">Divisi HRD</span></div>
- <div class="relative h-24 mt-1 flex items-center">
- ${state.showParaf !== false && LTI_PARAF_URI ? `<img src="${LTI_PARAF_URI}" alt="Paraf HRD" class="relative z-10 h-14 w-auto object-contain ml-0.5 -mt-1 pointer-events-none select-none" />` : ''}
- ${state.showSignature !== false && LTI_TTD_URI ? `<img src="${LTI_TTD_URI}" alt="Tanda Tangan Resmi" class="relative z-10 h-16 w-auto object-contain -ml-1 pointer-events-none select-none" />` : ''}
- ${state.showStamp !== false && LTI_STAMP_URI ? `<img src="${LTI_STAMP_URI}" alt="Stempel Resmi HRD LTI" class="absolute left-12 -top-2 z-20 h-24 w-24 object-contain opacity-85 mix-blend-multiply pointer-events-none select-none" />` : ''}
+ <div class="relative h-20 mt-2 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center">
+  <span class="text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
  </div>
  <div class="border-t border-slate-800 pt-1.5">
  <div class="font-bold text-slate-900">Divisi Sumber Daya Manusia</div>
@@ -6116,10 +6103,8 @@
  <div class="text-slate-600">Bandung, ${escapeHtml(getFormattedLetterDate())}</div>
  <div class="text-[10px] text-slate-400 italic js-print-timestamp">Dicetak: ${escapeHtml(getCurrentPrintTimestampLabel())}</div>
  <div class="text-slate-600">Disahkan oleh: <span class="font-medium text-slate-800">Divisi HRD</span></div>
- <div class="relative h-24 mt-1 flex items-center">
- ${state.showParaf !== false && LTI_PARAF_URI ? `<img src="${LTI_PARAF_URI}" alt="Paraf HRD" class="relative z-10 h-14 w-auto object-contain ml-0.5 -mt-1 pointer-events-none select-none" />` : ''}
- ${state.showSignature !== false && LTI_TTD_URI ? `<img src="${LTI_TTD_URI}" alt="Tanda Tangan Resmi" class="relative z-10 h-16 w-auto object-contain -ml-1 pointer-events-none select-none" />` : ''}
- ${state.showStamp !== false && LTI_STAMP_URI ? `<img src="${LTI_STAMP_URI}" alt="Stempel Resmi HRD LTI" class="absolute left-12 -top-2 z-20 h-24 w-24 object-contain opacity-85 mix-blend-multiply pointer-events-none select-none" />` : ''}
+ <div class="relative h-20 mt-2 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center">
+  <span class="text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
  </div>
  <div class="border-t border-slate-800 pt-1.5">
  <div class="font-bold text-slate-900">Divisi Sumber Daya Manusia</div>
@@ -6181,10 +6166,8 @@
   <div>
    <div class="font-bold text-slate-900">${escapeHtml(ag.party1SignTitle || 'PIHAK KESATU')}</div>
    <div class="text-slate-600">${escapeHtml(ag.party1SignSub || 'Lembaga Tarbiyyah Islamiyyah Bandung')}</div>
-   <div class="relative h-24 mt-1 flex items-center">
-    ${state.showParaf !== false && LTI_PARAF_URI ? `<img src="${LTI_PARAF_URI}" alt="Paraf HRD" class="relative z-10 h-14 w-auto object-contain ml-0.5 -mt-1 pointer-events-none select-none" />` : ''}
-    ${state.showSignature !== false && LTI_TTD_URI ? `<img src="${LTI_TTD_URI}" alt="Tanda Tangan Resmi" class="relative z-10 h-16 w-auto object-contain -ml-1 pointer-events-none select-none" />` : ''}
-    ${state.showStamp !== false && LTI_STAMP_URI ? `<img src="${LTI_STAMP_URI}" alt="Stempel Resmi HRD LTI" class="absolute left-12 -top-2 z-20 h-24 w-24 object-contain opacity-85 mix-blend-multiply pointer-events-none select-none" />` : ''}
+   <div class="relative h-20 mt-2 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center max-w-[220px]">
+    <span class="text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
    </div>
    <div class="border-t border-slate-800 pt-1.5 max-w-[220px]">
     <div class="font-bold text-slate-900">${escapeHtml(ag.party1SignName || 'ROHIDUL AFKAR')}</div>
@@ -6494,7 +6477,10 @@
  copyLetterText(chosen?.nama || '', chosen?.dept || '', letterTitle);
  });
  document.getElementById('btnSyncEvalToSurat')?.addEventListener('click', () => {
- syncEvaluasiLetterToSurat({ ...buildCurrentEvalRecord('Baru'), silent: false });
+ const rec = buildCurrentEvalRecord('Baru');
+ const paperEl = document.getElementById('officialLetterPaper');
+ const draftHtml = paperEl ? paperEl.outerHTML : '';
+ enqueueEvalLetterToAntreanTtd_({ ...rec, draftHtml, openAfter: true, silent: false });
  });
 
  state.charts.push(new Chart(document.getElementById('chartEvalMini'), {
@@ -6513,7 +6499,7 @@
   const lbl = document.getElementById('btnBulkMoveEvalLabel');
   if (!lbl) return;
   const count = Object.keys(window._evalValidateSelected || {}).filter(k => window._evalValidateSelected[k]).length;
-  lbl.textContent = count > 0 ? `Pindah ${count} Terpilih ke Keluar Masuk Surat` : 'Pindah ke Keluar Masuk Surat';
+  lbl.textContent = count > 0 ? `Simpan ${count} Terpilih ke Antrean TTD` : 'Simpan ke Antrean TTD';
  }
 
  function toggleEvalValidateRow(nama, checked) {
@@ -6539,6 +6525,131 @@
   updateEvalBulkMoveButtonLabel();
  }
 
+ function findEvalInAntreanTtd_(nama, month) {
+  try {
+   const q = JSON.parse(localStorage.getItem('lti_review_queue_v1') || '[]');
+   if (!Array.isArray(q)) return null;
+   const nm = String(nama || '').trim().toLowerCase();
+   const mk = String(month || '').trim();
+   return q.find(x => {
+    if (!x || x.source !== 'evaluasi' || x.status === 'TERBIT') return false;
+    const pihak = String(x.pihak || '').toLowerCase();
+    const matchName = nm && pihak.includes(nm);
+    const matchMonth = !mk || !x.evalMonth || x.evalMonth === mk;
+    return matchName && matchMonth;
+   }) || null;
+  } catch (e) { return null; }
+ }
+
+ function openSuratEksternalAntrean_() {
+  window._seOpenTabAfterLoad = 'antrean';
+  const existingFrame = document.getElementById('suratEksternalFrame');
+  if (typeof switchTab === 'function') {
+   switchTab('surat_eksternal');
+  } else if (typeof state === 'object' && state) {
+   state.tab = 'surat_eksternal';
+   if (typeof render === 'function') render();
+  }
+  setTimeout(() => {
+   const f = document.getElementById('suratEksternalFrame') || existingFrame;
+   if (f && f.contentWindow) {
+    try {
+     f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*');
+     f.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, '*');
+    } catch (e) {}
+   }
+  }, 180);
+ }
+
+ function enqueueEvalLetterToAntreanTtd_(evalRec) {
+  if (!evalRec || !evalRec.nomor) {
+   if (!evalRec || !evalRec.silent) showToast('Nomor surat belum valid untuk disimpan ke Antrean TTD.');
+   return null;
+  }
+  const nomor = String(evalRec.nomor || '').trim();
+  const nama = String(evalRec.nama || '').trim();
+  const dept = String(evalRec.dept || '-').trim();
+  const activeLetter = String(evalRec.activeLetter || 'PENGHARGAAN').trim();
+  const title = String(evalRec.title || activeLetter).trim();
+  const tgl = String(evalRec.tanggalSurat || getEffectiveLetterDateIso()).slice(0, 10);
+  const note = String(evalRec.note || '').trim();
+  const issuer = (typeof getCurrentIssuerInfo === 'function') ? getCurrentIssuerInfo() : { name: 'Divisi HRD', role: 'HRD' };
+  const isKontrak = /KONTRAK|PKWT|PKWTT|PKP|PERJANJIAN/i.test(activeLetter + ' ' + title);
+  const draftHtml = evalRec.draftHtml || (
+   `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.6;color:#111827;">` +
+   `<div style="text-align:center;border-bottom:2px solid #e87818;padding-bottom:8px;margin-bottom:14px;">` +
+   `<strong>YAYASAN LEMBAGA TARBIYAH ISLAMIYAH (LTI)</strong><br><span style="font-size:10pt;color:#e87818;">Divisi Sumber Daya Manusia (HRD)</span></div>` +
+   `<h3 style="text-align:center;margin:8px 0 4px;">${escapeHtml(title)}</h3>` +
+   `<p style="text-align:center;margin:0 0 16px;font-family:monospace;font-size:11pt;">Nomor: ${escapeHtml(nomor)}</p>` +
+   `<p>Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>` +
+   `<p>Berikut draf surat evaluasi/kepegawaian untuk:</p>` +
+   `<table style="margin:10px 0 14px;font-size:11pt;"><tr><td style="width:130px;">Nama</td><td>: <strong>${escapeHtml(nama)}</strong></td></tr>` +
+   `<tr><td>Divisi / Unit</td><td>: ${escapeHtml(dept)}</td></tr>` +
+   `<tr><td>Tanggal Surat</td><td>: ${escapeHtml(tgl)}</td></tr></table>` +
+   `<p><strong>Catatan Evaluasi:</strong><br>${escapeHtml(note || '-')}</p>` +
+   `<p style="margin-top:20px;">Wassalamu'alaikum Warahmatullahi Wabarakatuh.</p>` +
+   `</div>`
+  );
+  // 1) Simpan HTML draf ke localStorage agar bisa langsung dibuka di editor Antrean TTD
+  try {
+   const ek = 'lti_full_edit_html_v1';
+   const editMap = JSON.parse(localStorage.getItem(ek) || '{}') || {};
+   editMap[nomor] = draftHtml;
+   localStorage.setItem(ek, JSON.stringify(editMap));
+  } catch (e) {}
+  // 2) Simpan item ke Antrean TTD (lti_review_queue_v1) tanpa menulis ke Surat_Agenda dulu
+  const qKey = 'lti_review_queue_v1';
+  let qList = [];
+  try { qList = JSON.parse(localStorage.getItem(qKey) || '[]') || []; } catch (e) { qList = []; }
+  const entry = {
+   nomor,
+   id: 'eval-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+   kodeJenis: activeLetter,
+   jenisSurat: title,
+   divisi: 'Human Resource',
+   kodeDivisi: 'HR',
+   sifat: isKontrak ? 'Rahasia' : 'Internal',
+   perihal: `${title} — ${nama}` + (note ? ` (${note.slice(0, 80)})` : ''),
+   pihak: `${nama}${dept && dept !== '-' ? ' (' + dept + ')' : ''}`,
+   tanggalSurat: tgl,
+   pembuat: issuer.name || 'Divisi HRD',
+   isiSurat: note,
+   isiSuratHtml: draftHtml,
+   source: 'evaluasi',
+   evalKey: evalRec.evalKey || '',
+   evalMonth: state.month || '',
+   status: 'MENUNGGU_REVIEW',
+   createdAt: Date.now(),
+   publishedAt: null
+  };
+  const exIdx = qList.findIndex(x => String(x && x.nomor || '').trim() === nomor);
+  if (exIdx >= 0) qList[exIdx] = Object.assign({}, qList[exIdx], entry);
+  else qList.unshift(entry);
+  try { localStorage.setItem(qKey, JSON.stringify(qList)); } catch (e) {}
+  // 3) Pesan nomor surat di 00. Indeks Nomor Surat (tanpa mencatat ke Surat_Agenda)
+  if (typeof syncEvalLetterToMasterSheet_ === 'function') {
+   syncEvalLetterToMasterSheet_({
+    nama,
+    activeLetter,
+    title,
+    nomor,
+    tanggalSurat: tgl
+   });
+  }
+  // 4) Notifikasi iframe jika sudah aktif
+  const f = document.getElementById('suratEksternalFrame');
+  if (f && f.contentWindow) {
+   try { f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*'); } catch (e) {}
+  }
+  if (!evalRec.silent) {
+   showToast(`Draf surat ${nama} (${nomor}) disimpan ke Antrean TTD.`);
+  }
+  if (evalRec.openAfter) {
+   openSuratEksternalAntrean_();
+  }
+  return entry;
+ }
+
  async function moveSingleEvalToSurat(nama) {
   if (!window._masterNextNoUrut && typeof fetchMasterNextNoUrut_ === 'function') {
    await fetchMasterNextNoUrut_();
@@ -6557,7 +6668,7 @@
   const nomor = existingNo || getDefaultLetterNumber(activeLetter, seqBase, state.month);
   const noteEl = document.querySelector(`input[data-staff-note="${CSS.escape ? CSS.escape(nama) : nama}"]`);
   const note = (noteEl && noteEl.value.trim()) || state.customNotes[nama] || `Tercatat ${st.alpa} alpa dan ${st.terlambat} menit keterlambatan pada periode terpilih.`;
-  const saved = syncEvaluasiLetterToSurat({
+  const saved = enqueueEvalLetterToAntreanTtd_({
    nama: st.nama,
    dept: st.dept || '-',
    activeLetter,
@@ -6566,12 +6677,11 @@
    tanggalSurat: tgl,
    note,
    evalKey: letterKey,
-   status: 'Baru',
+   openAfter: true,
    silent: false
   });
   if (saved) {
    delete window._evalValidateSelected[nama];
-   render();
   }
  }
 
@@ -6598,7 +6708,7 @@
    const seqBase = window._masterNextNoUrut || getNextSuratSequence('Keluar');
    const nomor = existingNo || getDefaultLetterNumber(activeLetter, seqBase + moved, state.month);
    const note = state.customNotes[nama] || `Tercatat ${st.alpa} alpa dan ${st.terlambat} menit keterlambatan pada periode terpilih.`;
-   const saved = syncEvaluasiLetterToSurat({
+   const saved = enqueueEvalLetterToAntreanTtd_({
     nama: st.nama,
     dept: st.dept || '-',
     activeLetter,
@@ -6607,7 +6717,7 @@
     tanggalSurat: tgl,
     note,
     evalKey: letterKey,
-    status: 'Baru',
+    openAfter: false,
     silent: true
    });
    if (saved) {
@@ -6615,8 +6725,9 @@
     delete window._evalValidateSelected[nama];
    }
   });
-  showToast(`${moved} surat berhasil divalidasi & dipindahkan ke tab Keluar Masuk Surat.`);
-  render();
+  showToast(`${moved} draf surat disimpan ke Antrean TTD. Lanjutkan proses TTD & stempel di sana.`);
+  if (moved > 0) openSuratEksternalAntrean_();
+  else render();
  }
 
  function selectLetterStaff(nama) {
@@ -15916,6 +16027,13 @@ async function submitAdminResetPassword(e) {
     // Pertahankan iframe yang sudah aktif agar background render() Harmoni tidak membuat halaman berkedip/reset ke depan
     const existingFrame = document.getElementById('suratEksternalFrame');
     if (existingFrame && existingFrame.dataset.seLoaded === '1' && el.contains(existingFrame)) {
+      if (window._seOpenTabAfterLoad === 'antrean' && existingFrame.contentWindow) {
+        window._seOpenTabAfterLoad = '';
+        try {
+          existingFrame.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*');
+          existingFrame.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, '*');
+        } catch (e) {}
+      }
       return;
     }
     el.innerHTML = `
@@ -15932,12 +16050,21 @@ async function submitAdminResetPassword(e) {
           frame.contentWindow.postMessage({ type: 'LTI_SYNC_CONFIG', url: cfg.url, token: cfg.token }, '*');
         }
         sendSeAssetsToFrame_(frame, false);
+        if (window._seOpenTabAfterLoad === 'antrean' && frame.contentWindow) {
+          window._seOpenTabAfterLoad = '';
+          setTimeout(() => {
+            try {
+              frame.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*');
+              frame.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, '*');
+            } catch (e) {}
+          }, 150);
+        }
       };
       if (_seHtmlCache) {
         frame.srcdoc = _seHtmlCache;
       } else {
         frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
-        fetch(SURAT_EKSTERNAL_URL + '?v=20261228w&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
+        fetch(SURAT_EKSTERNAL_URL + '?v=20261228x&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         }).then(txt => {
