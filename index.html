@@ -12397,48 +12397,88 @@ function applyCustomSuratOverride_(key, defObj) {
  function renderChatInternal(el) {
   const activeGrp = _ltiChatState.groups.find(g => g.id === _ltiChatState.activeGroupId) || _ltiChatState.groups[0];
   const emojis = ['👍', '🙏', '✅', '😊', '🤲', '🎉'];
+  const meWa = getChatUserIdentity_();
+  const myInitial = escapeHtml(String(meWa.name || 'S').trim().charAt(0).toUpperCase());
+  const activeInitial = escapeHtml(String((activeGrp && activeGrp.name) || 'G').trim().charAt(0).toUpperCase());
   el.innerHTML = `
-  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col lg:flex-row h-[calc(100vh-148px)] min-h-[540px]">
-    <!-- Sidebar Daftar Grup -->
-    <aside class="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col bg-slate-50/70 shrink-0 max-h-56 lg:max-h-none">
-      <div class="p-3.5 border-b border-slate-200/80 space-y-2.5 bg-white">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Grup Obrolan</div>
-          <div class="flex items-center gap-1.5">
-            ${canManageChatGroups_() ? `<button type="button" onclick="window.__openNewChatGroupModal_()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition"><i data-lucide="plus" class="w-3 h-3"></i>Grup</button>` : ''}
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold">
-          <button id="chatTabGrupBtn" type="button" onclick="window.__setFullChatListTab_('groups')" class="px-2 py-1 rounded-md bg-white text-teal-800 shadow-sm transition">Grup</button>
-          <button id="chatTabDmBtn" type="button" onclick="window.__setFullChatListTab_('dm')" class="px-2 py-1 rounded-md text-slate-600 hover:text-teal-800 transition">Pribadi</button>
-        </div>
-        <input id="chatGroupSearch" type="text" value="${escapeHtml(_ltiChatState.search || '')}" placeholder="Cari grup atau staf…" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+  <div class="rounded-2xl overflow-hidden flex flex-col lg:flex-row h-[calc(100vh-132px)] min-h-[560px] shadow-md" style="border:1px solid #d1d7db;background:#efeae2;">
+    <!-- Rel Ikon Kiri ala WhatsApp Web -->
+    <div class="hidden lg:flex w-14 flex-col items-center justify-between py-3 shrink-0" style="background:#f0f2f5;border-right:1px solid #d1d7db;">
+      <div class="flex flex-col items-center gap-2">
+        <button type="button" onclick="window.__setFullChatListTab_('groups')" title="Semua Grup" class="w-10 h-10 rounded-full flex items-center justify-center transition" style="background:#d9fdd3;color:#008069;">
+          <i data-lucide="message-circle" class="w-5 h-5"></i>
+        </button>
+        <button type="button" onclick="window.__setFullChatListTab_('dm')" title="Chat Pribadi" class="w-10 h-10 rounded-full flex items-center justify-center text-slate-600 hover:bg-[#e9edef] transition">
+          <i data-lucide="user-round" class="w-5 h-5"></i>
+        </button>
+        ${canManageChatGroups_() ? `<button type="button" onclick="window.__openChatMembersModal_ && window.__openChatMembersModal_()" title="Atur Anggota Grup" class="w-10 h-10 rounded-full flex items-center justify-center text-slate-600 hover:bg-[#e9edef] transition"><i data-lucide="users" class="w-5 h-5"></i></button>` : ''}
       </div>
-      <div id="chatGroupList" class="p-2 space-y-1 overflow-y-auto flex-1"></div>
+      <div class="flex flex-col items-center gap-2.5">
+        <button type="button" onclick="window.__toggleChatSound_ && window.__toggleChatSound_()" title="Notifikasi Suara" class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:bg-[#e9edef] transition text-sm">🔔</button>
+        <div title="${escapeHtml(meWa.name || 'Profil')}" class="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm" style="background:#00a884;">${myInitial}</div>
+      </div>
+    </div>
+
+    <!-- Sidebar Daftar Chat ala WhatsApp Web -->
+    <aside class="w-full lg:w-[320px] flex flex-col shrink-0 max-h-60 lg:max-h-none" style="background:#ffffff;border-right:1px solid #d1d7db;">
+      <!-- Top Header WhatsApp -->
+      <div class="h-14 px-4 flex items-center justify-between shrink-0" style="background:#f0f2f5;border-bottom:1px solid #e9edef;">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold lg:hidden" style="background:#00a884;">${myInitial}</div>
+          <span class="text-[17px] font-bold tracking-tight" style="color:#111b21;">Chat</span>
+        </div>
+        <div class="flex items-center gap-1">
+          ${canManageChatGroups_() ? `<button type="button" onclick="window.__openNewChatGroupModal_()" title="Buat Grup Baru" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[#e9edef] transition" style="color:#54656f;"><i data-lucide="message-square-plus" class="w-5 h-5"></i></button>` : ''}
+          <button type="button" onclick="window.__setFullChatListTab_('dm')" title="Chat Pribadi Baru" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[#e9edef] transition" style="color:#54656f;"><i data-lucide="user-plus" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+
+      <!-- Search & Filter Chips ala WhatsApp -->
+      <div class="px-3 pt-2.5 pb-2 space-y-2 shrink-0" style="background:#ffffff;border-bottom:1px solid #f0f2f5;">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 pointer-events-none" style="color:#54656f;"></i>
+          <input id="chatGroupSearch" type="text" value="${escapeHtml(_ltiChatState.search || '')}" placeholder="Cari atau mulai chat baru" class="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg focus:outline-none" style="background:#f0f2f5;color:#111b21;border:none;">
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="chatTabGrupBtn" type="button" onclick="window.__setFullChatListTab_('groups')" class="px-3 py-1 rounded-full text-xs font-semibold transition" style="background:#d9fdd3;color:#008069;">Grup</button>
+          <button id="chatTabDmBtn" type="button" onclick="window.__setFullChatListTab_('dm')" class="px-3 py-1 rounded-full text-xs font-semibold transition" style="background:#f0f2f5;color:#54656f;">Pribadi</button>
+        </div>
+      </div>
+
+      <!-- Daftar Kontak & Grup -->
+      <div id="chatGroupList" class="overflow-y-auto flex-1 divide-y divide-[#f0f2f5] bg-white"></div>
     </aside>
 
-    <!-- Panel Pesan -->
-    <section class="flex-1 flex flex-col min-w-0 min-h-0 bg-slate-50/50">
-      <div class="px-4 py-3 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
-        <div class="min-w-0">
-          <h3 id="chatActiveGroupTitle" class="text-sm font-bold text-slate-800 truncate">${escapeHtml(activeGrp.name)}</h3>
-          <p id="chatActiveGroupDesc" class="text-[11px] text-slate-500 truncate">${escapeHtml(activeGrp.desc || 'Ruang diskusi internal Yayasan LTI')}</p>
+    <!-- Panel Percakapan Utama ala WhatsApp Web -->
+    <section class="flex-1 flex flex-col min-w-0 min-h-0" style="background:#efeae2;">
+      <!-- Header Room -->
+      <div class="h-14 px-4 flex items-center justify-between gap-3 shrink-0" style="background:#f0f2f5;border-bottom:1px solid #d1d7db;">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0" style="background:#00a884;">${activeInitial}</div>
+          <div class="min-w-0">
+            <h3 id="chatActiveGroupTitle" class="text-sm font-bold truncate leading-tight" style="color:#111b21;">${escapeHtml(activeGrp.name)}</h3>
+            <p id="chatActiveGroupDesc" class="text-[11px] truncate leading-tight mt-0.5" style="color:#667781;">${escapeHtml(activeGrp.desc || 'Ruang diskusi internal Yayasan LTI')}</p>
+          </div>
         </div>
-        <span id="chatConnPill" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-          <span class="w-2 h-2 rounded-full bg-slate-400"></span>Belum Terhubung
-        </span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="chatConnPill" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white text-slate-600 border border-[#d1d7db] shrink-0">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span>Belum Terhubung
+          </span>
+        </div>
       </div>
 
-      <div id="chatMessagesArea" class="flex-1 overflow-y-auto p-4"></div>
+      <!-- Wallpaper & Pesan -->
+      <div id="chatMessagesArea" class="flex-1 overflow-y-auto px-4 sm:px-8 py-4"></div>
 
-      <div class="p-3 bg-white border-t border-slate-200/80 shrink-0 space-y-2">
-        <div class="flex items-center gap-1.5 overflow-x-auto">
-          ${emojis.map(em => `<button type="button" data-chat-emoji="${em}" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200/70 text-sm transition">${em}</button>`).join('')}
+      <!-- Bar Ketik Pesan ala WhatsApp Web -->
+      <div class="px-3 py-2.5 shrink-0 space-y-1.5" style="background:#f0f2f5;border-top:1px solid #d1d7db;">
+        <div class="flex items-center gap-1 overflow-x-auto pl-1">
+          ${emojis.map(em => `<button type="button" data-chat-emoji="${em}" class="px-1.5 py-0.5 rounded-full hover:bg-[#e9edef] text-base transition">${em}</button>`).join('')}
         </div>
         <div class="flex items-end gap-2">
-          <textarea id="chatMsgInput" rows="1" placeholder="Tulis pesan untuk ${escapeHtml(activeGrp.name)}… (Enter kirim, Shift+Enter baris baru)" class="flex-1 resize-none max-h-28 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white"></textarea>
-          <button type="button" onclick="window.__sendChatMessage_()" class="h-10 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition shrink-0">
-            <i data-lucide="send" class="w-3.5 h-3.5"></i><span>Kirim</span>
+          <textarea id="chatMsgInput" rows="1" placeholder="Ketik pesan" class="flex-1 resize-none max-h-28 px-4 py-2.5 rounded-full text-xs sm:text-sm focus:outline-none bg-white" style="color:#111b21;border:1px solid #e9edef;"></textarea>
+          <button type="button" onclick="window.__sendChatMessage_()" title="Kirim pesan" class="w-10 h-10 rounded-full text-white flex items-center justify-center shadow-sm transition shrink-0" style="background:#00a884;">
+            <i data-lucide="send" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
@@ -19061,10 +19101,12 @@ async function submitAdminResetPassword(e) {
 
   function styleTabBtns_(activeBtn, inactiveBtn) {
     if (activeBtn) {
-      activeBtn.className = 'px-2 py-1 rounded-md bg-white text-teal-800 shadow-sm transition';
+      activeBtn.style.background = '#d9fdd3';
+      activeBtn.style.color = '#008069';
     }
     if (inactiveBtn) {
-      inactiveBtn.className = 'px-2 py-1 rounded-md text-slate-600 hover:text-teal-800 transition';
+      inactiveBtn.style.background = '#f0f2f5';
+      inactiveBtn.style.color = '#54656f';
     }
   }
 
