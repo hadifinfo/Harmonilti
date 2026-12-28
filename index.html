@@ -1106,7 +1106,15 @@
 <body data-theme="lti-logo" class="bg-slate-100 text-slate-800 antialiased">
  <!-- Login Gate Overlay -->
  <div id="loginGate" class="fixed inset-0 z-50 bg-gradient-to-br from-[#0b2f30] via-[#0f3d3e] to-slate-900 flex items-center justify-center p-4">
- <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden">
+ <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden">
+ <div id="loginLoadingOverlay" class="hidden absolute inset-0 z-20 bg-white/95 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 p-6 text-center transition-opacity duration-200">
+   <div id="loginLoadingSpinner" class="w-11 h-11 rounded-full border-4 border-teal-100 border-t-teal-700 animate-spin"></div>
+   <div id="loginLoadingCheck" class="hidden w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xl font-bold shadow-sm">✓</div>
+   <div>
+     <div id="loginLoadingTitle" class="text-sm font-bold text-slate-900">Memverifikasi akun Anda…</div>
+     <div id="loginLoadingSub" class="text-xs text-slate-500 mt-0.5">Mohon tunggu sebentar</div>
+   </div>
+ </div>
  <div class="login-header bg-[#0f3d3e] px-6 py-6 text-white flex items-center gap-3.5">
  <div class="bg-white rounded-xl px-2.5 py-1.5 shadow-sm shrink-0 flex items-center justify-center">
  <img alt="Logo LTI" class="lti-logo-img h-9 w-auto max-w-[130px] object-contain" />
@@ -14514,10 +14522,12 @@ function applyCustomSuratOverride_(key, defObj) {
  const btn = document.getElementById('loginSubmitBtn');
  err.classList.add('hidden');
  if (btn) btn.disabled = true;
+ setLoginLoading_('loading', 'Memverifikasi akun Anda…', 'Memeriksa email & kata sandi');
  let res = null;
  try {
  res = await callAuthApi({ action: 'login', email, password: pass });
  } catch (ex) {
+ setLoginLoading_('hide');
  if (btn) btn.disabled = false;
  err.textContent = 'Gagal terhubung ke server autentikasi. Periksa koneksi internet Anda.';
  err.classList.remove('hidden');
@@ -14525,6 +14535,7 @@ function applyCustomSuratOverride_(key, defObj) {
  }
  if (btn) btn.disabled = false;
  if (!res || !res.ok || !res.token || !res.user) {
+ setLoginLoading_('hide');
  if (res && res.code === 'TOO_MANY_ATTEMPTS') {
  logAdminActivity('Keamanan', 'Percobaan login dikunci server', res.error || 'Terlalu banyak percobaan gagal.');
  err.textContent = res.error || 'Terlalu banyak percobaan gagal. Coba lagi 10 menit lagi.';
@@ -14566,10 +14577,13 @@ function applyCustomSuratOverride_(key, defObj) {
  }
  } catch (ex) {}
  if (u.email_verified === false) {
+   setLoginLoading_('hide');
    openEmailOtpModal(userObj, remember);
    return;
  }
+ setLoginLoading_('ok', 'Berhasil! Membuka dashboard…', 'Menyiapkan data & akses akun Anda');
  await applyLoggedUser(userObj);
+ setTimeout(() => setLoginLoading_('hide'), 200);
  logAdminActivity('Keamanan', 'Login berhasil', `Masuk sebagai ${state.currentUser?.name || userObj.name} (${state.currentUser?.role || userObj.role}).`, state.currentUser);
  openPostLoginSyncModal();
  if (!RAW_DATA.rekap.length) {
@@ -14720,6 +14734,29 @@ function applyCustomSuratOverride_(key, defObj) {
    } catch (e) {}
  }
 
+ function setLoginLoading_(mode, title, sub) {
+   var ov = document.getElementById('loginLoadingOverlay');
+   var sp = document.getElementById('loginLoadingSpinner');
+   var ck = document.getElementById('loginLoadingCheck');
+   var tl = document.getElementById('loginLoadingTitle');
+   var sb = document.getElementById('loginLoadingSub');
+   if (!ov) return;
+   if (!mode || mode === 'hide') {
+     ov.classList.add('hidden');
+     return;
+   }
+   ov.classList.remove('hidden');
+   if (tl) tl.textContent = title || 'Memverifikasi akun Anda…';
+   if (sb) sb.textContent = sub || 'Mohon tunggu sebentar';
+   if (mode === 'ok') {
+     if (sp) sp.classList.add('hidden');
+     if (ck) ck.classList.remove('hidden');
+   } else {
+     if (sp) sp.classList.remove('hidden');
+     if (ck) ck.classList.add('hidden');
+   }
+ }
+
  async function handleGoogleCredentialResponse(response) {
    const err = document.getElementById('loginError');
    if (err) err.classList.add('hidden');
@@ -14731,10 +14768,12 @@ function applyCustomSuratOverride_(key, defObj) {
      }
      return;
    }
+   setLoginLoading_('loading', 'Memverifikasi akun Google…', 'Menghubungkan ke server Yayasan LTI');
    let res = null;
    try {
      res = await callAuthApi({ action: 'googleLogin', credential });
    } catch (ex) {
+     setLoginLoading_('hide');
      if (err) {
        err.textContent = 'Gagal terhubung ke server autentikasi Google. Periksa koneksi internet Anda.';
        err.classList.remove('hidden');
@@ -14742,12 +14781,14 @@ function applyCustomSuratOverride_(key, defObj) {
      return;
    }
    if (!res || !res.ok || !res.token || !res.user) {
+     setLoginLoading_('hide');
      if (err) {
        err.textContent = (res && (res.error || res.message)) || 'Akun Google tidak dapat masuk. Hubungi HRD.';
        err.classList.remove('hidden');
      }
      return;
    }
+   setLoginLoading_('ok', 'Berhasil! Membuka dashboard…', 'Menyiapkan data & akses akun Anda');
    loginAttempts = 0;
    const u = res.user;
    const remember = Boolean(document.getElementById('rememberLogin')?.checked);
@@ -14767,6 +14808,7 @@ function applyCustomSuratOverride_(key, defObj) {
      else sessionStorage.setItem('lti_auth_user', JSON.stringify(userObj));
    } catch (ex) {}
    await applyLoggedUser(userObj);
+   setTimeout(() => setLoginLoading_('hide'), 200);
    logAdminActivity('Keamanan', 'Login Google berhasil', `Masuk via Google sebagai ${state.currentUser?.name || userObj.name} (${state.currentUser?.role || userObj.role}).`, state.currentUser);
    openPostLoginSyncModal();
    showToast(`Selamat datang, ${userObj.name}!`);
