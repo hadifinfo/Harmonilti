@@ -1065,7 +1065,7 @@
           <div id="genFullEditBanner" class="hidden mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 space-y-2 text-xs no-print">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="space-y-0.5">
-                      <div class="font-bold text-amber-900">Mode Edit Full Isi Surat — Nomor &amp; QR Terkunci</div>
+                      <div class="font-bold text-amber-900">Mode Edit Full Isi Surat — Nomor Terkunci</div>
                       <div id="genFullEditMeta" class="text-[11px] text-amber-800 font-mono">-</div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -5498,10 +5498,22 @@
       var banner = document.getElementById('genFullEditBanner');
       var meta = document.getElementById('genFullEditMeta');
       if (banner) banner.classList.remove('hidden');
-      if (meta) meta.textContent = rec.nomor + ' • ' + st.badge + ' • Nomor surat & QR verifikasi tidak berubah';
+      if (meta) meta.textContent = rec.nomor + ' • ' + st.badge + ' • Nomor tetap sama; TTD & QR bisa dipasang & disimpan bertahap';
       if (typeof closeModal === 'function') closeModal();
       if (typeof switchTab === 'function') switchTab('generator');
       if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview();
+      function enforceLockedNomorInHtml_(html, lockedNomor) {
+        var raw = String(html || '');
+        var target = String(lockedNomor || '').trim();
+        if (!raw || !target) return raw;
+        var numRe = /\b\d{1,4}\/[A-Za-z0-9.\-]+\/[IVX0-9]+\/\d{4}\b/;
+        var out = raw.replace(/(Nomor\s*:|No\.?\s*:)(\s*(?:<[^>]+>\s*)*)(\d{1,4}\/[A-Za-z0-9.\-]+\/[IVX0-9]+\/\d{4})/gi, '$1$2' + target);
+        if (out === raw && raw.indexOf(target) === -1 && numRe.test(raw)) {
+          out = raw.replace(numRe, target);
+        }
+        return out;
+      }
+      window.__seEnforceLockedNomorInHtml_ = enforceLockedNomorInHtml_;
       var SAVED_EDIT_KEY = 'lti_full_edit_html_v1';
       function readSavedEdits_() {
         try { return JSON.parse(localStorage.getItem(SAVED_EDIT_KEY) || '{}') || {}; } catch (_e) { return {}; }
@@ -5575,9 +5587,11 @@
         if (document.getElementById('genPembuat')) document.getElementById('genPembuat').value = pembuatVal;
         if (document.getElementById('genPerihal')) document.getElementById('genPerihal').value = perihalVal;
 
+        var cleanedHtml = enforceLockedNomorInHtml_(prevElNow.innerHTML, nomor);
+        if (cleanedHtml !== prevElNow.innerHTML) prevElNow.innerHTML = cleanedHtml;
         var payload = {
           nomor: nomor,
-          html: prevElNow.innerHTML,
+          html: cleanedHtml,
           savedAt: Date.now(),
           pembuat: pembuatVal,
           perihal: perihalVal,
@@ -5688,7 +5702,7 @@
       var savedAll = readSavedEdits_();
       var savedOne = rec.nomor ? savedAll[String(rec.nomor).trim()] : null;
       if (prevEl && savedOne && savedOne.html) {
-        prevEl.innerHTML = savedOne.html;
+        prevEl.innerHTML = enforceLockedNomorInHtml_(savedOne.html, rec.nomor);
         if (savedOne.pembuat) {
           if (document.getElementById('genPembuat')) document.getElementById('genPembuat').value = savedOne.pembuat;
           if (document.getElementById('fullEditPembuat')) document.getElementById('fullEditPembuat').value = savedOne.pembuat;
@@ -5704,7 +5718,7 @@
         setEditBadge_('Versi tersimpan dimuat' + (stTime ? ' (' + stTime + ')' : ''), 'ok');
       } else {
         if (prevEl && rec.nomor) {
-          prevEl.innerHTML = prevEl.innerHTML.replace(/\d{3}\/[A-Z]+-[A-Z]+\.LTI\/[IVX]+\/\d{4}/g, rec.nomor);
+          prevEl.innerHTML = enforceLockedNomorInHtml_(prevEl.innerHTML, rec.nomor);
         }
         setEditBadge_('Siap diedit', 'idle');
       }
@@ -5721,7 +5735,7 @@
           if (window.__seFullEditDirty) return;
           var d = resp.draft;
           var pNow = document.getElementById('previewContent');
-          if (pNow) pNow.innerHTML = d.html;
+          if (pNow) pNow.innerHTML = enforceLockedNomorInHtml_(d.html, rec.nomor);
           if (d.pembuat) {
             if (document.getElementById('genPembuat')) document.getElementById('genPembuat').value = d.pembuat;
             if (document.getElementById('fullEditPembuat')) document.getElementById('fullEditPembuat').value = d.pembuat;
