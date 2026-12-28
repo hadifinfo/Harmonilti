@@ -1095,6 +1095,66 @@
     .text-\[11px\] { font-size: 12px !important; line-height: 1.4 !important; }
     .overflow-x-auto { -webkit-overflow-scrolling: touch; }
   }
+
+  /* Dashboard Elegant Skeleton & Live Sync Loader */
+  @keyframes ltiDashShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes ltiDashProgress {
+    0% { transform: translateX(-100%); }
+    50% { transform: translateX(35%); }
+    100% { transform: translateX(220%); }
+  }
+  @keyframes ltiDashFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2px); }
+  }
+  .lti-dash-shimmer {
+    background: linear-gradient(90deg, #e2e8f0 22%, #f1f5f9 50%, #e2e8f0 78%);
+    background-size: 220% 100%;
+    animation: ltiDashShimmer 1.45s ease-in-out infinite;
+  }
+  .dark .lti-dash-shimmer,
+  html[data-theme="dark"] .lti-dash-shimmer {
+    background: linear-gradient(90deg, #1e293b 22%, #334155 50%, #1e293b 78%);
+    background-size: 220% 100%;
+  }
+  .lti-dash-donut-skel {
+    position: relative;
+    border-radius: 9999px;
+    background: conic-gradient(#e2e8f0 0deg 220deg, #cbd5e1 220deg 300deg, #f1f5f9 300deg 360deg);
+    animation: spin 3.2s linear infinite;
+  }
+  .lti-dash-donut-skel::after {
+    content: "";
+    position: absolute;
+    inset: 28%;
+    border-radius: 9999px;
+    background: #ffffff;
+  }
+  .dark .lti-dash-donut-skel::after,
+  html[data-theme="dark"] .lti-dash-donut-skel::after {
+    background: #0f172a;
+  }
+  .lti-dash-progress-track {
+    position: relative;
+    height: 6px;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .lti-dash-progress-bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #34d399, #fbbf24, #5eead4);
+    animation: ltiDashProgress 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .lti-dash-float {
+    animation: ltiDashFloat 2.4s ease-in-out infinite;
+  }
 </style>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f3d3e" />
@@ -3111,9 +3171,159 @@
  </div>`;
  }
 
+ function startDashSyncMsgRotation_() {
+  if (window.__ltiDashSyncMsgTimer) {
+    clearInterval(window.__ltiDashSyncMsgTimer);
+    window.__ltiDashSyncMsgTimer = null;
+  }
+  const msgs = [
+    'Menghubungkan ke server absensi Yayasan LTI…',
+    'Mengunduh rekap kehadiran & jadwal staf terbaru…',
+    'Menghitung Skor Disiplin & ketepatan waktu…',
+    'Menyiapkan grafik komposisi & peringkat kinerja…'
+  ];
+  let idx = 0;
+  window.__ltiDashSyncMsgTimer = setInterval(() => {
+    const elMsg = document.getElementById('dashSyncStatusMsg');
+    if (!elMsg) {
+      clearInterval(window.__ltiDashSyncMsgTimer);
+      window.__ltiDashSyncMsgTimer = null;
+      return;
+    }
+    idx = (idx + 1) % msgs.length;
+    elMsg.style.opacity = '0';
+    setTimeout(() => {
+      const cur = document.getElementById('dashSyncStatusMsg');
+      if (!cur) return;
+      cur.textContent = msgs[idx];
+      cur.style.opacity = '1';
+    }, 180);
+  }, 2100);
+ }
+
+ function renderDashboardLoadingSkeleton() {
+  const kpiAccents = ['bg-slate-200', 'bg-emerald-200', 'bg-amber-200', 'bg-sky-200', 'bg-rose-200', 'bg-violet-200'];
+  const kpiCards = kpiAccents.map(c => `
+  <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+    <div class="flex items-center justify-between">
+      <div class="h-3 w-20 rounded-full lti-dash-shimmer"></div>
+      <span class="w-2.5 h-2.5 rounded-full ${c} opacity-80 animate-pulse"></span>
+    </div>
+    <div class="h-7 w-14 rounded-lg lti-dash-shimmer"></div>
+    <div class="h-2.5 w-24 rounded-full lti-dash-shimmer"></div>
+  </div>`).join('');
+
+  const chartCards = ['Komposisi Kehadiran', 'Ketepatan Waktu Masuk', 'Staf per Divisi'].map(title => `
+  <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm flex flex-col">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-semibold text-slate-800">${title}</h3>
+      <span class="h-2.5 w-12 rounded-full lti-dash-shimmer"></span>
+    </div>
+    <div class="flex-1 flex flex-col items-center justify-center py-4 gap-4">
+      <div class="w-32 h-32 lti-dash-donut-skel"></div>
+      <div class="flex items-center gap-2.5">
+        <span class="h-2.5 w-12 rounded-full lti-dash-shimmer"></span>
+        <span class="h-2.5 w-14 rounded-full lti-dash-shimmer"></span>
+        <span class="h-2.5 w-10 rounded-full lti-dash-shimmer"></span>
+      </div>
+    </div>
+  </div>`).join('');
+
+  const rankRows = [1, 2, 3].map(() => `
+  <div class="px-4 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0 flex-1">
+      <div class="w-7 h-7 rounded-full lti-dash-shimmer shrink-0"></div>
+      <div class="space-y-1.5 flex-1 max-w-[180px]">
+        <div class="h-3.5 w-full rounded-full lti-dash-shimmer"></div>
+        <div class="h-2.5 w-2/3 rounded-full lti-dash-shimmer"></div>
+      </div>
+    </div>
+    <div class="space-y-1.5 w-14 shrink-0 flex flex-col items-end">
+      <div class="h-3.5 w-12 rounded-full lti-dash-shimmer"></div>
+      <div class="h-2.5 w-10 rounded-full lti-dash-shimmer"></div>
+    </div>
+  </div>`).join('');
+
+  return `
+  <div id="dashLoadingHero" class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0d3b3c] via-teal-900 to-teal-800 text-white p-5 shadow-md mb-5">
+    <div class="pointer-events-none absolute -right-10 -top-12 w-44 h-44 rounded-full bg-amber-300/15 blur-2xl"></div>
+    <div class="pointer-events-none absolute -left-8 -bottom-10 w-36 h-36 rounded-full bg-emerald-300/15 blur-2xl"></div>
+    <div class="relative flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="relative w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 lti-dash-float">
+          <div class="w-6 h-6 rounded-full border-2 border-white/30 border-t-amber-300 animate-spin"></div>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm sm:text-base font-bold tracking-tight">Menyiapkan Ringkasan Dashboard…</div>
+          <div id="dashSyncStatusMsg" class="text-xs text-teal-100/90 mt-0.5 transition-opacity duration-200">Menghubungkan ke server absensi Yayasan LTI…</div>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-white/15 border border-white/20 text-emerald-100 shrink-0">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+        </span>
+        Sinkron Live
+      </span>
+    </div>
+    <div class="relative lti-dash-progress-track mt-4">
+      <div class="lti-dash-progress-bar"></div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mb-5">${kpiCards}</div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">${chartCards}</div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="bg-white rounded-xl border border-emerald-200/80 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-emerald-100 bg-emerald-50/60 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></span>
+          <div>
+            <h3 class="text-sm font-semibold text-slate-800">3 Karyawan Kehadiran Terbaik</h3>
+            <p class="text-[11px] text-slate-500">Menghitung Skor Disiplin 0–100…</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Top 3</span>
+      </div>
+      <div class="divide-y divide-slate-100">${rankRows}</div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-rose-200/80 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-rose-100 bg-rose-50/60 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+          <div>
+            <h3 class="text-sm font-semibold text-slate-800">3 Karyawan Kehadiran Terburuk</h3>
+            <p class="text-[11px] text-slate-500">Menyusun prioritas pembinaan…</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-medium text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">Perlu Perhatian</span>
+      </div>
+      <div class="divide-y divide-slate-100">${rankRows}</div>
+    </div>
+  </div>`;
+ }
+
  function renderDashboard(el) {
  if (typeof syncAttendanceSnapshotForKpi === 'function') syncAttendanceSnapshotForKpi();
  const rows = getFilteredRekap().filter(r => !isExcludedDashName(r[1]));
+ const _hasSheetSource = !!((typeof DEFAULT_GSHEET_URL !== 'undefined' && DEFAULT_GSHEET_URL) || (state && state.gsheetUrl));
+ const _dashIsSyncing = rows.length === 0 && (
+  (typeof _autoGSheetSyncInFlight !== 'undefined' && _autoGSheetSyncInFlight) ||
+  (typeof _autoGSheetLastSyncMs !== 'undefined' && _autoGSheetLastSyncMs === 0 && _hasSheetSource)
+ );
+ if (_dashIsSyncing) {
+  el.innerHTML = renderDashboardLoadingSkeleton();
+  if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+  startDashSyncMsgRotation_();
+  return;
+ }
+ if (window.__ltiDashSyncMsgTimer) {
+  clearInterval(window.__ltiDashSyncMsgTimer);
+  window.__ltiDashSyncMsgTimer = null;
+ }
  const staff = getStaffList(rows).filter(s => !isExcludedDashName(s.nama));
  let hadir = 0, sakit = 0, izin = 0, alpa = 0, cuti = 0, liburRutin = 0, tepat = 0, telat = 0;
  const deptCount = {};
@@ -13947,6 +14157,14 @@ function applyCustomSuratOverride_(key, defObj) {
  } finally {
   _autoGSheetLastSyncMs = Date.now();
   _autoGSheetSyncInFlight = false;
+  if (document.getElementById('dashLoadingHero') && typeof renderAll === 'function') {
+   try { renderAll(); } catch (_e) {}
+  } else if (document.getElementById('dashLoadingHero')) {
+   const _mc = document.getElementById('mainContent');
+   if (_mc && typeof renderDashboard === 'function') {
+    try { renderDashboard(_mc); } catch (_e) {}
+   }
+  }
  }
  }
 
@@ -14431,7 +14649,14 @@ function applyCustomSuratOverride_(key, defObj) {
  });
 
  function openPostLoginSyncModal() {
+ // Dinonaktifkan: transisi loading setelah login kini langsung tampil elegan via skeleton dashboard.
  const modal = document.getElementById('postLoginSyncModal');
+ if (modal) modal.classList.add('hidden');
+ if (typeof maybeAutoShowSuratReminder === 'function') {
+  setTimeout(() => { try { maybeAutoShowSuratReminder(); } catch (_e) {} }, 1200);
+ }
+ return;
+ const _unusedModalRef = document.getElementById('postLoginSyncModal');
  if (!modal) return;
  const ring = document.getElementById('plSyncRing');
  const iconWrap = document.getElementById('plSyncIconWrap');
