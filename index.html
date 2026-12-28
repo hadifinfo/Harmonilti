@@ -11905,23 +11905,8 @@ function applyCustomSuratOverride_(key, defObj) {
   }
   el.innerHTML = `
    <div class="space-y-3">
-    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-     <div class="text-xs text-slate-600">
-      Masuk otomatis sebagai <strong class="text-slate-900">${escapeHtml(nama || email || 'Pengguna Harmoni')}</strong>
-      ${role ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">${escapeHtml(role)}</span>` : ''}
-      ${email ? `<span class="ml-1 text-slate-400">(${escapeHtml(email)})</span>` : ''}
-     </div>
-     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" onclick="copyRuangOnlinePesertaLink()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition">
-       <i data-lucide="link" class="w-3.5 h-3.5"></i><span>Salin Link Peserta</span>
-      </button>
-      <a href="${escapeHtml(iframeSrc)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
-       <i data-lucide="external-link" class="w-3.5 h-3.5"></i><span>Buka Tab Baru</span>
-      </a>
-     </div>
-    </div>
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-     <iframe src="${escapeHtml(iframeSrc)}" title="Ruang Online LTI" class="w-full border-0" style="min-height: 78vh;"></iframe>
+     <iframe src="${escapeHtml(iframeSrc)}" title="Ruang Online LTI" class="w-full border-0" style="min-height: 84vh;"></iframe>
     </div>
    </div>`;
   if (window.lucide) lucide.createIcons();
