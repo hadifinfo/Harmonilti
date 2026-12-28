@@ -288,6 +288,15 @@
       scrollbar-width: thin;
       scrollbar-color: #cbd5e1 transparent;
     }
+    body.se-eval-kop-mode .lti-header-wrap,
+    body.se-eval-kop-mode .lti-footer-wrap,
+    .se-eval-kop-mode .lti-header-wrap,
+    .se-eval-kop-mode .lti-footer-wrap {
+      display: none !important;
+    }
+    .se-eval-kop-mode #previewContent {
+      padding: 0 !important;
+    }
     .lti-footer-wrap {
       flex-shrink: 0;
       margin-top: auto;
@@ -3101,6 +3110,9 @@
         const footerDataUrl = origFooterImg ? origFooterImg.src : '';
         const footerNatW = (origFooterImg && origFooterImg.naturalWidth) ? origFooterImg.naturalWidth : 2048;
         const footerNatH = (origFooterImg && origFooterImg.naturalHeight) ? origFooterImg.naturalHeight : 124;
+        if (document.body.classList.contains('se-eval-kop-mode')) {
+          clone.querySelectorAll('.lti-header-wrap, .lti-footer-wrap').forEach(el => el.remove());
+        }
         clone.querySelectorAll('.lti-footer-wrap').forEach(el => {
           el.style.display = 'none';
         });
@@ -5493,6 +5505,16 @@
         return;
       }
       window.__seFullEditLockedNomor = String(rec.nomor || '').trim();
+      if (typeof window.__seToggleEvalKopMode_ !== 'function') {
+        window.__seToggleEvalKopMode_ = function(isEval) {
+          var on = !!isEval;
+          document.body.classList.toggle('se-eval-kop-mode', on);
+          var paper = document.getElementById('paperPreview') || document.getElementById('previewContent')?.closest('.print-sheet');
+          if (paper) paper.classList.toggle('se-eval-kop-mode', on);
+        };
+      }
+      var _isEvalSource = String(rec.source || '').toLowerCase() === 'evaluasi';
+      window.__seToggleEvalKopMode_(_isEvalSource);
       if (typeof window.__seSyncAuthPanelVisibility_ === 'function') window.__seSyncAuthPanelVisibility_();
       var ref = (typeof REF_TYPES !== 'undefined' && (REF_TYPES.find(function(t) { return t.kode === rec.kodeJenis && t.nama === rec.jenisSurat; }) || REF_TYPES.find(function(t) { return t.kode === rec.kodeJenis; }) || REF_TYPES[0])) || null;
       if (ref && document.getElementById('genJenis')) document.getElementById('genJenis').value = ref.key;
@@ -5711,7 +5733,12 @@
       var savedAll = readSavedEdits_();
       var savedOne = rec.nomor ? savedAll[String(rec.nomor).trim()] : null;
       if (prevEl && savedOne && savedOne.html) {
-        prevEl.innerHTML = enforceLockedNomorInHtml_(savedOne.html, rec.nomor);
+        var _restoredHtml = enforceLockedNomorInHtml_(savedOne.html, rec.nomor);
+        prevEl.innerHTML = _restoredHtml;
+        if (typeof window.__seToggleEvalKopMode_ === 'function') {
+          var _hasEvalKop = _isEvalSource || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(_restoredHtml);
+          window.__seToggleEvalKopMode_(_hasEvalKop);
+        }
         if (savedOne.pembuat) {
           if (document.getElementById('genPembuat')) document.getElementById('genPembuat').value = savedOne.pembuat;
           if (document.getElementById('fullEditPembuat')) document.getElementById('fullEditPembuat').value = savedOne.pembuat;
@@ -5797,6 +5824,7 @@
           if (wantSave) await window.__seSaveFullEditNow_();
         }
         window.__seFullEditLockedNomor = '';
+        if (typeof window.__seToggleEvalKopMode_ === 'function') window.__seToggleEvalKopMode_(false);
         if (typeof window.__seSyncAuthPanelVisibility_ === 'function') window.__seSyncAuthPanelVisibility_();
         window.__seFullEditDirty = false;
         var banner = document.getElementById('genFullEditBanner');
@@ -5872,6 +5900,7 @@
       if (typeof showToast === 'function') showToast('Pop-up diblokir browser. Izinkan pop-up untuk melihat file mentah.');
       return;
     }
+    var _isEvalRaw = String(item.source || '').toLowerCase() === 'evaluasi' || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(htmlBody);
     var title = esc_(item.nomor + ' - DRAF ' + (item.perihal || item.jenisSurat || ''));
     var statusLabel = esc_(STATUS_LABELS[item.status] || item.status || 'DRAF');
     win.document.open();
