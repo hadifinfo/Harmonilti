@@ -1,562 +1,518 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Tanda Tangan Elektronik Karyawan — Yayasan LTI</title>
-  <style>
-    :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #475569;
-      --line: #cbd5e1;
-      --brand: #0f766e;
-      --brand-dark: #115e59;
-      --brand-soft: #f0fdfa;
-      --accent: #059669;
-      --danger: #be123c;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-    }
-    .wrap {
-      width: 100%;
-      max-width: 560px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .hdr {
-      background: linear-gradient(135deg, #0f3d3e, #0f766e);
-      color: #fff;
-      border-radius: 16px;
-      padding: 16px 18px;
-      box-shadow: 0 8px 24px rgba(15, 61, 62, 0.16);
-    }
-    .hdr h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-    .hdr p { margin: 4px 0 0; font-size: 12px; color: #ccfbf1; }
-    .card {
-      background: var(--card);
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-    }
-    .meta-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 6px 0;
-      border-bottom: 1px dashed #e2e8f0;
-      font-size: 12.5px;
-    }
-    .meta-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .meta-lbl { color: var(--muted); font-weight: 600; flex-shrink: 0; }
-    .meta-val { color: var(--ink); font-weight: 600; text-align: right; word-break: break-word; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .pad-hdr {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-    .pad-title { font-size: 13px; font-weight: 700; color: var(--ink); }
-    .pad-hint { font-size: 11px; color: var(--muted); }
-    .pad-box {
-      position: relative;
-      width: 100%;
-      height: 230px;
-      border: 2px dashed #5eead4;
-      border-radius: 14px;
-      background: #ffffff;
-      overflow: hidden;
-      touch-action: none;
-    }
-    .pad-box.has-ink {
-      border-style: solid;
-      border-color: var(--brand);
-    }
-    .pad-baseline {
-      position: absolute;
-      left: 20px;
-      right: 20px;
-      bottom: 42px;
-      border-bottom: 1px solid #cbd5e1;
-      pointer-events: none;
-    }
-    .pad-placeholder {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #94a3b8;
-      font-size: 13px;
-      font-weight: 500;
-      pointer-events: none;
-      user-select: none;
-    }
-    canvas {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      height: 100%;
-      display: block;
-      touch-action: none;
-      cursor: crosshair;
-    }
-    .consent {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      margin-top: 12px;
-      font-size: 11.5px;
-      color: var(--muted);
-      line-height: 1.45;
-      cursor: pointer;
-    }
-    .consent input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--brand); flex-shrink: 0; }
-    .btns {
-      display: grid;
-      grid-template-columns: 1fr 2fr;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    button, .btn-link {
-      appearance: none;
-      border: none;
-      border-radius: 12px;
-      padding: 13px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      text-decoration: none;
-      transition: opacity 0.15s, background 0.15s;
-    }
-    .btn-ghost { background: #e2e8f0; color: #334155; }
-    .btn-primary { background: var(--brand); color: #fff; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25); }
-    .btn-primary:hover { background: var(--brand-dark); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-outline { background: #fff; color: var(--brand); border: 1px solid #99f6e4; }
-    .btn-wa { background: #16a34a; color: #fff; }
-    .prog-wrap {
-      display: none;
-      margin-top: 12px;
-    }
-    .prog-wrap.show { display: block; }
-    .prog-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--brand);
-      margin-bottom: 4px;
-    }
-    .prog-track {
-      width: 100%;
-      height: 8px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .prog-bar {
-      width: 0%;
-      height: 100%;
-      background: var(--brand);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-    .msg {
-      display: none;
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      font-size: 12.5px;
-      line-height: 1.45;
-      font-weight: 600;
-    }
-    .msg.show { display: block; }
-    .msg.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
-    .msg.err { background: #fff1f2; border: 1px solid #fda4af; color: #9f1239; }
-    .msg.warn { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
-    .done-actions {
-      display: none;
-      margin-top: 12px;
-      gap: 8px;
-      flex-direction: column;
-    }
-    .done-actions.show { display: flex; }
-    .foot {
-      text-align: center;
-      font-size: 11px;
-      color: #64748b;
-      padding: 6px 0 18px;
-    }
-  </style>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+ <title>Tanda Tangan Elektronik Karyawan — Yayasan LTI</title>
+ <style>
+ :root {
+ --bg: #f1f5f9;
+ --card: #ffffff;
+ --ink: #0f172a;
+ --muted: #475569;
+ --line: #cbd5e1;
+ --brand: #0f766e;
+ --brand-dark: #115e59;
+ --brand-soft: #f0fdfa;
+ --accent: #059669;
+ --danger: #be123c;
+ }
+ * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+ body {
+ margin: 0;
+ padding: 16px;
+ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+ background: var(--bg);
+ color: var(--ink);
+ min-height: 100vh;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: flex-start;
+ }
+ .wrap {
+ width: 100%;
+ max-width: 560px;
+ display: flex;
+ flex-direction: column;
+ gap: 14px;
+ }
+ .hdr {
+ background: linear-gradient(135deg, #0f3d3e, #0f766e);
+ color: #fff;
+ border-radius: 16px;
+ padding: 16px 18px;
+ box-shadow: 0 8px 24px rgba(15, 61, 62, 0.16);
+ }
+ .hdr h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+ .hdr p { margin: 4px 0 0; font-size: 12px; color: #ccfbf1; }
+ .card {
+ background: var(--card);
+ border: 1px solid #e2e8f0;
+ border-radius: 16px;
+ padding: 16px;
+ box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+ }
+ .meta-row {
+ display: flex;
+ justify-content: space-between;
+ gap: 10px;
+ padding: 6px 0;
+ border-bottom: 1px dashed #e2e8f0;
+ font-size: 12.5px;
+ }
+ .meta-row:last-child { border-bottom: none; padding-bottom: 0; }
+ .meta-lbl { color: var(--muted); font-weight: 600; flex-shrink: 0; }
+ .meta-val { color: var(--ink); font-weight: 600; text-align: right; word-break: break-word; }
+ .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+ .pad-hdr {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ margin-bottom: 8px;
+ }
+ .pad-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+ .pad-hint { font-size: 11px; color: var(--muted); }
+ .pad-box {
+ position: relative;
+ width: 100%;
+ height: 230px;
+ border: 2px dashed #5eead4;
+ border-radius: 14px;
+ background: #ffffff;
+ overflow: hidden;
+ touch-action: none;
+ }
+ .pad-box.has-ink {
+ border-style: solid;
+ border-color: var(--brand);
+ }
+ .pad-baseline {
+ position: absolute;
+ left: 20px;
+ right: 20px;
+ bottom: 42px;
+ border-bottom: 1px solid #cbd5e1;
+ pointer-events: none;
+ }
+ .pad-placeholder {
+ position: absolute;
+ inset: 0;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ color: #94a3b8;
+ font-size: 13px;
+ font-weight: 500;
+ pointer-events: none;
+ user-select: none;
+ }
+ canvas {
+ position: relative;
+ z-index: 2;
+ width: 100%;
+ height: 100%;
+ display: block;
+ touch-action: none;
+ cursor: crosshair;
+ }
+ .consent {
+ display: flex;
+ align-items: flex-start;
+ gap: 8px;
+ margin-top: 12px;
+ font-size: 11.5px;
+ color: var(--muted);
+ line-height: 1.45;
+ cursor: pointer;
+ }
+ .consent input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--brand); flex-shrink: 0; }
+ .btns {
+ display: grid;
+ grid-template-columns: 1fr 2fr;
+ gap: 10px;
+ margin-top: 14px;
+ }
+ button, .btn-link {
+ appearance: none;
+ border: none;
+ border-radius: 12px;
+ padding: 13px 14px;
+ font-size: 13px;
+ font-weight: 700;
+ cursor: pointer;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 6px;
+ text-decoration: none;
+ transition: opacity 0.15s, background 0.15s;
+ }
+ .btn-ghost { background: #e2e8f0; color: #334155; }
+ .btn-primary { background: var(--brand); color: #fff; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25); }
+ .btn-primary:hover { background: var(--brand-dark); }
+ .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+ .btn-outline { background: #fff; color: var(--brand); border: 1px solid #99f6e4; }
+ .prog-wrap {
+ display: none;
+ margin-top: 12px;
+ }
+ .prog-wrap.show { display: block; }
+ .prog-top {
+ display: flex;
+ justify-content: space-between;
+ font-size: 11px;
+ font-weight: 700;
+ color: var(--brand);
+ margin-bottom: 4px;
+ }
+ .prog-track {
+ width: 100%;
+ height: 8px;
+ background: #e2e8f0;
+ border-radius: 999px;
+ overflow: hidden;
+ }
+ .prog-bar {
+ width: 0%;
+ height: 100%;
+ background: var(--brand);
+ border-radius: 999px;
+ transition: width 0.25s ease;
+ }
+ .msg {
+ display: none;
+ margin-top: 12px;
+ padding: 12px 14px;
+ border-radius: 12px;
+ font-size: 12.5px;
+ line-height: 1.45;
+ font-weight: 600;
+ }
+ .msg.show { display: block; }
+ .msg.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
+ .msg.err { background: #fff1f2; border: 1px solid #fda4af; color: #9f1239; }
+ .msg.warn { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+ .done-actions {
+ display: none;
+ margin-top: 12px;
+ gap: 8px;
+ flex-direction: column;
+ }
+ .done-actions.show { display: flex; }
+ .foot {
+ text-align: center;
+ font-size: 11px;
+ color: #64748b;
+ padding: 6px 0 18px;
+ }
+ </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="hdr">
-      <h1>Tanda Tangan Elektronik Karyawan</h1>
-      <p>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</p>
-    </div>
+ <div class="wrap">
+ <div class="hdr">
+ <h1>Tanda Tangan Elektronik Karyawan</h1>
+ <p>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</p>
+ </div>
 
-    <div class="card">
-      <div class="meta-row">
-        <span class="meta-lbl">Nomor Surat</span>
-        <span id="metaNomor" class="meta-val mono">-</span>
-      </div>
-      <div class="meta-row">
-        <span class="meta-lbl">Nama Karyawan</span>
-        <span id="metaNama" class="meta-val">-</span>
-      </div>
-      <div class="meta-row">
-        <span class="meta-lbl">Jenis / Perihal</span>
-        <span id="metaPerihal" class="meta-val">-</span>
-      </div>
-      <div class="meta-row">
-        <span class="meta-lbl">Waktu</span>
-        <span id="metaWaktu" class="meta-val">-</span>
-      </div>
-    </div>
+ <div class="card">
+ <div class="meta-row">
+ <span class="meta-lbl">Nomor Surat</span>
+ <span id="metaNomor" class="meta-val mono">-</span>
+ </div>
+ <div class="meta-row">
+ <span class="meta-lbl">Nama Karyawan</span>
+ <span id="metaNama" class="meta-val">-</span>
+ </div>
+ <div class="meta-row">
+ <span class="meta-lbl">Jenis / Perihal</span>
+ <span id="metaPerihal" class="meta-val">-</span>
+ </div>
+ <div class="meta-row">
+ <span class="meta-lbl">Waktu</span>
+ <span id="metaWaktu" class="meta-val">-</span>
+ </div>
+ </div>
 
-    <div class="card">
-      <div class="pad-hdr">
-        <span class="pad-title">Goreskan Tanda Tangan di Sini</span>
-        <span class="pad-hint">Jari / stylus Android</span>
-      </div>
-      <div id="padBox" class="pad-box">
-        <div id="padPlaceholder" class="pad-placeholder">Sentuh &amp; tarik untuk tanda tangan</div>
-        <div class="pad-baseline"></div>
-        <canvas id="sigCanvas"></canvas>
-      </div>
+ <div class="card">
+ <div class="pad-hdr">
+ <span class="pad-title">Goreskan Tanda Tangan di Sini</span>
+ <span class="pad-hint">Jari / stylus Android</span>
+ </div>
+ <div id="padBox" class="pad-box">
+ <div id="padPlaceholder" class="pad-placeholder">Sentuh &amp; tarik untuk tanda tangan</div>
+ <div class="pad-baseline"></div>
+ <canvas id="sigCanvas"></canvas>
+ </div>
 
-      <label class="consent">
-        <input id="chkAgree" type="checkbox" checked />
-        <span>Saya menyatakan tanda tangan elektronik di atas adalah benar milik saya untuk disematkan pada dokumen surat Yayasan LTI tersebut.</span>
-      </label>
+ <label class="consent">
+ <input id="chkAgree" type="checkbox" checked />
+ <span>Saya menyatakan tanda tangan elektronik di atas adalah benar milik saya untuk disematkan pada dokumen surat Yayasan LTI tersebut.</span>
+ </label>
 
-      <div class="btns">
-        <button id="btnClear" type="button" class="btn-ghost">Ulangi</button>
-        <button id="btnSend" type="button" class="btn-primary">Simpan &amp; Kirim TTD</button>
-      </div>
+ <div class="btns">
+ <button id="btnClear" type="button" class="btn-ghost">Ulangi</button>
+ <button id="btnSend" type="button" class="btn-primary">OK / Simpan Tanda Tangan</button>
+ </div>
 
-      <div id="progWrap" class="prog-wrap">
-        <div class="prog-top">
-          <span id="progLabel">Menyiapkan tanda tangan…</span>
-          <span id="progPct" class="mono">0%</span>
-        </div>
-        <div class="prog-track"><div id="progBar" class="prog-bar"></div></div>
-      </div>
+ <div id="progWrap" class="prog-wrap">
+ <div class="prog-top">
+ <span id="progLabel">Menyiapkan tanda tangan…</span>
+ <span id="progPct" class="mono">0%</span>
+ </div>
+ <div class="prog-track"><div id="progBar" class="prog-bar"></div></div>
+ </div>
 
-      <div id="statusMsg" class="msg"></div>
+ <div id="statusMsg" class="msg"></div>
 
-      <div id="doneActions" class="done-actions">
-        <div style="border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;padding:10px;text-align:center;">
-          <img id="sigResultPreview" src="" alt="Hasil Tanda Tangan" style="max-height:110px;max-width:100%;object-fit:contain;background:#ffffff;border:1px dashed #94a3b8;border-radius:8px;padding:6px;" />
-          <div style="font-size:11px;color:#475569;margin-top:6px;line-height:1.4;">Jika tombol Unduh tidak merespons di browser bawaan WhatsApp, <b>tekan tahan gambar di atas → Simpan gambar</b>, atau tekan <b>Bagikan File TTD</b> di bawah.</div>
-        </div>
-        <button id="btnShareFile" type="button" class="btn-primary" style="display:none;">Bagikan File TTD ke WhatsApp</button>
-        <button id="btnDownloadPng" type="button" class="btn-outline">Unduh Gambar TTD (PNG)</button>
-        <a id="btnShareWa" href="#" target="_blank" rel="noopener" class="btn-link btn-wa">Konfirmasi Teks ke HRD via WhatsApp</a>
-      </div>
-    </div>
+ <div id="doneActions" class="done-actions">
+ <div style="border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;padding:10px;text-align:center;">
+ <img id="sigResultPreview" src="" alt="Hasil Tanda Tangan" style="max-height:110px;max-width:100%;object-fit:contain;background:#ffffff;border:1px dashed #94a3b8;border-radius:8px;padding:6px;" />
+ <div id="doneHint" style="font-size:11px;color:#475569;margin-top:6px;line-height:1.4;">Tanda tangan sudah tersimpan otomatis ke arsip HRD.</div>
+ </div>
+ <button id="btnDownloadPng" type="button" class="btn-outline">Simpan Salinan Gambar (PNG)</button>
+ </div>
+ </div>
 
-    <div class="foot">Halaman ini menggunakan koneksi aman • PNG berlatar putih bersih • aman dikirim lewat WhatsApp</div>
-  </div>
+ <div class="foot">Halaman ini menggunakan koneksi aman • Tersimpan otomatis ke arsip Yayasan LTI</div>
+ </div>
 
-  <script>
-  (function() {
-    var params = new URLSearchParams(window.location.search);
-    var nomor = (params.get('no') || '').trim();
-    var nama = (params.get('nama') || '').trim();
-    var perihal = (params.get('perihal') || '').trim();
-    var jenis = (params.get('jenis') || '').trim();
-    var token = (params.get('tok') || '').trim();
-    var apiUrl = (params.get('api') || '').trim();
+ <script>
+ (function() {
+ var DEFAULT_SIG_API_URL = 'https://script.google.com/macros/s/AKfycbw0409D_1FeJC_c4eKBTFxdJ4VDtRYkky0VMJWpsYXWnyO3Ws3qRCVq94yJOJZBmW06-g/exec';
+ var params = new URLSearchParams(window.location.search);
+ var nomor = (params.get('no') || '').trim();
+ var nama = (params.get('nama') || '').trim();
+ var perihal = (params.get('perihal') || '').trim();
+ var jenis = (params.get('jenis') || '').trim();
+ var refTok = (params.get('ref') || '').trim();
+ var apiUrl = (params.get('api') || DEFAULT_SIG_API_URL).trim();
 
-    document.getElementById('metaNomor').textContent = nomor || 'Belum ditentukan';
-    document.getElementById('metaNama').textContent = nama || 'Karyawan Yayasan LTI';
-    document.getElementById('metaPerihal').textContent = [jenis, perihal].filter(Boolean).join(' • ') || 'Surat Resmi Yayasan LTI';
-    document.getElementById('metaWaktu').textContent = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) + ' WIB';
+ document.getElementById('metaNomor').textContent = nomor || 'Belum ditentukan';
+ document.getElementById('metaNama').textContent = nama || 'Karyawan Yayasan LTI';
+ document.getElementById('metaPerihal').textContent = [jenis, perihal].filter(Boolean).join(' • ') || 'Surat Resmi Yayasan LTI';
+ document.getElementById('metaWaktu').textContent = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) + ' WIB';
 
-    var canvas = document.getElementById('sigCanvas');
-    var padBox = document.getElementById('padBox');
-    var placeholder = document.getElementById('padPlaceholder');
-    var ctx = canvas.getContext('2d');
-    var drawing = false;
-    var hasInk = false;
-    var lastPng = '';
+ var canvas = document.getElementById('sigCanvas');
+ var padBox = document.getElementById('padBox');
+ var placeholder = document.getElementById('padPlaceholder');
+ var ctx = canvas.getContext('2d');
+ var drawing = false;
+ var hasInk = false;
+ var lastPng = '';
+ var lastBlob = null;
+ var lastFileName = 'TTD_surat.png';
 
-    function resizeCanvas() {
-      var rect = padBox.getBoundingClientRect();
-      var dpr = Math.max(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.6;
-    }
-    resizeCanvas();
+ function resizeCanvas() {
+ var rect = padBox.getBoundingClientRect();
+ var dpr = Math.max(window.devicePixelRatio || 1, 2);
+ canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+ canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ ctx.lineCap = 'round';
+ ctx.lineJoin = 'round';
+ ctx.strokeStyle = '#0f172a';
+ ctx.lineWidth = 2.6;
+ }
+ resizeCanvas();
 
-    function getPos(ev) {
-      var rect = canvas.getBoundingClientRect();
-      var cx = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
-      var cy = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
-      return { x: cx - rect.left, y: cy - rect.top };
-    }
+ function getPos(ev) {
+ var rect = canvas.getBoundingClientRect();
+ var cx = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
+ var cy = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
+ return { x: cx - rect.left, y: cy - rect.top };
+ }
 
-    function startDraw(ev) {
-      ev.preventDefault();
-      drawing = true;
-      var p = getPos(ev);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      hasInk = true;
-      placeholder.style.display = 'none';
-      padBox.classList.add('has-ink');
-    }
-    function moveDraw(ev) {
-      if (!drawing) return;
-      ev.preventDefault();
-      var p = getPos(ev);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-    }
-    function endDraw() {
-      if (!drawing) return;
-      drawing = false;
-      ctx.closePath();
-    }
+ function startDraw(ev) {
+ ev.preventDefault();
+ drawing = true;
+ var p = getPos(ev);
+ ctx.beginPath();
+ ctx.moveTo(p.x, p.y);
+ hasInk = true;
+ placeholder.style.display = 'none';
+ padBox.classList.add('has-ink');
+ }
+ function moveDraw(ev) {
+ if (!drawing) return;
+ ev.preventDefault();
+ var p = getPos(ev);
+ ctx.lineTo(p.x, p.y);
+ ctx.stroke();
+ }
+ function endDraw() {
+ if (!drawing) return;
+ drawing = false;
+ ctx.closePath();
+ }
 
-    if (window.PointerEvent) {
-      canvas.addEventListener('pointerdown', startDraw);
-      canvas.addEventListener('pointermove', moveDraw);
-      window.addEventListener('pointerup', endDraw);
-      window.addEventListener('pointercancel', endDraw);
-    } else {
-      canvas.addEventListener('touchstart', startDraw, { passive: false });
-      canvas.addEventListener('touchmove', moveDraw, { passive: false });
-      window.addEventListener('touchend', endDraw);
-      canvas.addEventListener('mousedown', startDraw);
-      window.addEventListener('mousemove', moveDraw);
-      window.addEventListener('mouseup', endDraw);
-    }
+ if (window.PointerEvent) {
+ canvas.addEventListener('pointerdown', startDraw);
+ canvas.addEventListener('pointermove', moveDraw);
+ window.addEventListener('pointerup', endDraw);
+ window.addEventListener('pointercancel', endDraw);
+ } else {
+ canvas.addEventListener('touchstart', startDraw, { passive: false });
+ canvas.addEventListener('touchmove', moveDraw, { passive: false });
+ window.addEventListener('touchend', endDraw);
+ canvas.addEventListener('mousedown', startDraw);
+ window.addEventListener('mousemove', moveDraw);
+ window.addEventListener('mouseup', endDraw);
+ }
 
-    function trimCanvasPng(srcCanvas) {
-      var w = srcCanvas.width, h = srcCanvas.height;
-      var sctx = srcCanvas.getContext('2d');
-      var img = sctx.getImageData(0, 0, w, h).data;
-      var minX = w, minY = h, maxX = -1, maxY = -1;
-      for (var y = 0; y < h; y++) {
-        for (var x = 0; x < w; x++) {
-          var a = img[(y * w + x) * 4 + 3];
-          if (a > 12) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
-        }
-      }
-      if (maxX < minX || maxY < minY) return srcCanvas.toDataURL('image/png');
-      var pad = 16;
-      minX = Math.max(0, minX - pad);
-      minY = Math.max(0, minY - pad);
-      maxX = Math.min(w - 1, maxX + pad);
-      maxY = Math.min(h - 1, maxY + pad);
-      var tw = Math.max(1, maxX - minX + 1);
-      var th = Math.max(1, maxY - minY + 1);
-      var out = document.createElement('canvas');
-      out.width = tw;
-      out.height = th;
-      var octx = out.getContext('2d');
-      octx.fillStyle = '#ffffff';
-      octx.fillRect(0, 0, tw, th);
-      octx.drawImage(srcCanvas, minX, minY, tw, th, 0, 0, tw, th);
-      return out.toDataURL('image/png');
-    }
+ function trimCanvasPng(srcCanvas) {
+ var w = srcCanvas.width, h = srcCanvas.height;
+ var sctx = srcCanvas.getContext('2d');
+ var img = sctx.getImageData(0, 0, w, h).data;
+ var minX = w, minY = h, maxX = -1, maxY = -1;
+ for (var y = 0; y < h; y++) {
+ for (var x = 0; x < w; x++) {
+ var a = img[(y * w + x) * 4 + 3];
+ if (a > 12) {
+ if (x < minX) minX = x;
+ if (x > maxX) maxX = x;
+ if (y < minY) minY = y;
+ if (y > maxY) maxY = y;
+ }
+ }
+ }
+ if (maxX < minX || maxY < minY) return srcCanvas.toDataURL('image/png');
+ var pad = 16;
+ minX = Math.max(0, minX - pad);
+ minY = Math.max(0, minY - pad);
+ maxX = Math.min(w - 1, maxX + pad);
+ maxY = Math.min(h - 1, maxY + pad);
+ var tw = Math.max(1, maxX - minX + 1);
+ var th = Math.max(1, maxY - minY + 1);
+ var scale = tw > 640 ? (640 / tw) : 1;
+ var out = document.createElement('canvas');
+ out.width = Math.max(1, Math.round(tw * scale));
+ out.height = Math.max(1, Math.round(th * scale));
+ var octx = out.getContext('2d');
+ octx.fillStyle = '#ffffff';
+ octx.fillRect(0, 0, out.width, out.height);
+ octx.drawImage(srcCanvas, minX, minY, tw, th, 0, 0, out.width, out.height);
+ return out.toDataURL('image/png');
+ }
 
-    var progWrap = document.getElementById('progWrap');
-    var progLabel = document.getElementById('progLabel');
-    var progPct = document.getElementById('progPct');
-    var progBar = document.getElementById('progBar');
-    var statusMsg = document.getElementById('statusMsg');
-    var doneActions = document.getElementById('doneActions');
+ function dataUrlToBlob(dataUrl) {
+ var parts = dataUrl.split(',');
+ var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
+ var bin = atob(parts[1]);
+ var arr = new Uint8Array(bin.length);
+ for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+ return new Blob([arr], { type: mime });
+ }
 
-    function setProg(pct, text) {
-      progWrap.classList.add('show');
-      progBar.style.width = pct + '%';
-      progPct.textContent = pct + '%';
-      progLabel.textContent = text;
-    }
-    function showMsg(type, text) {
-      statusMsg.className = 'msg show ' + type;
-      statusMsg.textContent = text;
-    }
+ var progWrap = document.getElementById('progWrap');
+ var progLabel = document.getElementById('progLabel');
+ var progPct = document.getElementById('progPct');
+ var progBar = document.getElementById('progBar');
+ var statusMsg = document.getElementById('statusMsg');
+ var doneActions = document.getElementById('doneActions');
+ var doneHint = document.getElementById('doneHint');
 
-    document.getElementById('btnClear').addEventListener('click', function() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      hasInk = false;
-      lastPng = '';
-      lastBlob = null;
-      var pi = document.getElementById('sigResultPreview'); if (pi) pi.src = '';
-      if (btnShareFile) btnShareFile.style.display = 'none';
-      placeholder.style.display = 'flex';
-      padBox.classList.remove('has-ink');
-      progWrap.classList.remove('show');
-      statusMsg.className = 'msg';
-      doneActions.classList.remove('show');
-    });
+ function setProg(pct, text) {
+ progWrap.classList.add('show');
+ progBar.style.width = pct + '%';
+ progPct.textContent = pct + '%';
+ progLabel.textContent = text;
+ }
+ function showMsg(type, text) {
+ statusMsg.className = 'msg show ' + type;
+ statusMsg.textContent = text;
+ }
 
-    function dataUrlToBlob(dataUrl) {
-      var parts = dataUrl.split(',');
-      var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
-      var bin = atob(parts[1]);
-      var arr = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      return new Blob([arr], { type: mime });
-    }
-    var lastBlob = null;
-    var lastFileName = 'TTD_surat.png';
+ document.getElementById('btnClear').addEventListener('click', function() {
+ ctx.clearRect(0, 0, canvas.width, canvas.height);
+ hasInk = false;
+ lastPng = '';
+ lastBlob = null;
+ var pi = document.getElementById('sigResultPreview'); if (pi) pi.src = '';
+ placeholder.style.display = 'flex';
+ padBox.classList.remove('has-ink');
+ progWrap.classList.remove('show');
+ statusMsg.className = 'msg';
+ doneActions.classList.remove('show');
+ });
 
-    document.getElementById('btnDownloadPng').addEventListener('click', function() {
-      if (!lastPng) return;
-      lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
-      try {
-        lastBlob = lastBlob || dataUrlToBlob(lastPng);
-        var blobUrl = URL.createObjectURL(lastBlob);
-        var a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = lastFileName;
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function() {
-          a.remove();
-          URL.revokeObjectURL(blobUrl);
-        }, 1200);
-        showMsg('ok', 'File ' + lastFileName + ' mulai diunduh. Jika tidak muncul (WebView WhatsApp), tekan tahan gambar di atas → Simpan gambar, atau buka link di Chrome.');
-      } catch (e) {
-        try {
-          window.open(lastPng, '_blank');
-        } catch (e2) {}
-        showMsg('warn', 'Browser ini membatasi unduhan otomatis. Tekan tahan gambar tanda tangan di atas lalu pilih "Simpan gambar", atau buka link ini di Chrome.');
-      }
-    });
+ document.getElementById('btnDownloadPng').addEventListener('click', function() {
+ if (!lastPng) return;
+ lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
+ try {
+ lastBlob = lastBlob || dataUrlToBlob(lastPng);
+ var blobUrl = URL.createObjectURL(lastBlob);
+ var a = document.createElement('a');
+ a.href = blobUrl;
+ a.download = lastFileName;
+ a.rel = 'noopener';
+ document.body.appendChild(a);
+ a.click();
+ setTimeout(function() {
+ a.remove();
+ URL.revokeObjectURL(blobUrl);
+ }, 1200);
+ } catch (e) {
+ showMsg('warn', 'Tekan tahan gambar tanda tangan di atas lalu pilih "Simpan gambar".');
+ }
+ });
 
-    var btnShareFile = document.getElementById('btnShareFile');
-    if (btnShareFile) {
-      btnShareFile.addEventListener('click', async function() {
-        if (!lastPng) return;
-        try {
-          lastBlob = lastBlob || dataUrlToBlob(lastPng);
-          lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
-          var file = new File([lastBlob], lastFileName, { type: 'image/png' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: 'TTD Elektronik ' + (nomor || ''),
-              text: 'Tanda tangan elektronik ' + (nama || 'karyawan') + ' untuk surat ' + (nomor || '')
-            });
-          } else {
-            showMsg('warn', 'Fitur berbagi file tidak tersedia di browser ini. Gunakan tombol Unduh atau tekan tahan gambar di atas → Simpan gambar.');
-          }
-        } catch (err) {
-          if (err && err.name !== 'AbortError') {
-            showMsg('warn', 'Tidak dapat membuka menu berbagi. Gunakan tombol Unduh atau tekan tahan gambar di atas → Simpan gambar.');
-          }
-        }
-      });
-    }
+ document.getElementById('btnSend').addEventListener('click', async function() {
+ if (!hasInk) {
+ showMsg('err', 'Silakan goreskan tanda tangan terlebih dahulu.');
+ return;
+ }
+ if (!document.getElementById('chkAgree').checked) {
+ showMsg('err', 'Centang pernyataan persetujuan terlebih dahulu.');
+ return;
+ }
+ var btn = this;
+ btn.disabled = true;
+ setProg(30, 'Menyiapkan tanda tangan…');
+ lastPng = trimCanvasPng(canvas);
+ lastBlob = dataUrlToBlob(lastPng);
+ lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
+ var prevImg = document.getElementById('sigResultPreview');
+ if (prevImg) prevImg.src = lastPng;
+ doneActions.classList.add('show');
 
-    document.getElementById('btnSend').addEventListener('click', async function() {
-      if (!hasInk) {
-        showMsg('err', 'Silakan goreskan tanda tangan terlebih dahulu.');
-        return;
-      }
-      if (!document.getElementById('chkAgree').checked) {
-        showMsg('err', 'Centang pernyataan persetujuan terlebih dahulu.');
-        return;
-      }
-      var btn = this;
-      btn.disabled = true;
-      setProg(20, 'Merapikan gambar tanda tangan…');
-      lastPng = trimCanvasPng(canvas);
-      lastBlob = dataUrlToBlob(lastPng);
-      lastFileName = 'TTD_' + (nomor || 'surat').replace(/[^a-zA-Z0-9_-]+/g, '_') + '.png';
-      var prevImg = document.getElementById('sigResultPreview');
-      if (prevImg) prevImg.src = lastPng;
-      if (btnShareFile) {
-        try {
-          var testFile = new File([lastBlob], lastFileName, { type: 'image/png' });
-          btnShareFile.style.display = (navigator.canShare && navigator.canShare({ files: [testFile] })) ? 'inline-flex' : 'none';
-        } catch (e) {
-          btnShareFile.style.display = 'none';
-        }
-      }
-      var waText = 'Assalamu\'alaikum, saya ' + (nama || 'karyawan') + ' sudah menandatangani surat ' + (nomor || '') + '.';
-      document.getElementById('btnShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(waText);
-      doneActions.classList.add('show');
-
-      if (!apiUrl) {
-        setProg(100, 'Tanda tangan siap!');
-        showMsg('warn', 'Tanda tangan berhasil dibuat. Tekan "Unduh Gambar TTD" lalu kirim file PNG tersebut ke HRD via WhatsApp untuk langsung ditempel ke surat.');
-        btn.disabled = false;
-        return;
-      }
-
-      setProg(55, 'Mengirim tanda tangan ke HRD…');
-      try {
-        var res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'saveempsig',
-            token: token,
-            sig: {
-              nomor: nomor,
-              nama: nama,
-              perihal: perihal,
-              jenis: jenis,
-              dataUrl: lastPng,
-              signedAt: new Date().toISOString()
-            }
-          }),
-          redirect: 'follow'
-        });
-        var data = await res.json();
-        if (data && data.ok) {
-          setProg(100, 'Terkirim 100%!');
-          showMsg('ok', 'Alhamdulillah, tanda tangan Anda berhasil terkirim dan tersimpan untuk surat ' + (nomor || '-') + '. Anda juga dapat mengunduh salinan PNG-nya di bawah.');
-        } else {
-          setProg(100, 'Gagal kirim otomatis');
-          showMsg('warn', 'Pengiriman otomatis belum aktif (' + ((data && data.error) || 'endpoint belum siap') + '). Silakan tekan "Unduh Gambar TTD" dan kirim file PNG-nya ke HRD via WhatsApp.');
-        }
-      } catch (err) {
-        setProg(100, 'Koneksi gagal');
-        showMsg('warn', 'Tidak dapat terhubung ke server HRD. Silakan tekan "Unduh Gambar TTD" dan kirim file PNG-nya ke HRD via WhatsApp.');
-      }
-      btn.disabled = false;
-    });
-  })();
-  </script>
+ setProg(65, 'Menyimpan ke arsip HRD…');
+ try {
+ var res = await fetch(apiUrl, {
+ method: 'POST',
+ headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+ body: JSON.stringify({
+ action: 'saveempsig',
+ sig: {
+ nomor: nomor,
+ nama: nama,
+ perihal: perihal,
+ jenis: jenis,
+ ref: refTok,
+ dataUrl: lastPng,
+ signedAt: new Date().toISOString()
+ }
+ }),
+ redirect: 'follow'
+ });
+ var data = await res.json();
+ if (data && data.ok) {
+ setProg(100, 'OK — Tersimpan!');
+ if (doneHint) doneHint.textContent = 'Tanda tangan sudah tersimpan otomatis di arsip HRD. Anda boleh menutup halaman ini.';
+ showMsg('ok', 'OK, tanda tangan Anda sudah berhasil disimpan untuk surat ' + (nomor || '-') + '. Anda tidak perlu mengirim gambar secara manual.');
+ } else {
+ setProg(100, 'Gagal menyimpan');
+ if (doneHint) doneHint.textContent = 'Belum tersimpan otomatis. Silakan coba tekan tombol OK sekali lagi atau simpan salinan PNG di bawah.';
+ showMsg('warn', 'Penyimpanan otomatis gagal (' + ((data && data.error) || 'coba ulang beberapa saat lagi') + ').');
+ }
+ } catch (err) {
+ setProg(100, 'Koneksi gagal');
+ if (doneHint) doneHint.textContent = 'Koneksi ke arsip terputus. Coba tekan OK lagi saat internet stabil, atau simpan salinan PNG di bawah.';
+ showMsg('warn', 'Tidak dapat terhubung ke server penyimpanan. Periksa koneksi internet Anda lalu tekan OK lagi.');
+ }
+ btn.disabled = false;
+ });
+ })();
+ </script>
 </body>
 </html>
