@@ -1899,11 +1899,11 @@
                 </tr>
                 <tr>
                   <td style="padding:5px 10px;border:1px solid #cbd5e1;">Tunjangan Operasional (Komunikasi + Transportasi)*</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">0</td>
+                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Tunjangan Operasional]</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 10px;border:1px solid #cbd5e1;">Tunjangan Performa</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">0</td>
+                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Tunjangan Performa]</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 10px;border:1px solid #cbd5e1;">Lembur**</td>
@@ -2036,11 +2036,11 @@
                 </tr>
                 <tr>
                   <td style="padding:5px 10px;border:1px solid #cbd5e1;">Tunjangan Operasional (Komunikasi + Transportasi)*</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">0</td>
+                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Tunjangan Operasional]</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 10px;border:1px solid #cbd5e1;">Tunjangan Performa</td>
-                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">0</td>
+                  <td style="padding:5px 10px;border:1px solid #cbd5e1;text-align:right;">[Tunjangan Performa]</td>
                 </tr>
                 <tr>
                   <td style="padding:5px 10px;border:1px solid #cbd5e1;">Lembur**</td>
@@ -2375,7 +2375,7 @@
       const gapok = Number((document.getElementById('kpkGapok') || {}).value || 0);
       const tunjOps = Number((document.getElementById('kpkTunjOps') || {}).value || 0);
       const tunjPerf = Number((document.getElementById('kpkTunjPerf') || {}).value || 0);
-      const lemburJam = Number((document.getElementById('kpkLemburJam') || {}).value || 15000);
+      const _ljEl = document.getElementById('kpkLemburJam'); const lemburJam = (_ljEl && _ljEl.value !== '') ? (Number(_ljEl.value) || 0) : 15000;
       const lembur = Number((document.getElementById('kpkLembur') || {}).value || 0);
       const bonus = Number((document.getElementById('kpkBonus') || {}).value || 0);
       const total = gapok + tunjOps + tunjPerf + lembur + bonus;
@@ -2412,9 +2412,7 @@
           .replaceAll('[Tarif Lembur Per Jam]', formatRpId_(kv.lemburJam))
           .replaceAll('[Simulasi Lembur]', formatRpId_(kv.lembur))
           .replaceAll('[Simulasi Bonus]', formatRpId_(kv.bonus))
-          .replaceAll('[Total THP]', formatRpId_(kv.total))
-          .replace(/(Tunjangan Operasional \(Komunikasi \+ Transportasi\)\*<\/td>\s*<td[^>]*>)0(<\/td>)/, `$1${formatRpId_(kv.tunjOps)}$2`)
-          .replace(/(Tunjangan Performa<\/td>\s*<td[^>]*>)0(<\/td>)/, `$1${formatRpId_(kv.tunjPerf)}$2`);
+          .replaceAll('[Total THP]', formatRpId_(kv.total));
       }
       document.getElementById('previewContent').innerHTML = htmlOut;
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
