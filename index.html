@@ -8058,6 +8058,13 @@
 
  const dpRows = readSheet('Data Pegawai');
  if (dpRows.length > 5) {
+ let dpAlamatCol = 8; // Default kolom I (ALAMAT)
+ for (let hr = 0; hr < Math.min(6, dpRows.length); hr++) {
+   const hRow = dpRows[hr];
+   if (!Array.isArray(hRow)) continue;
+   const foundIdx = hRow.findIndex(c => /alamat/i.test(String(c || '')));
+   if (foundIdx >= 0) { dpAlamatCol = foundIdx; break; }
+ }
  const nextPeg = [];
  for (let i = 5; i < dpRows.length; i++) {
  const r = dpRows[i];
@@ -8074,7 +8081,7 @@
  panggilan: r[3] ? toTitle(r[3]) : '',
  usia: r[6] ? String(r[6]).trim() : '-',
  gender: r[7] ? String(r[7]).trim() : '-',
- alamatRaw: r[8] ? String(r[8]).trim() : '',
+ alamatRaw: r[dpAlamatCol] ? String(r[dpAlamatCol]).trim() : (r[8] ? String(r[8]).trim() : ''),
  hpRaw: hpRaw || '-',
  hpMasked: maskHp(hpRaw),
  wa
@@ -16081,7 +16088,7 @@ async function submitAdminResetPassword(e) {
         frame.srcdoc = _seHtmlCache;
       } else {
         frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
-        fetch(SURAT_EKSTERNAL_URL + '?v=20261228al&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
+        fetch(SURAT_EKSTERNAL_URL + '?v=20261228an&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         }).then(txt => {

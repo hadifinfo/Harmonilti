@@ -2681,6 +2681,16 @@
             return mkField_('alamat', foundAddr ? escapeHtml(foundAddr) : 'Isi alamat lengkap karyawan', foundAddr ? 'Alamat otomatis dari Data Pegawai' : 'Alamat lengkap karyawan');
           })());
       }
+      if (htmlOut.includes('[Alamat Lengkap Karyawan]') || htmlOut.includes('[Alamat Lengkap Pihak Kedua]')) {
+        const tujuanRawAny = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
+        const foundAddrAny = (typeof window.lookupEmpAlamat_ === 'function') ? window.lookupEmpAlamat_(tujuanRawAny) : '';
+        if (typeof window.__seUpdateAlamatHint_ === 'function') window.__seUpdateAlamatHint_(tujuanRawAny, foundAddrAny);
+        const mkAddrAny_ = (placeholder) =>
+          `<span class="se-inline-field" contenteditable="true" spellcheck="false" data-kpk-field="alamat" data-auto-filled-for="${escapeHtml(foundAddrAny ? tujuanRawAny : '')}" title="${foundAddrAny ? 'Alamat otomatis dari Data Pegawai' : 'Alamat lengkap'} (klik untuk ubah langsung)">${foundAddrAny ? escapeHtml(foundAddrAny) : placeholder}</span>`;
+        htmlOut = htmlOut
+          .replaceAll('[Alamat Lengkap Karyawan]', mkAddrAny_('Isi alamat lengkap karyawan'))
+          .replaceAll('[Alamat Lengkap Pihak Kedua]', mkAddrAny_('Isi alamat lengkap Pihak Kedua'));
+      }
       document.getElementById('previewContent').innerHTML = htmlOut;
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
       if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
@@ -3763,7 +3773,9 @@
             payload.action === 'upsert' ||
             payload.action === 'delete' ||
             payload.action === 'upsertkontrak' ||
-            payload.action === 'savefulledit'
+            payload.action === 'savefulledit' ||
+            payload.action === 'saveantrean' ||
+            payload.action === 'deleteantrean'
           );
           if (allowGetFallback) {
             const pJson = JSON.stringify(payload);
@@ -4372,10 +4384,12 @@
       }
       if (msg.type === 'LTI_SE_REFRESH_ANTREAN') {
         if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+        if (typeof window.pullAntreanFromSheet_ === 'function') window.pullAntreanFromSheet_(true);
         return;
       }
       if (msg.type === 'LTI_SE_OPEN_ANTREAN') {
         if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+        if (typeof window.pullAntreanFromSheet_ === 'function') window.pullAntreanFromSheet_(true);
         if (typeof switchTab === 'function') switchTab('antrean');
         return;
       }
@@ -6274,6 +6288,124 @@
     try { localStorage.setItem(QUEUE_KEY, JSON.stringify(arr)); } catch (_e) {}
     updateBadge_(arr);
   }
+  function setAntreanSyncLabel_(txt, cls) {
+    var el = document.getElementById('antreanSyncStatus');
+    if (!el) return;
+    el.textContent = txt || '';
+    el.className = 'text-[10px] font-medium ' + (cls || 'text-slate-500');
+  }
+  function canSyncAntrean_() {
+    try {
+      if (typeof getSyncCfg !== 'function' || typeof callSheetApi !== 'function' || typeof isValidAppsScriptUrl !== 'function') return false;
+      var cfg = getSyncCfg();
+      return Boolean(cfg && cfg.auto && isValidAppsScriptUrl(cfg.url) && cfg.token);
+    } catch (_e) { return false; }
+  }
+  function toSheetItem_(x) {
+    if (!x) return null;
+    return {
+      nomor: String(x.nomor || '').trim(),
+      id: x.id || '',
+      kodeJenis: x.kodeJenis || '',
+      jenisSurat: x.jenisSurat || '',
+      divisi: x.divisi || '',
+      kodeDivisi: x.kodeDivisi || '',
+      sifat: x.sifat || 'Internal',
+      perihal: x.perihal || '',
+      pihak: x.pihak || '',
+      tanggalSurat: x.tanggalSurat || '',
+      pembuat: x.pembuat || '',
+      isiSurat: String(x.isiSurat || '').slice(0, 4000),
+      status: x.status || 'MENUNGGU_REVIEW',
+      source: x.source || '',
+      createdAt: Number(x.createdAt || Date.now()),
+      updatedAt: Number(x.updatedAt || x.publishedAt || x.createdAt || Date.now()),
+      publishedAt: x.publishedAt ? Number(x.publishedAt) : ''
+    };
+  }
+  window.pushAntreanItemToSheet_ = async function(item) {
+    if (!item || !item.nomor || !canSyncAntrean_()) return false;
+    try {
+      var res = await callSheetApi('POST', { action: 'saveantrean', item: toSheetItem_(item) });
+      if (res && res.ok) {
+        setAntreanSyncLabel_('Tersinkron ke Sheet ✓', 'text-emerald-700');
+        return true;
+      }
+      if (res && /unknown|aksi tidak dikenal|invalid action/i.test(String(res.error || res.message || ''))) {
+        setAntreanSyncLabel_('Perlu update Apps Script (Antrean_TTD)', 'text-amber-700');
+      }
+    } catch (_e) {}
+    return false;
+  };
+  window.deleteAntreanItemFromSheet_ = async function(nomor) {
+    if (!nomor || !canSyncAntrean_()) return false;
+    try {
+      var res = await callSheetApi('POST', { action: 'deleteantrean', nomor: String(nomor).trim() });
+      if (res && res.ok) {
+        setAntreanSyncLabel_('Tersinkron ke Sheet ✓', 'text-emerald-700');
+        return true;
+      }
+    } catch (_e) {}
+    return false;
+  };
+  var _pullInFlight = false;
+  window.pullAntreanFromSheet_ = async function(silent) {
+    if (_pullInFlight || !canSyncAntrean_()) return;
+    _pullInFlight = true;
+    if (!silent) setAntreanSyncLabel_('Menarik dari Sheet...', 'text-slate-500');
+    try {
+      var res = await callSheetApi('GET', { action: 'listantrean' });
+      if (!res || !res.ok || !Array.isArray(res.items)) {
+        var msg = String((res && (res.error || res.message)) || '');
+        if (/unknown|aksi tidak dikenal|invalid action/i.test(msg)) {
+          setAntreanSyncLabel_('Perlu update Apps Script (Antrean_TTD)', 'text-amber-700');
+        } else if (!silent) {
+          setAntreanSyncLabel_('Gagal tarik antrean', 'text-rose-600');
+        }
+        return;
+      }
+      var localList = loadQueue_();
+      var byNomor = {};
+      localList.forEach(function(it) {
+        var k = String(it && it.nomor || '').trim();
+        if (k) byNomor[k] = it;
+      });
+      var sheetMap = {};
+      var changed = false;
+      res.items.forEach(function(si) {
+        var k = String(si && si.nomor || '').trim();
+        if (!k) return;
+        sheetMap[k] = 1;
+        var loc = byNomor[k];
+        var sTs = Number(si.updatedAt || si.publishedAt || si.createdAt || 0);
+        var lTs = Number((loc && (loc.updatedAt || loc.publishedAt || loc.createdAt)) || 0);
+        if (!loc || sTs > lTs) {
+          byNomor[k] = Object.assign({}, loc || {}, si, {
+            nomor: k,
+            isiSuratHtml: (loc && loc.isiSuratHtml) || si.isiSuratHtml || ''
+          });
+          changed = true;
+        }
+      });
+      // Push local-only items to Sheet so PC drafts become visible on Android/tablet
+      var localOnly = localList.filter(function(it) {
+        var k = String(it && it.nomor || '').trim();
+        return k && !sheetMap[k];
+      });
+      if (changed) {
+        var merged = Object.keys(byNomor).map(function(k) { return byNomor[k]; });
+        merged.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
+        saveQueue_(merged);
+        if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+      }
+      localOnly.forEach(function(it) { window.pushAntreanItemToSheet_(it); });
+      setAntreanSyncLabel_('Tersinkron ke Sheet ✓ (' + Object.keys(byNomor).length + ' item)', 'text-emerald-700');
+    } catch (_e) {
+      if (!silent) setAntreanSyncLabel_('Koneksi Sheet gagal', 'text-rose-600');
+    } finally {
+      _pullInFlight = false;
+    }
+  };
   function updateBadge_(arr) {
     var list = arr || loadQueue_();
     var activeCount = list.filter(function(x) { return x && x.status !== 'TERBIT'; }).length;
@@ -6355,9 +6487,17 @@
       createdAt: Date.now(),
       publishedAt: null
     };
-    if (exIdx >= 0) list[exIdx] = Object.assign({}, list[exIdx], entry);
-    else list.unshift(entry);
+    entry.updatedAt = Date.now();
+    var savedEntry;
+    if (exIdx >= 0) {
+      savedEntry = Object.assign({}, list[exIdx], entry);
+      list[exIdx] = savedEntry;
+    } else {
+      savedEntry = entry;
+      list.unshift(savedEntry);
+    }
     saveQueue_(list);
+    if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(savedEntry);
   };
 
   window.renderAntreanTtd_ = function() {
@@ -6457,13 +6597,16 @@
       }
       list[idx].status = 'TERBIT';
       list[idx].publishedAt = Date.now();
+      list[idx].updatedAt = Date.now();
       saveQueue_(list);
+      if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(list[idx]);
       window.renderAntreanTtd_();
       if (typeof showToast === 'function') showToast('Surat ' + nomor + ' resmi diterbitkan & dikirim ke Agenda Surat SDM!');
     } else if (act === 'remove') {
       if (!confirm('Hapus ' + nomor + ' dari daftar Antrean TTD? (Nomor di Indeks tidak ikut terhapus)')) return;
       list.splice(idx, 1);
       saveQueue_(list);
+      if (typeof window.deleteAntreanItemFromSheet_ === 'function') window.deleteAntreanItemFromSheet_(nomor);
       window.renderAntreanTtd_();
     }
   });
@@ -6476,7 +6619,9 @@
     var idx = list.findIndex(function(x) { return String(x.nomor || '').trim() === nomor; });
     if (idx < 0) return;
     list[idx].status = sel.value;
+    list[idx].updatedAt = Date.now();
     saveQueue_(list);
+    if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(list[idx]);
     window.renderAntreanTtd_();
     if (typeof showToast === 'function') showToast('Status ' + nomor + ' diperbarui: ' + (STATUS_LABELS[sel.value] || sel.value));
   });
@@ -6491,6 +6636,7 @@
     if (btnQueue) btnQueue.classList.toggle('hidden', inEdit);
   };
   setTimeout(function() { updateBadge_(); window.__seSyncAuthPanelVisibility_(); }, 250);
+  setTimeout(function() { if (typeof window.pullAntreanFromSheet_ === 'function') window.pullAntreanFromSheet_(true); }, 1200);
 })();
 </script>
 
@@ -6515,10 +6661,29 @@
     } catch (e) { return {}; }
   }
 
+  function findEmpEntry_(nama) {
+    var q = normName_(nama);
+    if (!q) return null;
+    var list = Array.isArray(window.__seEmpDir) ? window.__seEmpDir : [];
+    var hit = list.find(function(x) { return x && normName_(x.nama) === q; });
+    if (hit) return hit;
+    hit = list.find(function(x) { return x && x.panggilan && normName_(x.panggilan) === q; });
+    if (hit) return hit;
+    if (q.length >= 4) {
+      var partials = list.filter(function(x) {
+        if (!x) return false;
+        var n = normName_(x.nama);
+        return n && (n.indexOf(q) !== -1 || q.indexOf(n) !== -1);
+      });
+      if (partials.length === 1) return partials[0];
+    }
+    return null;
+  }
+
   window.saveEmpAlamatCache_ = function(nama, alamat) {
     var k = normName_(nama);
     var v = String(alamat || '').trim();
-    if (!k || !v || v.toLowerCase() === 'isi alamat lengkap karyawan') return;
+    if (!k || !v || v.toLowerCase().indexOf('isi alamat lengkap') === 0) return;
     try {
       var map = loadAddrCache_();
       map[k] = v;
@@ -6529,23 +6694,8 @@
   window.lookupEmpAlamat_ = function(nama) {
     var q = normName_(nama);
     if (!q) return '';
-    var list = Array.isArray(window.__seEmpDir) ? window.__seEmpDir : [];
-    // 1. Exact normalized match on NAMA LENGKAP (col C)
-    var hit = list.find(function(x) { return x && x.alamat && normName_(x.nama) === q; });
-    if (hit) return String(hit.alamat).trim();
-    // 2. Normalized match on PANGGILAN (col D)
-    hit = list.find(function(x) { return x && x.alamat && x.panggilan && normName_(x.panggilan) === q; });
-    if (hit) return String(hit.alamat).trim();
-    // 3. Unique partial match (min 4 chars)
-    if (q.length >= 4) {
-      var partials = list.filter(function(x) {
-        if (!x || !x.alamat) return false;
-        var n = normName_(x.nama);
-        return n && (n.indexOf(q) !== -1 || q.indexOf(n) !== -1);
-      });
-      if (partials.length === 1) return String(partials[0].alamat).trim();
-    }
-    // 4. Fallback local cache (alamat yg pernah diisi manual / tersinkron)
+    var entry = findEmpEntry_(nama);
+    if (entry && entry.alamat) return String(entry.alamat).trim();
     var cache = loadAddrCache_();
     if (cache && cache[q]) return String(cache[q]).trim();
     return '';
@@ -6554,12 +6704,28 @@
   window.__seUpdateAlamatHint_ = function(nama, addr) {
     var el = document.getElementById('genAlamatHint');
     if (!el) return;
-    if (nama && addr) {
+    if (!nama) {
+      el.textContent = '';
+      el.className = 'hidden mt-1 text-[10px] font-medium';
+      return;
+    }
+    if (addr) {
       el.textContent = '✓ Alamat otomatis terisi dari Data Pegawai';
-      el.classList.remove('hidden');
+      el.className = 'mt-1 text-[10px] font-medium text-emerald-700';
+      return;
+    }
+    var list = Array.isArray(window.__seEmpDir) ? window.__seEmpDir : [];
+    var withAddr = list.filter(function(x) { return x && x.alamat; }).length;
+    var entry = findEmpEntry_(nama);
+    if (list.length > 0 && withAddr === 0) {
+      el.textContent = '⚠ Data alamat belum terbaca dari sinkronisasi. Klik Sync/Muat Ulang di Harmoni.';
+      el.className = 'mt-1 text-[10px] font-medium text-amber-700';
+    } else if (entry) {
+      el.textContent = '⚠ Nama ditemukan di Data Pegawai, tapi kolom ALAMAT masih kosong.';
+      el.className = 'mt-1 text-[10px] font-medium text-amber-700';
     } else {
       el.textContent = '';
-      el.classList.add('hidden');
+      el.className = 'hidden mt-1 text-[10px] font-medium';
     }
   };
 
@@ -6579,23 +6745,26 @@
     dl.innerHTML = html;
   }
 
-  function tryFillPlaceholderInPreview_() {
+  function tryFillPlaceholderInPreview_(allowReplaceAutoFilled) {
     var previewEl = document.getElementById('previewContent');
     var tujuanEl = document.getElementById('genTujuan');
     if (!previewEl || !tujuanEl) return;
     var nama = String(tujuanEl.value || '').trim();
     var addr = window.lookupEmpAlamat_(nama);
+    window.__seUpdateAlamatHint_(nama, addr);
     if (!addr) return;
     var fields = previewEl.querySelectorAll('.se-inline-field[data-kpk-field="alamat"]');
-    var filled = false;
     fields.forEach(function(el) {
       var cur = String(el.textContent || '').trim().toLowerCase();
-      if (!cur || cur === 'isi alamat lengkap karyawan' || cur === '[alamat lengkap karyawan]') {
+      var isPlaceholder = !cur || cur.indexOf('isi alamat lengkap') === 0 || cur.indexOf('[alamat lengkap') === 0;
+      var prevAutoFor = el.getAttribute('data-auto-filled-for') || '';
+      var wasAutoFilled = Boolean(prevAutoFor && normName_(prevAutoFor) !== normName_(nama));
+      if (isPlaceholder || (allowReplaceAutoFilled && wasAutoFilled)) {
         el.textContent = addr;
-        filled = true;
+        el.setAttribute('data-auto-filled-for', nama);
+        el.title = 'Alamat otomatis dari Data Pegawai (klik untuk ubah langsung)';
       }
     });
-    if (filled) window.__seUpdateAlamatHint_(nama, addr);
   }
 
   window.handleSeEmpDataMsg_ = function(msg) {
@@ -6613,8 +6782,19 @@
       } catch (e) {}
     }
     rebuildDatalist_();
-    tryFillPlaceholderInPreview_();
+    tryFillPlaceholderInPreview_(false);
   };
+
+  function bindTujuanListener_() {
+    var tujuanEl = document.getElementById('genTujuan');
+    if (!tujuanEl || tujuanEl.dataset.seAddrBound === '1') return;
+    tujuanEl.dataset.seAddrBound = '1';
+    var onTujuan = function() {
+      setTimeout(function() { tryFillPlaceholderInPreview_(true); }, 20);
+    };
+    tujuanEl.addEventListener('input', onTujuan);
+    tujuanEl.addEventListener('change', onTujuan);
+  }
 
   function requestEmpData_() {
     try {
@@ -6624,7 +6804,8 @@
     } catch (e) {}
   }
 
-  setTimeout(requestEmpData_, 350);
+  bindTujuanListener_();
+  setTimeout(function() { bindTujuanListener_(); requestEmpData_(); }, 350);
   setTimeout(requestEmpData_, 1500);
 })();
 </script>
