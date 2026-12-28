@@ -16864,13 +16864,16 @@ async function submitAdminResetPassword(e) {
     const subEl = document.getElementById('pageSubtitle');
     if (subEl) subEl.classList.add('hidden');
     const hdrEl = document.getElementById('globalHeader');
-    if (hdrEl) hdrEl.className = 'bg-white border-b border-slate-200 px-3 sm:px-4 py-2 shrink-0';
+    if (hdrEl) hdrEl.classList.add('hidden');
     let frame = document.getElementById('mqcPortalFrame');
     if (frame && el.contains(frame)) {
       return; // Jangan bongkar & muat ulang iframe bila sudah aktif (hilangkan kedipan!)
     }
     el.innerHTML = `
-      <div class="w-full h-full flex flex-col bg-[#f8fafc]" style="height: calc(100vh - 54px);">
+      <div class="relative w-full h-full flex flex-col bg-[#f8fafc]" style="height: 100vh;">
+        <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden fixed top-2 left-2 z-20 p-2 rounded-lg bg-[#0f3d3e] text-white shadow-md" aria-label="Buka menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
         <iframe id="mqcPortalFrame" title="Program &amp; Pengajaran MQC Yayasan LTI" class="w-full h-full border-0 bg-[#f8fafc]" sandbox="allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"></iframe>
       </div>
     `;
