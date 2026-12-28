@@ -16442,17 +16442,19 @@ async function submitAdminResetPassword(e) {
   var SNOOZE_KEY = 'lti_kontrak_snooze_date_v1';
   var simMode = false;
 
-  // Baseline data tersinkron dari tab Monitoring_Kontrak (27 Des 2026)
-  var KONTRAK_ITEMS = [
-    { nomor: '100/KPK-HR.LTI/IX/2026', nama: 'Aghistna', jenis: 'PKP', tglMulai: '2026-09-01', durasi: 3, status: 'Perlu Cek' },
-    { nomor: '101/KPK-HR.LTI/IX/2026', nama: 'Susan Susanti', jenis: 'PKP', tglMulai: '2026-09-01', durasi: 3, status: 'Perlu Cek' },
-    { nomor: '110/KPK-HR.LTI/XII/2026', nama: 'Admin Divisi LTI Care', jenis: 'PKP', tglMulai: '2026-12-01', durasi: 3, status: 'Aktif' },
-    { nomor: '098/KPK-HR.LTI/VIII/2026', nama: 'Nathan', jenis: 'PKK', tglMulai: '2026-08-01', durasi: 12, status: 'Aktif' },
-    { nomor: '099/KPK-HR.LTI/VIII/2026', nama: 'Tristan', jenis: 'PKK', tglMulai: '2026-08-01', durasi: 12, status: 'Aktif' },
-    { nomor: '109/KPK-HR.LTI/X/2026', nama: 'Tajul', jenis: 'Perlu Cek', tglMulai: '', durasi: 0, status: 'Perlu Cek' },
-    { nomor: '041/KPK-HR.LTI/VII/2024', nama: 'Jamal', jenis: 'PKK', tglMulai: '2024-07-01', durasi: 12, status: 'Perlu Cek' },
-    { nomor: '074/KPK-HR.LTI/I/2026', nama: 'Mutiara Andini Dermawan', jenis: 'PKK', tglMulai: '2026-01-19', durasi: 12, tglBerakhir: '2027-01-19', status: 'Aktif' }
-  ];
+  // Privasi: data karyawan TIDAK lagi ditanam di HTML publik (hanya dimuat live setelah Admin/akses penuh login)
+  var KONTRAK_ITEMS = [];
+  function canSeeKontrakWidget_() {
+    try {
+      return Boolean(
+        typeof state !== 'undefined' &&
+        state &&
+        state.currentUser &&
+        typeof isFullAdminUser === 'function' &&
+        isFullAdminUser(state.currentUser)
+      );
+    } catch (e) { return false; }
+  }
 
   function parseDateAny(val) {
     if (!val) return null;
@@ -16533,11 +16535,13 @@ async function submitAdminResetPassword(e) {
 
 
   var KONTRAK_CACHE_KEY = 'lti_kontrak_cache_v1';
-  try {
-    var cachedK = JSON.parse(localStorage.getItem(KONTRAK_CACHE_KEY) || 'null');
-    if (Array.isArray(cachedK) && cachedK.length > 0) KONTRAK_ITEMS = cachedK;
-    else localStorage.setItem(KONTRAK_CACHE_KEY, JSON.stringify(KONTRAK_ITEMS));
-  } catch (e) {}
+  function loadKontrakCacheIfAllowed_() {
+    if (!canSeeKontrakWidget_()) { KONTRAK_ITEMS = []; return; }
+    try {
+      var cachedK = JSON.parse(localStorage.getItem(KONTRAK_CACHE_KEY) || 'null');
+      if (Array.isArray(cachedK) && cachedK.length > 0) KONTRAK_ITEMS = cachedK;
+    } catch (e) {}
+  }
 
   function saveKontrakCache() {
     try { localStorage.setItem(KONTRAK_CACHE_KEY, JSON.stringify(KONTRAK_ITEMS)); } catch (e) {}
@@ -16557,6 +16561,7 @@ async function submitAdminResetPassword(e) {
   }
 
   function fetchKontrakLive_() {
+    if (!canSeeKontrakWidget_()) return;
     var sub = document.getElementById('ltiKontrakSubtitle');
     var cfg = getSeSyncCfg_();
     var seUrl = (cfg && cfg.url) || 'https://script.google.com/macros/s/AKfycbw0409D_1FeJC_c4eKBTFxdJ4VDtRYkky0VMJWpsYXWnyO3Ws3qRCVq94yJOJZBmW06-g/exec';
@@ -16612,15 +16617,36 @@ async function submitAdminResetPassword(e) {
     var simBtn = document.getElementById('ltiKontrakSimBtn');
     if (!fab || !popup) return;
 
-    renderKontrakWidget();
-    fab.classList.remove('hidden');
-
-    var todayIso = new Date().toISOString().slice(0, 10);
-    var snoozed = '';
-    try { snoozed = localStorage.getItem(SNOOZE_KEY) || ''; } catch (e) {}
-    if (snoozed !== todayIso) {
-      setTimeout(function() { popup.classList.remove('hidden'); }, 900);
+    var _kwShownOnce = false;
+    var _kwLoadedForUser = false;
+    function syncKontrakVisibility_() {
+      if (!canSeeKontrakWidget_()) {
+        fab.classList.add('hidden');
+        popup.classList.add('hidden');
+        _kwLoadedForUser = false;
+        return;
+      }
+      fab.classList.remove('hidden');
+      if (!_kwLoadedForUser) {
+        _kwLoadedForUser = true;
+        loadKontrakCacheIfAllowed_();
+        renderKontrakWidget();
+        fetchKontrakLive_();
+      }
+      if (!_kwShownOnce) {
+        _kwShownOnce = true;
+        var todayIso = new Date().toISOString().slice(0, 10);
+        var snoozed = '';
+        try { snoozed = localStorage.getItem(SNOOZE_KEY) || ''; } catch (e) {}
+        if (snoozed !== todayIso) {
+          setTimeout(function() {
+            if (canSeeKontrakWidget_()) popup.classList.remove('hidden');
+          }, 900);
+        }
+      }
     }
+    syncKontrakVisibility_();
+    setInterval(syncKontrakVisibility_, 1200);
 
     fabBtn.addEventListener('click', function() {
       var willOpen = popup.classList.contains('hidden');
