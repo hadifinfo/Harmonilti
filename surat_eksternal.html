@@ -5474,6 +5474,7 @@
       }
     };
 
+    window.openFullEditMode_ = activateFullEdit_;
     function activateFullEdit_(rec) {
       if (!rec) return;
       var st = window.getFullEditStatus_(rec);
@@ -5956,10 +5957,22 @@
       var recMatch = (typeof records !== 'undefined' && Array.isArray(records))
         ? records.find(function(r) { return String(r.nomor || '').trim() === nomor; })
         : null;
-      if (recMatch && typeof window.openFullEditMode_ === 'function') {
-        window.openFullEditMode_(recMatch);
+      var targetForEdit = recMatch || {
+        id: item.id || Date.now(),
+        nomor: item.nomor,
+        kodeJenis: item.kodeJenis || '',
+        jenisSurat: item.jenisSurat || '',
+        divisi: item.divisi || '',
+        kodeDivisi: item.kodeDivisi || 'HR',
+        sifat: item.sifat || 'Internal',
+        keterangan: item.perihal || '',
+        pembuat: item.pembuat || '',
+        createdAt: item.createdAt || Date.now()
+      };
+      if (typeof window.openFullEditMode_ === 'function') {
+        window.openFullEditMode_(targetForEdit);
       } else if (typeof showToast === 'function') {
-        showToast('Data surat belum ditemukan di Indeks untuk diedit.');
+        showToast('Fungsi Edit belum siap, silakan muat ulang halaman.');
       }
     } else if (act === 'publish') {
       var htmlLatest = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
