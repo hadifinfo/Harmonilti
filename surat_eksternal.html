@@ -1872,8 +1872,9 @@
       const tanggal = document.getElementById('genTanggal').value;
       const { bulan, tahun } = getRomanAndYear(tanggal);
       const dt = formatHariTanggal(tanggal);
-      const nextNo = getNextNoUrut();
-      const nomor = `${nextNo}/${ref.kode}-${divisi}.LTI/${bulan}/${tahun}`;
+      const _lockedNo = String(window.__seFullEditLockedNomor || '').trim();
+      const nextNo = _lockedNo ? (_lockedNo.split('/')[0] || getNextNoUrut()) : getNextNoUrut();
+      const nomor = _lockedNo || `${nextNo}/${ref.kode}-${divisi}.LTI/${bulan}/${tahun}`;
       const tujuan = document.getElementById('genTujuan').value.trim() || '[Nama Lengkap / Instansi Penerima]';
       const perihal = document.getElementById('genPerihal').value.trim() || `[Perihal ${ref.nama}]`;
       const signer = document.getElementById('genSigner').value.trim() || 'Rohidul Afkar';
