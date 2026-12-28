@@ -1132,7 +1132,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                       <span id="genFullEditSaveState" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">Siap diedit</span>
                       <button id="btnSaveFullEdit" type="button" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-sm transition">Simpan Perubahan</button>
-                      <button id="btnExitFullEdit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold">Keluar Mode Edit</button>
+                      <button id="btnExitFullEdit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold">← Kembali ke Antrean TTD</button>
                     </div>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-amber-200/80">
@@ -3103,6 +3103,29 @@
           };
           localStorage.setItem(_ek, JSON.stringify(_em));
         } catch (_eDraft) {}
+        // Sinkron draf awal ke Google Sheet (Edit_Surat_Draft) agar aman lintas tab/perangkat sejak masuk Antrean TTD
+        try {
+          if (typeof getSyncCfg === 'function' && typeof callSheetApi === 'function' && typeof isValidAppsScriptUrl === 'function') {
+            const _cfgQ = getSyncCfg();
+            if (_cfgQ && _cfgQ.auto && isValidAppsScriptUrl(_cfgQ.url) && _cfgQ.token) {
+              const _cleanHtmlQ = String(isiHtml || '').replace(/src=(["'])data:image\/[^"']{400,}\1/gi, 'src=$1$1 data-se-stripped-img="1"').slice(0, 48000);
+              callSheetApi('POST', {
+                action: 'savefulledit',
+                draft: {
+                  nomor: info.nomor,
+                  html: _cleanHtmlQ,
+                  savedAt: Date.now(),
+                  pembuat,
+                  perihal: info.perihal,
+                  tujuan: tujuanGen,
+                  signer: (document.getElementById('genSigner') || {}).value || '',
+                  signerRole: (document.getElementById('genSignerRole') || {}).value || '',
+                  editedBy: pembuat
+                }
+              }).catch(() => {});
+            }
+          }
+        } catch (_ePushQ) {}
         if (typeof window.enqueueAntreanTtd_ === 'function') {
           window.enqueueAntreanTtd_(newRec, {
             tanggalSurat: tglGen,
@@ -3719,6 +3742,58 @@
       };
     }
 
+    function recalcSalaryTableFromDom_(container) {
+      if (!container || !container.querySelectorAll) return false;
+      var changedAny = false;
+      var tables = container.querySelectorAll('table');
+      tables.forEach(function(tbl) {
+        var rows = tbl.querySelectorAll('tbody tr');
+        if (!rows || rows.length < 2) return;
+        var hasHeader = /komponen\s*gaji/i.test(tbl.textContent || '');
+        var thpRow = null;
+        var sum = 0;
+        var compCount = 0;
+        rows.forEach(function(tr) {
+          var cells = tr.querySelectorAll('td');
+          if (cells.length < 2) return;
+          var label = String(cells[0].textContent || '').trim();
+          if (/^\s*thp\b|take\s*home\s*pay/i.test(label)) {
+            thpRow = tr;
+            return;
+          }
+          if (!hasHeader) return;
+          var valTxt = String(cells[cells.length - 1].textContent || '').trim();
+          // Skip unreplaced placeholder text like [Nominal Gaji Pokok]
+          if (/^\[.*\]$/.test(valTxt)) return;
+          var digits = valTxt.replace(/[^0-9]/g, '');
+          var n = digits ? Number(digits) : 0;
+          if (!isNaN(n)) {
+            sum += n;
+            compCount++;
+          }
+        });
+        if (thpRow && compCount > 0) {
+          var thpCells = thpRow.querySelectorAll('td');
+          var targetCell = thpCells[thpCells.length - 1];
+          var formatted = (typeof formatRpId_ === 'function')
+            ? formatRpId_(sum)
+            : sum.toLocaleString('id-ID');
+          var strongEl = targetCell.querySelector('strong, b, .se-inline-computed');
+          if (strongEl) {
+            if (strongEl.textContent !== formatted) {
+              strongEl.textContent = formatted;
+              changedAny = true;
+            }
+          } else if (targetCell.textContent !== formatted) {
+            targetCell.textContent = formatted;
+            changedAny = true;
+          }
+        }
+      });
+      return changedAny;
+    }
+    window.__seRecalcSalaryTableFromDom_ = recalcSalaryTableFromDom_;
+
     // Inline Edit Surat Preview (seperti Harmoni)
     const btnInlineEdit = document.getElementById('btnToggleInlineEdit');
     const btnResetInline = document.getElementById('btnResetInlineEdit');
@@ -3781,6 +3856,10 @@
             });
           }
         }
+        // Fallback hitung THP otomatis langsung dari tabel KOMPONEN GAJI (berlaku untuk draf baru maupun draf lama)
+        try {
+          if (typeof recalcSalaryTableFromDom_ === 'function') recalcSalaryTableFromDom_(previewEl);
+        } catch (_eSal) {}
         window.__seInlineTextEdited = true;
       });
     }
@@ -5716,7 +5795,22 @@
       if (typeof closeModal === 'function') closeModal();
       if (typeof switchTab === 'function') switchTab('generator');
       window.__seWarnedSidebarKeepText = false;
-      if (!_isEvalSource && typeof updateGeneratorPreview === 'function') updateGeneratorPreview({ force: true });
+      var _preSavedHtml = '';
+      try {
+        var _preAll = JSON.parse(localStorage.getItem('lti_full_edit_html_v1') || '{}') || {};
+        var _preKey = String(rec.nomor || '').trim();
+        if (_preKey && _preAll[_preKey] && _preAll[_preKey].html) {
+          _preSavedHtml = _preAll[_preKey].html;
+        }
+        if (!_preSavedHtml) {
+          var _qListPre = JSON.parse(localStorage.getItem('lti_review_queue_v1') || '[]') || [];
+          var _qHitPre = _qListPre.find(function(x) { return String(x.nomor || '').trim() === _preKey; });
+          if (_qHitPre && _qHitPre.isiSuratHtml) _preSavedHtml = _qHitPre.isiSuratHtml;
+        }
+      } catch (_ePre) {}
+      if (!_isEvalSource && !_preSavedHtml && typeof updateGeneratorPreview === 'function') {
+        updateGeneratorPreview({ force: true });
+      }
       function enforceLockedNomorInHtml_(html, lockedNomor) {
         var raw = String(html || '');
         var target = String(lockedNomor || '').trim();
@@ -5833,6 +5927,22 @@
             if (typeof saveRecords === 'function') saveRecords();
           }
         }
+        // Sinkronkan balik hasil edit ke baris Antrean TTD (lti_review_queue_v1)
+        try {
+          var _qKey = 'lti_review_queue_v1';
+          var _qArr = JSON.parse(localStorage.getItem(_qKey) || '[]') || [];
+          var _qIdx = _qArr.findIndex(function(x) { return String(x.nomor || '').trim() === nomor; });
+          if (_qIdx >= 0) {
+            if (perihalVal) _qArr[_qIdx].perihal = perihalVal;
+            if (pembuatVal) _qArr[_qIdx].pembuat = pembuatVal;
+            if (tujuanVal) _qArr[_qIdx].pihak = tujuanVal;
+            _qArr[_qIdx].isiSuratHtml = cleanedHtml;
+            _qArr[_qIdx].isiSurat = String(prevElNow.innerText || '').trim();
+            _qArr[_qIdx].updatedAt = Date.now();
+            localStorage.setItem(_qKey, JSON.stringify(_qArr));
+            if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+          }
+        } catch (_eQSync) {}
 
         window.__seFullEditDirty = false;
         var tNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -5916,6 +6026,15 @@
       var prevEl = document.getElementById('previewContent');
       var savedAll = readSavedEdits_();
       var savedOne = rec.nomor ? savedAll[String(rec.nomor).trim()] : null;
+      if ((!savedOne || !savedOne.html) && _preSavedHtml) {
+        savedOne = {
+          nomor: rec.nomor,
+          html: _preSavedHtml,
+          savedAt: rec.createdAt || Date.now(),
+          pembuat: rec.pembuat || '',
+          perihal: rec.keterangan || ''
+        };
+      }
       if (prevEl && savedOne && savedOne.html) {
         var _restoredHtml = enforceLockedNomorInHtml_(savedOne.html, rec.nomor);
         prevEl.innerHTML = _restoredHtml;
@@ -6036,7 +6155,8 @@
         var prevEl = document.getElementById('previewContent');
         var btnInline = document.getElementById('btnToggleInlineEdit');
         if (prevEl && prevEl.contentEditable === 'true' && btnInline) btnInline.click();
-        if (typeof showToast === 'function') showToast('Keluar dari Mode Edit Full.');
+        if (typeof switchTab === 'function') switchTab('antrean');
+        if (typeof showToast === 'function') showToast('Kembali ke Antrean TTD.');
       });
     }
   })();
