@@ -301,6 +301,44 @@
     .se-lti-sig-space:has(.se-sig-overlay) .se-eval-sig-hint {
       display: none !important;
     }
+    .se-inline-field {
+      display: inline-block;
+      min-width: 28px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: #fef9c3;
+      border-bottom: 1.5px dashed #d97706;
+      color: #0f172a;
+      font-weight: 600;
+      cursor: text;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .se-inline-field:hover {
+      background: #fef08a;
+    }
+    .se-inline-field:focus {
+      outline: 2px solid #047857;
+      background: #ffffff;
+      border-bottom-color: #047857;
+    }
+    .se-inline-computed {
+      display: inline-block;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: #ecfdf5;
+      color: #065f46;
+      font-weight: 700;
+    }
+    @media print {
+      .se-inline-field,
+      .se-inline-computed {
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        outline: none !important;
+        color: inherit !important;
+      }
+    }
     .se-emp-sig-overlay {
       justify-content: flex-start !important;
       padding-left: 6px !important;
@@ -2527,39 +2565,43 @@
       toggleKpkPanel_();
       var _force = Boolean(opts && opts.force);
       var _lockedNo = String(window.__seFullEditLockedNomor || '').trim();
-      if (!_force && _lockedNo) {
-        var _hasSaved = false;
+      var _hasSaved = false;
+      if (_lockedNo) {
         try {
           var _m = (typeof window.__seReadSavedEdits_ === 'function') ? window.__seReadSavedEdits_() : {};
           _hasSaved = Boolean(_m && _m[_lockedNo] && _m[_lockedNo].html);
         } catch (_e) {}
-        var _isEvalMode = document.body.classList.contains('se-eval-kop-mode');
-        if (window.__seFullEditDirty || _hasSaved || _isEvalMode) {
-          if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
-          if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
-          if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
-          if (!window.__seWarnedSidebarKeepText && typeof showToast === 'function') {
-            window.__seWarnedSidebarKeepText = true;
-            showToast('Perubahan teks di dalam surat dipertahankan (tidak direset saat ubah kotak samping).');
-          }
-          return;
+      }
+      var _isEvalMode = document.body.classList.contains('se-eval-kop-mode');
+      var _protectPaper = Boolean(window.__seInlineTextEdited || (_lockedNo && (window.__seFullEditDirty || _hasSaved || _isEvalMode)));
+      if (!_force && _protectPaper) {
+        if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
+        if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
+        if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
+        if (!window.__seWarnedSidebarKeepText && typeof showToast === 'function') {
+          window.__seWarnedSidebarKeepText = true;
+          showToast('Editan teks langsung di kertas dipertahankan. Klik Reset jika ingin kembali ke template.');
         }
+        return;
       }
       let { htmlOut } = buildLetterText();
       const jenisNow = (document.getElementById('genJenis') || {}).value || '';
       if (jenisNow === 'KPK_PKT' || jenisNow === 'KPK_PKP' || jenisNow === 'KPK_PKK') {
         const kv = getKpkLiveValues_();
+        const mkField_ = (field, val, title) =>
+          `<span class="se-inline-field" contenteditable="true" spellcheck="false" data-kpk-field="${field}" title="${title} (klik untuk ubah langsung)">${val}</span>`;
         htmlOut = htmlOut
-          .replaceAll('[Jumlah Bulan]', String(kv.durasi))
-          .replaceAll('[Tanggal Berakhir]', escapeHtml(kv.tglBerakhir))
-          .replaceAll('[Nominal Gaji Pokok]', formatRpId_(kv.gapok))
-          .replaceAll('[Nominal Upah Pokok]', formatRpId_(kv.gapok))
-          .replaceAll('[Tunjangan Operasional]', formatRpId_(kv.tunjOps))
-          .replaceAll('[Tunjangan Performa]', formatRpId_(kv.tunjPerf))
-          .replaceAll('[Tarif Lembur Per Jam]', formatRpId_(kv.lemburJam))
-          .replaceAll('[Simulasi Lembur]', formatRpId_(kv.lembur))
-          .replaceAll('[Simulasi Bonus]', formatRpId_(kv.bonus))
-          .replaceAll('[Total THP]', formatRpId_(kv.total));
+          .replaceAll('[Jumlah Bulan]', mkField_('durasi', String(kv.durasi), 'Durasi kontrak (bulan)'))
+          .replaceAll('[Tanggal Berakhir]', `<span class="se-inline-field" contenteditable="true" spellcheck="false" data-kpk-field="tglBerakhir" title="Tanggal berakhir kontrak">${escapeHtml(kv.tglBerakhir)}</span>`)
+          .replaceAll('[Nominal Gaji Pokok]', mkField_('gapok', formatRpId_(kv.gapok), 'Gaji pokok (Rp)'))
+          .replaceAll('[Nominal Upah Pokok]', mkField_('gapok', formatRpId_(kv.gapok), 'Upah pokok (Rp)'))
+          .replaceAll('[Tunjangan Operasional]', mkField_('tunjOps', formatRpId_(kv.tunjOps), 'Tunjangan operasional (Rp)'))
+          .replaceAll('[Tunjangan Performa]', mkField_('tunjPerf', formatRpId_(kv.tunjPerf), 'Tunjangan performa (Rp)'))
+          .replaceAll('[Tarif Lembur Per Jam]', mkField_('lemburJam', formatRpId_(kv.lemburJam), 'Tarif lembur per jam (Rp)'))
+          .replaceAll('[Simulasi Lembur]', mkField_('lembur', formatRpId_(kv.lembur), 'Simulasi lembur (Rp)'))
+          .replaceAll('[Simulasi Bonus]', mkField_('bonus', formatRpId_(kv.bonus), 'Simulasi bonus (Rp)'))
+          .replaceAll('[Total THP]', `<span class="se-inline-computed" data-kpk-field="total" title="Dihitung otomatis">${formatRpId_(kv.total)}</span>`)
+          .replaceAll('[Alamat Lengkap Karyawan]', mkField_('alamat', 'Isi alamat lengkap karyawan', 'Alamat lengkap karyawan'));
       }
       document.getElementById('previewContent').innerHTML = htmlOut;
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
@@ -3144,6 +3186,13 @@
         const footerDataUrl = origFooterImg ? origFooterImg.src : '';
         const footerNatW = (origFooterImg && origFooterImg.naturalWidth) ? origFooterImg.naturalWidth : 2048;
         const footerNatH = (origFooterImg && origFooterImg.naturalHeight) ? origFooterImg.naturalHeight : 124;
+        clone.querySelectorAll('.se-inline-field, .se-inline-computed').forEach(el => {
+          el.style.background = 'transparent';
+          el.style.border = 'none';
+          el.style.padding = '0';
+          el.style.outline = 'none';
+          el.style.color = 'inherit';
+        });
         if (document.body.classList.contains('se-eval-kop-mode')) {
           clone.querySelectorAll('.lti-header-wrap, .lti-footer-wrap').forEach(el => el.remove());
         }
@@ -3692,8 +3741,54 @@
       });
     });
 
+    if (previewEl && !previewEl.dataset.seInlineTrackBound) {
+      previewEl.dataset.seInlineTrackBound = '1';
+      previewEl.addEventListener('input', (ev) => {
+        const fld = ev.target && ev.target.closest ? ev.target.closest('.se-inline-field[data-kpk-field]') : null;
+        if (fld) {
+          const key = fld.dataset.kpkField;
+          const rawTxt = String(fld.textContent || '').trim();
+          const numVal = Number(rawTxt.replace(/[^0-9]/g, '')) || 0;
+          const mapIds = {
+            durasi: 'kpkDurasiBulan',
+            gapok: 'kpkGapok',
+            tunjOps: 'kpkTunjOps',
+            tunjPerf: 'kpkTunjPerf',
+            lemburJam: 'kpkLemburJam',
+            lembur: 'kpkLembur',
+            bonus: 'kpkBonus'
+          };
+          if (mapIds[key]) {
+            const inp = document.getElementById(mapIds[key]);
+            if (inp) inp.value = key === 'durasi' ? String(Math.max(1, numVal || 1)) : String(numVal);
+            if (key === 'durasi' && typeof syncKpkEndDateInput_ === 'function') syncKpkEndDateInput_();
+            if (typeof getKpkLiveValues_ === 'function') {
+              const kv = getKpkLiveValues_();
+              previewEl.querySelectorAll('.se-inline-computed[data-kpk-field="total"]').forEach((tEl) => {
+                tEl.textContent = formatRpId_(kv.total);
+              });
+              if (key === 'durasi') {
+                previewEl.querySelectorAll('.se-inline-field[data-kpk-field="tglBerakhir"]').forEach((dEl) => {
+                  if (dEl !== fld) dEl.textContent = kv.tglBerakhir;
+                });
+              }
+            }
+          }
+          // Sync identical fields if same placeholder appears more than once in the letter
+          if (['durasi', 'gapok', 'tunjOps', 'tunjPerf', 'lemburJam', 'lembur', 'bonus'].includes(key)) {
+            previewEl.querySelectorAll('.se-inline-field[data-kpk-field="' + key + '"]').forEach((other) => {
+              if (other !== fld) other.textContent = rawTxt;
+            });
+          }
+        }
+        window.__seInlineTextEdited = true;
+      });
+    }
+
     btnResetInline.addEventListener('click', () => {
-      updateGeneratorPreview();
+      window.__seInlineTextEdited = false;
+      window.__seWarnedSidebarKeepText = false;
+      updateGeneratorPreview({ force: true });
       showToast('Isi surat dikembalikan ke template.');
     });
 
@@ -5931,6 +6026,8 @@
           if (wantSave) await window.__seSaveFullEditNow_();
         }
         window.__seFullEditLockedNomor = '';
+        window.__seInlineTextEdited = false;
+        window.__seWarnedSidebarKeepText = false;
         if (typeof window.__seToggleEvalKopMode_ === 'function') window.__seToggleEvalKopMode_(false);
         if (typeof window.__seSyncAuthPanelVisibility_ === 'function') window.__seSyncAuthPanelVisibility_();
         window.__seFullEditDirty = false;
