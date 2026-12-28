@@ -2395,5 +2395,168 @@
       }
     })();
   </script>
+
+<style>
+  @keyframes roSpin { to { transform: rotate(360deg); } }
+  #roLoadingOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    padding: 1rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  #roLoadingOverlay.ro-show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #roLoadingOverlay .ro-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 1.25rem;
+    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+    width: 100%;
+    max-width: 320px;
+    padding: 1.75rem 1.5rem;
+    text-align: center;
+  }
+  #roLoadingOverlay .ro-spinner {
+    width: 46px;
+    height: 46px;
+    margin: 0 auto 0.9rem;
+    border-radius: 9999px;
+    border: 4px solid #ccfbf1;
+    border-top-color: #0f766e;
+    animation: roSpin 0.8s linear infinite;
+  }
+  #roLoadingOverlay .ro-check {
+    width: 46px;
+    height: 46px;
+    margin: 0 auto 0.9rem;
+    border-radius: 9999px;
+    background: #d1fae5;
+    color: #059669;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  #roLoadingOverlay.ro-ok .ro-spinner { display: none; }
+  #roLoadingOverlay.ro-ok .ro-check { display: flex; }
+</style>
+
+<div id="roLoadingOverlay" aria-live="polite" aria-busy="false">
+  <div class="ro-card">
+    <div class="ro-spinner"></div>
+    <div class="ro-check">✓</div>
+    <div id="roLoadTitle" style="font-size:0.95rem;font-weight:800;color:#0f172a;margin-bottom:0.3rem;">Membuka Ruang Zoom…</div>
+    <div id="roLoadSub" style="font-size:0.78rem;color:#64748b;line-height:1.45;">Mohon tunggu sebentar, sedang memproses permintaan Anda.</div>
+    <button type="button" onclick="window.__roLoading_ && window.__roLoading_('hide')" style="margin-top:1rem;font-size:0.7rem;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:0.5rem;padding:0.3rem 0.75rem;cursor:pointer;">Tutup</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  var _hideTimer = null;
+  window.__roLoading_ = function(mode, title, sub, autoHideMs) {
+    var ov = document.getElementById('roLoadingOverlay');
+    if (!ov) return;
+    if (_hideTimer) { clearTimeout(_hideTimer); _hideTimer = null; }
+    if (mode === 'hide') {
+      ov.classList.remove('ro-show', 'ro-ok');
+      ov.setAttribute('aria-busy', 'false');
+      return;
+    }
+    var tEl = document.getElementById('roLoadTitle');
+    var sEl = document.getElementById('roLoadSub');
+    if (tEl && title) tEl.textContent = title;
+    if (sEl && sub) sEl.textContent = sub;
+    ov.classList.toggle('ro-ok', mode === 'ok');
+    ov.classList.add('ro-show');
+    ov.setAttribute('aria-busy', mode === 'ok' ? 'false' : 'true');
+    if (autoHideMs && autoHideMs > 0) {
+      _hideTimer = setTimeout(function() { window.__roLoading_('hide'); }, autoHideMs);
+    }
+  };
+
+  // Auto-hide when user returns from Zoom app or switches tab back
+  window.addEventListener('pageshow', function() {
+    var ov = document.getElementById('roLoadingOverlay');
+    if (ov && ov.classList.contains('ro-show')) {
+      setTimeout(function() { window.__roLoading_('hide'); }, 350);
+    }
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') {
+      window.__roLoading_('hide');
+    }
+  });
+
+  // Intercept clicks on any "Buka Zoom" / "Buka Meet" link so user gets immediate feedback
+  document.addEventListener('click', function(ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = String(a.getAttribute('href') || '');
+    if (/zoom\.(us|com)|meet\.google\.com/i.test(href)) {
+      var label = /meet\.google\.com/i.test(href) ? 'Google Meet' : 'Zoom';
+      window.__roLoading_('spin', 'Membuka ' + label + '…', 'Menghubungkan ke ruang kelas, silakan tunggu sebentar.', 2200);
+    }
+  }, true);
+
+  // Wrap fetch() for Ruang Online check-in & officer lookup actions to show instant spinner
+  var _origFetch = window.fetch;
+  if (typeof _origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      var action = '';
+      try {
+        if (init && typeof init.body === 'string' && init.body.indexOf('"action"') !== -1) {
+          var parsed = JSON.parse(init.body);
+          action = String((parsed && parsed.action) || '');
+        }
+      } catch (_e) {}
+
+      var labelMap = {
+        ro_participantCheckIn: ['Memverifikasi Kehadiran…', 'Memeriksa pendaftaran & menyiapkan link Zoom.'],
+        ro_requestInternalParticipantOtp: ['Mengirim Kode OTP…', 'Menghubungi email resmi internal Anda.'],
+        ro_lookupOfficer: ['Memverifikasi Akun Petugas…', 'Mencocokkan data petugas & akses ruang kelas.']
+      };
+      var info = labelMap[action];
+      if (info) {
+        window.__roLoading_('spin', info[0], info[1], 0);
+      }
+      try {
+        var resp = await _origFetch.apply(this, arguments);
+        if (info) {
+          // Peek clone to show green check on success
+          try {
+            var clone = resp.clone();
+            var data = await clone.json();
+            if (data && data.ok) {
+              window.__roLoading_('ok', 'Berhasil!', action === 'ro_participantCheckIn' ? 'Link ruang sudah siap dibuka.' : 'Permintaan berhasil diproses.', 550);
+            } else {
+              window.__roLoading_('hide');
+            }
+          } catch (_e2) {
+            window.__roLoading_('hide');
+          }
+        }
+        return resp;
+      } catch (err) {
+        if (info) window.__roLoading_('hide');
+        throw err;
+      }
+    };
+  }
+})();
+</script>
+
 </body>
 </html>
