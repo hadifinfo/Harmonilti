@@ -975,7 +975,7 @@
               <span id="seTtdNote" class="text-[10px] text-slate-400"></span>
             </label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="seChkStamp" type="checkbox" class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+              <input id="seChkStamp" type="checkbox" checked class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
               <span>Stempel Resmi LTI</span>
             </label>
           </div>
@@ -5581,6 +5581,8 @@
       }
       var _isEvalSource = String(rec.source || '').toLowerCase() === 'evaluasi';
       window.__seToggleEvalKopMode_(_isEvalSource);
+      var _stampDefaultEl = document.getElementById('seChkStamp');
+      if (_stampDefaultEl) _stampDefaultEl.checked = true;
       if (typeof window.__seSyncAuthPanelVisibility_ === 'function') window.__seSyncAuthPanelVisibility_();
       var ref = (typeof REF_TYPES !== 'undefined' && (REF_TYPES.find(function(t) { return t.kode === rec.kodeJenis && t.nama === rec.jenisSurat; }) || REF_TYPES.find(function(t) { return t.kode === rec.kodeJenis; }) || REF_TYPES[0])) || null;
       if (ref && document.getElementById('genJenis')) document.getElementById('genJenis').value = ref.key;
