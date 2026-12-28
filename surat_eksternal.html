@@ -5978,7 +5978,7 @@
     if (act === 'raw') {
       openRawDraftPrint_(item);
     } else if (act === 'edit') {
-      var recMatch = (typeof records !== 'undefined' && Array.isArray(records))
+      var recMatch = (item.source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records))
         ? records.find(function(r) { return String(r.nomor || '').trim() === nomor; })
         : null;
       var targetForEdit = recMatch || {
@@ -5990,7 +5990,9 @@
         kodeDivisi: item.kodeDivisi || 'HR',
         sifat: item.sifat || 'Internal',
         keterangan: item.perihal || '',
+        pihak: item.pihak || '',
         pembuat: item.pembuat || '',
+        source: item.source || '',
         createdAt: item.createdAt || Date.now()
       };
       if (typeof window.openFullEditMode_ === 'function') {
@@ -6000,7 +6002,7 @@
       }
     } else if (act === 'publish') {
       var htmlLatest = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
-      var recPub = (typeof records !== 'undefined' && Array.isArray(records))
+      var recPub = (item.source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records))
         ? (records.find(function(r) { return String(r.nomor || '').trim() === nomor; }) || item)
         : item;
       if (typeof notifyParentSuratAgenda_ === 'function') {

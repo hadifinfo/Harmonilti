@@ -6448,17 +6448,31 @@
  }
  });
  });
- const buildCurrentEvalRecord = (statusVal = 'Selesai') => ({
- nama: isNewStaff ? ((state.newStaffName || '').trim() || 'Karyawan Baru') : (chosen?.nama || 'Staf'),
- dept: isNewStaff ? ((state.newStaffDept || '').trim() || 'Yayasan LTI') : (activeLetter === 'SAPAAN' ? sapaanDivisi : (chosen?.dept || '-')),
- activeLetter,
- title: letterTitle,
- nomor: document.getElementById('letterNumberInput')?.value.trim() || currentLetterNo,
- tanggalSurat: getEffectiveLetterDateIso(),
- note: activeLetter === 'SAPAAN' ? sapaanTugas : (document.getElementById('previewNoteText')?.textContent || noteText),
- evalKey: letterKey,
- status: statusVal
- });
+ const buildCurrentEvalRecord = (statusVal = 'Selesai') => {
+ const liveNewName = document.getElementById('newStaffNameInput')?.value.trim();
+ const liveNewDept = document.getElementById('newStaffDeptInput')?.value.trim();
+ const livePartner = document.getElementById('contractPartnerInput')?.value.trim();
+ const liveSelectVal = document.getElementById('letterStaffSelect')?.value;
+ const resolvedStaffName = isNewStaff
+  ? (liveNewName || (state.newStaffName || '').trim() || 'Karyawan Baru')
+  : (activeLetter === 'KERJASAMA' && (livePartner || (state.contractPartner || '').trim())
+     ? (livePartner || (state.contractPartner || '').trim())
+     : ((liveSelectVal && liveSelectVal !== '__NEW_STAFF__') ? liveSelectVal : (chosen?.nama || 'Staf')));
+ const resolvedDept = isNewStaff
+  ? (liveNewDept || (state.newStaffDept || '').trim() || 'Yayasan LTI')
+  : (activeLetter === 'SAPAAN' ? sapaanDivisi : (chosen?.dept || '-'));
+ return {
+  nama: resolvedStaffName,
+  dept: resolvedDept,
+  activeLetter,
+  title: letterTitle,
+  nomor: document.getElementById('letterNumberInput')?.value.trim() || currentLetterNo,
+  tanggalSurat: getEffectiveLetterDateIso(),
+  note: activeLetter === 'SAPAAN' ? sapaanTugas : (document.getElementById('previewNoteText')?.textContent || noteText),
+  evalKey: letterKey,
+  status: statusVal
+ };
+ };
  document.getElementById('btnDownloadLetterPDF')?.addEventListener('click', () => {
  const rec = buildCurrentEvalRecord('Selesai');
  syncEvaluasiLetterToSurat({ ...rec, silent: true });
@@ -6533,8 +6547,9 @@
    const mk = String(month || '').trim();
    return q.find(x => {
     if (!x || x.source !== 'evaluasi' || x.status === 'TERBIT') return false;
-    const pihak = String(x.pihak || '').toLowerCase();
-    const matchName = nm && pihak.includes(nm);
+    const pihakNama = String(x.pihakNama || '').trim().toLowerCase();
+    const pihak = String(x.pihak || '').trim().toLowerCase();
+    const matchName = nm && (pihakNama ? pihakNama === nm : pihak.startsWith(nm));
     const matchMonth = !mk || !x.evalMonth || x.evalMonth === mk;
     return matchName && matchMonth;
    }) || null;
@@ -6594,7 +6609,7 @@
   try {
    const ek = 'lti_full_edit_html_v1';
    const editMap = JSON.parse(localStorage.getItem(ek) || '{}') || {};
-   editMap[nomor] = draftHtml;
+   editMap[nomor] = { html: draftHtml, updatedAt: Date.now() };
    localStorage.setItem(ek, JSON.stringify(editMap));
   } catch (e) {}
   // 2) Simpan item ke Antrean TTD (lti_review_queue_v1) tanpa menulis ke Surat_Agenda dulu
@@ -6610,6 +6625,7 @@
    kodeDivisi: 'HR',
    sifat: isKontrak ? 'Rahasia' : 'Internal',
    perihal: `${title} — ${nama}` + (note ? ` (${note.slice(0, 80)})` : ''),
+   pihakNama: nama,
    pihak: `${nama}${dept && dept !== '-' ? ' (' + dept + ')' : ''}`,
    tanggalSurat: tgl,
    pembuat: issuer.name || 'Divisi HRD',
@@ -16064,7 +16080,7 @@ async function submitAdminResetPassword(e) {
         frame.srcdoc = _seHtmlCache;
       } else {
         frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
-        fetch(SURAT_EKSTERNAL_URL + '?v=20261228x&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
+        fetch(SURAT_EKSTERNAL_URL + '?v=20261228y&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         }).then(txt => {
