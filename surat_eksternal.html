@@ -2523,8 +2523,28 @@
       if (show) getKpkLiveValues_();
     }
 
-    function updateGeneratorPreview() {
+    function updateGeneratorPreview(opts) {
       toggleKpkPanel_();
+      var _force = Boolean(opts && opts.force);
+      var _lockedNo = String(window.__seFullEditLockedNomor || '').trim();
+      if (!_force && _lockedNo) {
+        var _hasSaved = false;
+        try {
+          var _m = (typeof window.__seReadSavedEdits_ === 'function') ? window.__seReadSavedEdits_() : {};
+          _hasSaved = Boolean(_m && _m[_lockedNo] && _m[_lockedNo].html);
+        } catch (_e) {}
+        var _isEvalMode = document.body.classList.contains('se-eval-kop-mode');
+        if (window.__seFullEditDirty || _hasSaved || _isEvalMode) {
+          if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
+          if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
+          if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
+          if (!window.__seWarnedSidebarKeepText && typeof showToast === 'function') {
+            window.__seWarnedSidebarKeepText = true;
+            showToast('Perubahan teks di dalam surat dipertahankan (tidak direset saat ubah kotak samping).');
+          }
+          return;
+        }
+      }
       let { htmlOut } = buildLetterText();
       const jenisNow = (document.getElementById('genJenis') || {}).value || '';
       if (jenisNow === 'KPK_PKT' || jenisNow === 'KPK_PKP' || jenisNow === 'KPK_PKK') {
@@ -5600,7 +5620,8 @@
       if (meta) meta.textContent = rec.nomor + ' • ' + st.badge + ' • Nomor tetap sama; TTD & QR bisa dipasang & disimpan bertahap';
       if (typeof closeModal === 'function') closeModal();
       if (typeof switchTab === 'function') switchTab('generator');
-      if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview();
+      window.__seWarnedSidebarKeepText = false;
+      if (!_isEvalSource && typeof updateGeneratorPreview === 'function') updateGeneratorPreview({ force: true });
       function enforceLockedNomorInHtml_(html, lockedNomor) {
         var raw = String(html || '');
         var target = String(lockedNomor || '').trim();
