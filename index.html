@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+window.__ltiSafeTargetOrigin_ = function() {
+  try { return (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*'; } catch (_e) { return '*'; }
+};
+window.__ltiIsTrustedOrigin_ = function(origin) {
+  if (!origin) return false;
+  try {
+    if (origin === window.location.origin) return true;
+    if (origin === 'null' && (!window.location.origin || window.location.origin === 'null')) return true;
+    return false;
+  } catch (_e) { return false; }
+};
+</script>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
  <title>Pusat Layanan Yayasan LTI</title>
@@ -5463,6 +5477,7 @@
  }
 
  window.addEventListener('message', (e) => {
+  if (!window.__ltiIsTrustedOrigin_(e.origin)) return;
   if (e && e.data && e.data.type === 'lti-dp-focus') {
    document.body.classList.toggle('dp-host-fullscreen', !!e.data.active);
    if (e.data.active && typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
@@ -6564,8 +6579,8 @@
    const f = document.getElementById('suratEksternalFrame') || existingFrame;
    if (f && f.contentWindow) {
     try {
-     f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*');
-     f.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, '*');
+     f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_());
+     f.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, window.__ltiSafeTargetOrigin_());
     } catch (e) {}
    }
   }, 180);
@@ -6650,7 +6665,7 @@
   // 4) Notifikasi iframe jika sudah aktif
   const f = document.getElementById('suratEksternalFrame');
   if (f && f.contentWindow) {
-   try { f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*'); } catch (e) {}
+   try { f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_()); } catch (e) {}
   }
   if (!evalRec.silent) {
    showToast(`Draf surat ${nama} (${nomor}) disimpan ke Antrean TTD.`);
@@ -14792,7 +14807,7 @@ function applyCustomSuratOverride_(key, defObj) {
  });
 
  window.addEventListener('message', function(ev) {
-  if (!ev || !ev.data) return;
+  if (!ev || !ev.data || !window.__ltiIsTrustedOrigin_(ev.origin)) return;
   if (ev.data.type === 'LTI_USER_ACTIVITY') {
    resetIdleTimer(false);
    return;
@@ -16021,7 +16036,7 @@ async function submitAdminResetPassword(e) {
     try {
      var ifr = document.getElementById('kpiPortalIframe');
      if (ifr && ifr.contentWindow) {
-      ifr.contentWindow.postMessage({ type: 'lti-color-mode', mode: isDark ? 'dark' : 'light' }, '*');
+      ifr.contentWindow.postMessage({ type: 'lti-color-mode', mode: isDark ? 'dark' : 'light' }, window.__ltiSafeTargetOrigin_());
      }
     } catch (e) {}
    }
@@ -16035,6 +16050,7 @@ async function submitAdminResetPassword(e) {
   var initial = (saved === 'dark' || saved === 'light') ? saved : (isMobileLti() ? 'dark' : 'light');
   window.applyLtiColorMode(initial, false);
   window.addEventListener('message', function(e) {
+   if (!window.__ltiIsTrustedOrigin_(e.origin)) return;
    if (e && e.data && e.data.type === 'lti-color-mode' && (e.data.mode === 'dark' || e.data.mode === 'light')) {
     window.applyLtiColorMode(e.data.mode, false);
    }
@@ -16107,8 +16123,8 @@ async function submitAdminResetPassword(e) {
       if (window._seOpenTabAfterLoad === 'antrean' && existingFrame.contentWindow) {
         window._seOpenTabAfterLoad = '';
         try {
-          existingFrame.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*');
-          existingFrame.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, '*');
+          existingFrame.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_());
+          existingFrame.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, window.__ltiSafeTargetOrigin_());
         } catch (e) {}
       }
       return;
@@ -16124,15 +16140,15 @@ async function submitAdminResetPassword(e) {
       frame.onload = async () => {
         const cfg = await loadSuratEksternalConfig_();
         if (cfg && frame.contentWindow) {
-          frame.contentWindow.postMessage({ type: 'LTI_SYNC_CONFIG', url: cfg.url, token: cfg.token }, '*');
+          frame.contentWindow.postMessage({ type: 'LTI_SYNC_CONFIG', url: cfg.url, token: cfg.token }, window.__ltiSafeTargetOrigin_());
         }
         sendSeAssetsToFrame_(frame, false);
         if (window._seOpenTabAfterLoad === 'antrean' && frame.contentWindow) {
           window._seOpenTabAfterLoad = '';
           setTimeout(() => {
             try {
-              frame.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, '*');
-              frame.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, '*');
+              frame.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_());
+              frame.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, window.__ltiSafeTargetOrigin_());
             } catch (e) {}
           }, 150);
         }
@@ -16184,10 +16200,11 @@ async function submitAdminResetPassword(e) {
       alamat: String(p && p.alamatRaw || '').trim()
     })).filter(x => x.nama);
     try {
-      target.contentWindow.postMessage({ type: 'LTI_SE_EMP_DATA', items }, '*');
+      target.contentWindow.postMessage({ type: 'LTI_SE_EMP_DATA', items }, window.__ltiSafeTargetOrigin_());
     } catch (e) {}
   }
   window.addEventListener('message', async (ev) => {
+    if (!window.__ltiIsTrustedOrigin_(ev.origin)) return;
     const msg = ev && ev.data;
     if (!msg) return;
     if (msg.type === 'LTI_MASTER_NEXT_NO') {
@@ -16235,14 +16252,14 @@ async function submitAdminResetPassword(e) {
             });
           }
         }
-        frame.contentWindow.postMessage({ type: 'LTI_SE_VERIFY_LIST', items }, '*');
+        frame.contentWindow.postMessage({ type: 'LTI_SE_VERIFY_LIST', items }, window.__ltiSafeTargetOrigin_());
       } catch (e) {}
       return;
     }
     if (msg.type === 'LTI_SE_UPLOAD_SIGNED_PDF') {
       const reqId = msg.reqId || '';
       if (typeof callGatewayApi !== 'function') {
-        frame.contentWindow.postMessage({ type: 'LTI_SE_UPLOAD_SIGNED_RESULT', reqId, ok: false, error: 'Gateway Harmoni belum siap.' }, '*');
+        frame.contentWindow.postMessage({ type: 'LTI_SE_UPLOAD_SIGNED_RESULT', reqId, ok: false, error: 'Gateway Harmoni belum siap.' }, window.__ltiSafeTargetOrigin_());
         return;
       }
       try {
@@ -16283,7 +16300,7 @@ async function submitAdminResetPassword(e) {
     if (msg.type === 'LTI_SE_CREATE_VERIFY') {
       const reqId = msg.reqId || '';
       if (typeof callGatewayApi !== 'function') {
-        frame.contentWindow.postMessage({ type: 'LTI_SE_VERIFY_RESULT', reqId, ok: false, error: 'Gateway Harmoni belum siap.' }, '*');
+        frame.contentWindow.postMessage({ type: 'LTI_SE_VERIFY_RESULT', reqId, ok: false, error: 'Gateway Harmoni belum siap.' }, window.__ltiSafeTargetOrigin_());
         return;
       }
       try {
@@ -16305,7 +16322,7 @@ async function submitAdminResetPassword(e) {
         const entry = Object.assign({ nomorSurat: String(msg.nomorSurat || '').trim(), status: 'VALID' }, res);
         const noKey = String(entry.nomorSurat || '').trim().toUpperCase().replace(/\s+/g, '');
         if (noKey && window._ltiDocVerifyByNomor) window._ltiDocVerifyByNomor[noKey] = entry;
-        frame.contentWindow.postMessage({ type: 'LTI_SE_VERIFY_RESULT', reqId, ok: true, data: entry }, '*');
+        frame.contentWindow.postMessage({ type: 'LTI_SE_VERIFY_RESULT', reqId, ok: true, data: entry }, window.__ltiSafeTargetOrigin_());
       } catch (err) {
         frame.contentWindow.postMessage({
           type: 'LTI_SE_VERIFY_RESULT',
@@ -16825,7 +16842,7 @@ async function submitAdminResetPassword(e) {
               judul: (res.data && res.data.judul) || ''
             };
             document.querySelectorAll('iframe').forEach(function(fr) {
-              try { if (fr.contentWindow) fr.contentWindow.postMessage(payloadMsg, '*'); } catch (e) {}
+              try { if (fr.contentWindow) fr.contentWindow.postMessage(payloadMsg, window.__ltiSafeTargetOrigin_()); } catch (e) {}
             });
           } catch (e) {}
           window.loadArsipLaporan();
@@ -17010,6 +17027,7 @@ async function submitAdminResetPassword(e) {
     }, '*');
   }
   window.addEventListener('message', async (ev) => {
+    if (!window.__ltiIsTrustedOrigin_(ev.origin)) return;
     const frame = document.getElementById('mqcPortalFrame');
     if (!frame) return;
     if (ev.source !== frame.contentWindow) return;
@@ -17031,14 +17049,14 @@ async function submitAdminResetPassword(e) {
       'lti_getDaurahRekap'
     ]);
     if (!MQC_ALLOWED_ACTIONS_.has(String(msg.action || ''))) {
-      frame.contentWindow.postMessage({ type: 'LTI_MQC_API_RES', reqId: msg.reqId, ok: false, error: 'Aksi tidak diizinkan dari iframe MQC.' }, '*');
+      frame.contentWindow.postMessage({ type: 'LTI_MQC_API_RES', reqId: msg.reqId, ok: false, error: 'Aksi tidak diizinkan dari iframe MQC.' }, window.__ltiSafeTargetOrigin_());
       return;
     }
     try {
       const res = await callGatewayApi(msg.action, msg.payload || {}, { silent: true });
-      frame.contentWindow.postMessage({ type: 'LTI_MQC_API_RES', reqId: msg.reqId, ok: true, data: res }, '*');
+      frame.contentWindow.postMessage({ type: 'LTI_MQC_API_RES', reqId: msg.reqId, ok: true, data: res }, window.__ltiSafeTargetOrigin_());
     } catch (err) {
-      frame.contentWindow.postMessage({ type: 'LTI_MQC_API_RES', reqId: msg.reqId, ok: false, error: String((err && err.message) || err) }, '*');
+      frame.contentWindow.postMessage({ type: 'LTI_MQC_API_RES', reqId: msg.reqId, ok: false, error: String((err && err.message) || err) }, window.__ltiSafeTargetOrigin_());
     }
   });
 </script>
@@ -17663,7 +17681,7 @@ async function submitAdminResetPassword(e) {
   }
 
   window.addEventListener('message', function(ev) {
-    if (!ev || !ev.data) return;
+    if (!ev || !ev.data || !window.__ltiIsTrustedOrigin_(ev.origin)) return;
     if (ev.data.type === 'LTI_SYNC_KONTRAK_UPSERT' && ev.data.kontrak && ev.data.kontrak.nomor) {
       var k = ev.data.kontrak;
       var idxK = KONTRAK_ITEMS.findIndex(function(x) { return String(x.nomor || '').trim().toLowerCase() === String(k.nomor).trim().toLowerCase(); });
@@ -19836,6 +19854,7 @@ async function submitAdminResetPassword(e) {
           var urlRe = new RegExp('((https?:\/\/[^\s<"]+)|(www\.[^\s<"]+))', 'gi');
           node.innerHTML = rawHtml.replace(urlRe, function(match) {
             var href = match.toLowerCase().indexOf('http') === 0 ? match : ('https://' + match);
+            if (!/^https?:\/\//i.test(href)) return match;
             return '<a href="' + href + '" target="_blank" rel="noopener noreferrer" style="color:#027eb5;text-decoration:underline;word-break:break-all;">' + match + '</a>';
           });
         }
