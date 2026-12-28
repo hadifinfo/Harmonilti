@@ -12405,11 +12405,14 @@ function applyCustomSuratOverride_(key, defObj) {
         <div class="flex items-center justify-between gap-2">
           <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Grup Obrolan</div>
           <div class="flex items-center gap-1.5">
-            ${canManageChatGroups_() ? `<button type="button" onclick="window.__openChatConfigModal_()" title="Pengaturan Firebase" class="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center"><i data-lucide="settings" class="w-3.5 h-3.5"></i></button>
-            <button type="button" onclick="window.__openNewChatGroupModal_()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition"><i data-lucide="plus" class="w-3 h-3"></i>Grup</button>` : ''}
+            ${canManageChatGroups_() ? `<button type="button" onclick="window.__openNewChatGroupModal_()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition"><i data-lucide="plus" class="w-3 h-3"></i>Grup</button>` : ''}
           </div>
         </div>
-        <input id="chatGroupSearch" type="text" value="${escapeHtml(_ltiChatState.search || '')}" placeholder="Cari grup…" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold">
+          <button id="chatTabGrupBtn" type="button" onclick="window.__setFullChatListTab_('groups')" class="px-2 py-1 rounded-md bg-white text-teal-800 shadow-sm transition">Grup</button>
+          <button id="chatTabDmBtn" type="button" onclick="window.__setFullChatListTab_('dm')" class="px-2 py-1 rounded-md text-slate-600 hover:text-teal-800 transition">Pribadi</button>
+        </div>
+        <input id="chatGroupSearch" type="text" value="${escapeHtml(_ltiChatState.search || '')}" placeholder="Cari grup atau staf…" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
       </div>
       <div id="chatGroupList" class="p-2 space-y-1 overflow-y-auto flex-1"></div>
     </aside>
@@ -17719,7 +17722,6 @@ async function submitAdminResetPassword(e) {
     <div class="flex items-center gap-1 shrink-0">
       <span id="ltiChatDot" title="Status koneksi" class="w-2 h-2 rounded-full bg-slate-400 mr-0.5"></span>
       <button id="ltiChatSoundBtn" type="button" onclick="window.__toggleChatSound_()" title="Notifikasi suara aktif (klik untuk bisukan)" class="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">🔔</button>
-      <button id="ltiChatCfgIconBtn" type="button" onclick="window.__openChatConfigModal_ && window.__openChatConfigModal_()" title="Pengaturan Firebase" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">⚙</button>
       <button id="ltiChatMembersIconBtn" type="button" onclick="window.__openChatMembersModal_ && window.__openChatMembersModal_()" title="Atur anggota grup" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">👥</button>
       <button id="ltiChatNewGrpIconBtn" type="button" onclick="window.__openNewChatGroupModal_ && window.__openNewChatGroupModal_()" title="Buat grup baru" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-sm font-bold transition">+</button>
       <button type="button" onclick="window.__minimizeFloatingChat_()" title="Perkecil" class="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-sm font-bold leading-none transition">&minus;</button>
@@ -17729,8 +17731,12 @@ async function submitAdminResetPassword(e) {
 
   <!-- View 1: Daftar Grup (Compact) -->
   <div id="ltiChatGroupsView" class="flex-1 flex flex-col min-h-0 bg-slate-50/70">
-    <div class="p-2.5 bg-white border-b border-slate-200/80 shrink-0">
-      <input id="ltiChatPopupSearch" type="text" placeholder="Cari grup obrolan…" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+    <div class="p-2.5 bg-white border-b border-slate-200/80 shrink-0 space-y-2">
+      <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold">
+        <button id="ltiChatPopupTabGrup" type="button" onclick="window.__setPopupChatListTab_('groups')" class="px-2 py-1 rounded-md bg-white text-teal-800 shadow-sm transition">Grup</button>
+        <button id="ltiChatPopupTabDm" type="button" onclick="window.__setPopupChatListTab_('dm')" class="px-2 py-1 rounded-md text-slate-600 hover:text-teal-800 transition">Pribadi</button>
+      </div>
+      <input id="ltiChatPopupSearch" type="text" placeholder="Cari grup atau staf…" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
     </div>
     <div id="ltiChatPopupGroupList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
   </div>
@@ -17793,10 +17799,8 @@ async function submitAdminResetPassword(e) {
       popup.style.bottom = kVisible ? '6.5rem' : '4rem';
     }
     var canAdmin = (typeof canManageChatGroups_ === 'function') && canManageChatGroups_();
-    var cBtn = document.getElementById('ltiChatCfgIconBtn');
     var nBtn = document.getElementById('ltiChatNewGrpIconBtn');
     var mBtn = document.getElementById('ltiChatMembersIconBtn');
-    if (cBtn) cBtn.classList.toggle('hidden', !canAdmin);
     if (nBtn) nBtn.classList.toggle('hidden', !canAdmin);
     if (mBtn) mBtn.classList.toggle('hidden', !canAdmin);
   }
@@ -18869,6 +18873,459 @@ async function submitAdminResetPassword(e) {
 })();
 </script>
 <!-- LTI_DRAGGABLE_FABS_END -->
+
+
+<!-- LTI_CHAT_DM_START -->
+<script>
+(function() {
+  var _popupListTab = 'groups'; // 'groups' | 'dm'
+  var _fullListTab = 'groups';  // 'groups' | 'dm'
+
+  function normKey_(val) {
+    return String(val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 48);
+  }
+
+  function getMyIdentitySafe_() {
+    if (typeof getChatUserIdentity_ === 'function') return getChatUserIdentity_();
+    var u = (typeof state !== 'undefined' && state && state.currentUser) ? state.currentUser : {};
+    var email = String(u.email || '').trim().toLowerCase();
+    var name = String(u.name || u.nama || email || 'Staf LTI').trim();
+    return { id: normKey_(email || name) || 'user', email: email, name: name, role: String(u.role || 'staf') };
+  }
+
+  function getDmRoomId_(idOrEmailA, idOrEmailB) {
+    var a = normKey_(idOrEmailA);
+    var b = normKey_(idOrEmailB);
+    if (!a || !b) return '';
+    return 'dm_' + [a, b].sort().join('__');
+  }
+
+  function getDmPeers_() {
+    var me = getMyIdentitySafe_();
+    var myEmail = String(me.email || '').trim().toLowerCase();
+    var myName = String(me.name || '').trim().toLowerCase();
+    var raw = [];
+    try {
+      if (typeof getKnownDirectoryUsers_ === 'function') raw = getKnownDirectoryUsers_() || [];
+    } catch (_e) {}
+    if (!raw.length && typeof state !== 'undefined' && state) {
+      var pool = []
+        .concat(Array.isArray(state.users) ? state.users : [])
+        .concat(Array.isArray(state.employees) ? state.employees : [])
+        .concat(Array.isArray(state.empData) ? state.empData : []);
+      var seen = {};
+      pool.forEach(function(item) {
+        if (!item) return;
+        var em = String(item.email || item.EMAIL || '').trim().toLowerCase();
+        var nm = String(item.name || item.nama || item.NAMA || item['NAMA LENGKAP'] || '').trim();
+        var rl = String(item.role || item.jabatan || item.JABATAN || 'Staf LTI').trim();
+        if (!em && !nm) return;
+        var k = em || normKey_(nm);
+        if (seen[k]) return;
+        seen[k] = true;
+        raw.push({ key: k, email: em, name: nm || em, role: rl });
+      });
+    }
+    return raw.filter(function(u) {
+      if (!u) return false;
+      var ue = String(u.email || '').trim().toLowerCase();
+      var un = String(u.name || '').trim().toLowerCase();
+      if (myEmail && ue && ue === myEmail) return false;
+      if (!myEmail && myName && un && un === myName) return false;
+      return true;
+    }).sort(function(a, b) {
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }
+
+  function ensureDmGroupEntry_(peer) {
+    var me = getMyIdentitySafe_();
+    var myId = me.email || me.id;
+    var peerId = peer.email || peer.key || peer.name;
+    var dmId = getDmRoomId_(myId, peerId);
+    if (!dmId || typeof _ltiChatState === 'undefined') return null;
+    if (!_ltiChatState.dmRooms) _ltiChatState.dmRooms = {};
+    var obj = {
+      id: dmId,
+      name: peer.name || peer.email || 'Chat Pribadi',
+      desc: 'Chat pribadi' + (peer.role ? ' • ' + peer.role : ''),
+      icon: 'user',
+      isDm: true,
+      peerEmail: peer.email || '',
+      peerName: peer.name || '',
+      system: false,
+      accessMode: 'dm',
+      members: {}
+    };
+    _ltiChatState.dmRooms[dmId] = obj;
+    return obj;
+  }
+
+  window.__getDmRoomId_ = getDmRoomId_;
+
+  window.__openDmRoom_ = function(targetPopup, encodedEmail, encodedName, encodedRole, encodedKey) {
+    var peer = {
+      email: decodeURIComponent(encodedEmail || ''),
+      name: decodeURIComponent(encodedName || ''),
+      role: decodeURIComponent(encodedRole || ''),
+      key: decodeURIComponent(encodedKey || '')
+    };
+    var dmObj = ensureDmGroupEntry_(peer);
+    if (!dmObj || typeof _ltiChatState === 'undefined') return;
+    _ltiChatState.activeGroupId = dmObj.id;
+
+    if (targetPopup) {
+      var gv = document.getElementById('ltiChatGroupsView');
+      var rv = document.getElementById('ltiChatRoomView');
+      var bk = document.getElementById('ltiChatBackBtn');
+      var tt = document.getElementById('ltiChatHeaderTitle');
+      var sb = document.getElementById('ltiChatHeaderSub');
+      if (gv) gv.classList.add('hidden');
+      if (rv) rv.classList.remove('hidden');
+      if (bk) bk.classList.remove('hidden');
+      if (tt) tt.textContent = dmObj.name;
+      if (sb) sb.textContent = dmObj.desc;
+      if (typeof connectChatToGroup_ === 'function') connectChatToGroup_(dmObj.id);
+      if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(true);
+      setTimeout(function() {
+        var inp = document.getElementById('ltiChatPopupInput');
+        if (inp) inp.focus();
+      }, 80);
+    } else {
+      var titleEl = document.getElementById('chatActiveGroupTitle');
+      var descEl = document.getElementById('chatActiveGroupDesc');
+      if (titleEl) titleEl.textContent = dmObj.name;
+      if (descEl) descEl.textContent = dmObj.desc;
+      if (typeof connectChatToGroup_ === 'function') connectChatToGroup_(dmObj.id);
+      if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(true);
+      renderFullDmList_();
+    }
+  };
+
+  function renderPopupDmList_() {
+    var el = document.getElementById('ltiChatPopupGroupList');
+    if (!el) return;
+    var qEl = document.getElementById('ltiChatPopupSearch');
+    var q = String((qEl && qEl.value) || '').trim().toLowerCase();
+    var peers = getDmPeers_().filter(function(u) {
+      return !q || String(u.name || '').toLowerCase().includes(q) || String(u.email || '').toLowerCase().includes(q) || String(u.role || '').toLowerCase().includes(q);
+    });
+    if (!peers.length) {
+      el.innerHTML = '<div class="px-3 py-6 text-center text-xs text-slate-400">Belum ada staf lain yang ditemukan.</div>';
+      return;
+    }
+    el.innerHTML = peers.map(function(u) {
+      var initial = String(u.name || u.email || 'S').trim().charAt(0).toUpperCase();
+      var args = [true, encodeURIComponent(u.email || ''), encodeURIComponent(u.name || ''), encodeURIComponent(u.role || ''), encodeURIComponent(u.key || '')]
+        .map(function(v) { return typeof v === 'boolean' ? String(v) : "'" + v + "'"; }).join(',');
+      return '<button type="button" onclick="window.__openDmRoom_(' + args + ')" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition bg-white hover:bg-teal-50 border border-slate-200/70 text-slate-800">' +
+        '<span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-emerald-700 text-white text-xs font-bold">' + escapeHtml(initial) + '</span>' +
+        '<span class="min-w-0 flex-1">' +
+          '<span class="block text-xs font-bold truncate">' + escapeHtml(u.name || u.email) + '</span>' +
+          '<span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(u.role || u.email || 'Staf LTI') + '</span>' +
+        '</span>' +
+        '<span class="text-slate-400 text-xs shrink-0">&rsaquo;</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function renderFullDmList_() {
+    var listEl = document.getElementById('chatGroupList');
+    if (!listEl) return;
+    var qEl = document.getElementById('chatGroupSearch');
+    var q = String((qEl && qEl.value) || '').trim().toLowerCase();
+    var peers = getDmPeers_().filter(function(u) {
+      return !q || String(u.name || '').toLowerCase().includes(q) || String(u.email || '').toLowerCase().includes(q) || String(u.role || '').toLowerCase().includes(q);
+    });
+    var me = getMyIdentitySafe_();
+    var activeId = (typeof _ltiChatState !== 'undefined') ? _ltiChatState.activeGroupId : '';
+    if (!peers.length) {
+      listEl.innerHTML = '<div class="px-3 py-6 text-center text-xs text-slate-400">Belum ada staf lain yang ditemukan.</div>';
+      return;
+    }
+    listEl.innerHTML = peers.map(function(u) {
+      var dmId = getDmRoomId_(me.email || me.id, u.email || u.key || u.name);
+      var active = dmId && dmId === activeId;
+      var initial = String(u.name || u.email || 'S').trim().charAt(0).toUpperCase();
+      var args = [false, encodeURIComponent(u.email || ''), encodeURIComponent(u.name || ''), encodeURIComponent(u.role || ''), encodeURIComponent(u.key || '')]
+        .map(function(v) { return typeof v === 'boolean' ? String(v) : "'" + v + "'"; }).join(',');
+      return '<button type="button" onclick="window.__openDmRoom_(' + args + ')" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition ' + (active ? 'bg-teal-700 text-white shadow-sm' : 'hover:bg-slate-100 text-slate-800') + '">' +
+        '<span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center ' + (active ? 'bg-white/20 text-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') + ' text-xs font-bold">' + escapeHtml(initial) + '</span>' +
+        '<span class="min-w-0 flex-1">' +
+          '<span class="block text-xs font-bold truncate">' + escapeHtml(u.name || u.email) + '</span>' +
+          '<span class="block text-[10px] truncate ' + (active ? 'text-teal-100/85' : 'text-slate-500') + '">' + escapeHtml(u.role || u.email || 'Staf LTI') + '</span>' +
+        '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function styleTabBtns_(activeBtn, inactiveBtn) {
+    if (activeBtn) {
+      activeBtn.className = 'px-2 py-1 rounded-md bg-white text-teal-800 shadow-sm transition';
+    }
+    if (inactiveBtn) {
+      inactiveBtn.className = 'px-2 py-1 rounded-md text-slate-600 hover:text-teal-800 transition';
+    }
+  }
+
+  window.__setPopupChatListTab_ = function(tab) {
+    _popupListTab = (tab === 'dm') ? 'dm' : 'groups';
+    var gBtn = document.getElementById('ltiChatPopupTabGrup');
+    var dBtn = document.getElementById('ltiChatPopupTabDm');
+    if (_popupListTab === 'dm') {
+      styleTabBtns_(dBtn, gBtn);
+      renderPopupDmList_();
+    } else {
+      styleTabBtns_(gBtn, dBtn);
+      if (typeof window.__chatShowGroupList_ === 'function') window.__chatShowGroupList_();
+    }
+  };
+
+  window.__setFullChatListTab_ = function(tab) {
+    _fullListTab = (tab === 'dm') ? 'dm' : 'groups';
+    var gBtn = document.getElementById('chatTabGrupBtn');
+    var dBtn = document.getElementById('chatTabDmBtn');
+    if (_fullListTab === 'dm') {
+      styleTabBtns_(dBtn, gBtn);
+      renderFullDmList_();
+    } else {
+      styleTabBtns_(gBtn, dBtn);
+      if (typeof _origRefreshChatSide === 'function') _origRefreshChatSide();
+    }
+  };
+
+  // Intercept search input in popup when on Pribadi tab
+  document.addEventListener('input', function(ev) {
+    if (ev.target && ev.target.id === 'ltiChatPopupSearch' && _popupListTab === 'dm') {
+      renderPopupDmList_();
+    } else if (ev.target && ev.target.id === 'chatGroupSearch' && _fullListTab === 'dm') {
+      renderFullDmList_();
+    }
+  });
+
+  // Preserve DM list view on sidebar refreshes
+  var _origRefreshChatSide = (typeof window.refreshChatSidebarOnly_ === 'function') ? window.refreshChatSidebarOnly_ : null;
+  window.refreshChatSidebarOnly_ = function() {
+    if (_fullListTab === 'dm') {
+      renderFullDmList_();
+      return;
+    }
+    if (_origRefreshChatSide) _origRefreshChatSide();
+  };
+
+  // Keep popup showing DM list when switching back from a room while Pribadi tab is selected
+  var _origShowPopupList = window.__chatShowGroupList_;
+  window.__chatShowGroupList_ = function() {
+    if (_popupListTab === 'dm') {
+      var gv = document.getElementById('ltiChatGroupsView');
+      var rv = document.getElementById('ltiChatRoomView');
+      var bk = document.getElementById('ltiChatBackBtn');
+      var tt = document.getElementById('ltiChatHeaderTitle');
+      var sb = document.getElementById('ltiChatHeaderSub');
+      if (gv) gv.classList.remove('hidden');
+      if (rv) rv.classList.add('hidden');
+      if (bk) bk.classList.add('hidden');
+      if (tt) tt.textContent = 'Chat Pribadi LTI';
+      if (sb) sb.textContent = 'Pilih rekan kerja untuk obrolan langsung';
+      styleTabBtns_(document.getElementById('ltiChatPopupTabDm'), document.getElementById('ltiChatPopupTabGrup'));
+      renderPopupDmList_();
+      return;
+    }
+    if (typeof _origShowPopupList === 'function') _origShowPopupList();
+  };
+
+  // Privacy guard: only participants can access dm_ rooms
+  var _origCanAccess = window.__canAccessChatGroup_;
+  window.__canAccessChatGroup_ = function(groupObj) {
+    if (groupObj && String(groupObj.id || '').indexOf('dm_') === 0) {
+      var me = getMyIdentitySafe_();
+      var k1 = normKey_(me.email);
+      var k2 = normKey_(me.id);
+      var parts = String(groupObj.id).slice(3).split('__');
+      return (k1 && parts.indexOf(k1) !== -1) || (k2 && parts.indexOf(k2) !== -1);
+    }
+    if (typeof _origCanAccess === 'function') return _origCanAccess(groupObj);
+    return true;
+  };
+})();
+</script>
+<!-- LTI_CHAT_DM_END -->
+
+
+<!-- LTI_WHATSAPP_THEME_START -->
+<style>
+  /* ===== WhatsApp-Inspired Visual Theme for Chat Internal (Popup & Full Tab) ===== */
+  #ltiChatPopup {
+    border-radius: 16px !important;
+    border: 1px solid #d1d7db !important;
+    box-shadow: 0 12px 32px rgba(11, 20, 26, 0.22) !important;
+    background: #efeae2 !important;
+  }
+  /* Header WhatsApp Dark Teal */
+  #ltiChatPopup > div:first-child {
+    background: #075e54 !important;
+    background-image: none !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+  }
+  /* Search & Tab Area */
+  #ltiChatGroupsView {
+    background: #ffffff !important;
+  }
+  #ltiChatGroupsView > div:first-child {
+    background: #f0f2f5 !important;
+    border-bottom: 1px solid #e9edef !important;
+  }
+  #ltiChatPopupSearch,
+  #chatGroupSearch {
+    background: #ffffff !important;
+    border-color: #e9edef !important;
+    border-radius: 9999px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+  #ltiChatPopupTabGrup.bg-white,
+  #ltiChatPopupTabDm.bg-white,
+  #chatTabGrupBtn.bg-white,
+  #chatTabDmBtn.bg-white {
+    color: #008069 !important;
+  }
+  #ltiChatPopupGroupList button {
+    border: none !important;
+    border-bottom: 1px solid #f0f2f5 !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+  }
+  #ltiChatPopupGroupList button:hover {
+    background: #f5f6f6 !important;
+  }
+
+  /* Classic WhatsApp Beige Wallpaper with Subtle Repeating Pattern */
+  #ltiChatPopupMessages,
+  #chatMessagesArea {
+    background-color: #efeae2 !important;
+    background-image:
+      radial-gradient(rgba(11, 20, 26, 0.045) 1px, transparent 1px),
+      radial-gradient(rgba(0, 128, 105, 0.035) 1px, transparent 1px) !important;
+    background-size: 26px 26px !important;
+    background-position: 0 0, 13px 13px !important;
+  }
+
+  /* Message Bubbles: Sent (Mine) - Soft WhatsApp Green */
+  #ltiChatPopupMessages .bg-teal-700,
+  #chatMessagesArea .bg-teal-700 {
+    background: #d9fdd3 !important;
+    color: #111b21 !important;
+    border: 1px solid rgba(11, 20, 26, 0.04) !important;
+    border-radius: 12px 12px 3px 12px !important;
+    box-shadow: 0 1px 1.5px rgba(11, 20, 26, 0.13) !important;
+  }
+  #ltiChatPopupMessages .bg-teal-700 .text-teal-100\/85,
+  #chatMessagesArea .bg-teal-700 .text-teal-100\/85,
+  #ltiChatPopupMessages .bg-teal-700 span,
+  #chatMessagesArea .bg-teal-700 span {
+    color: #667781 !important;
+  }
+  /* Subtle double-check mark on sent messages */
+  #ltiChatPopupMessages .bg-teal-700 > div:last-child > span:first-child::after,
+  #chatMessagesArea .bg-teal-700 > div:last-child > span:first-child::after {
+    content: " ✓✓";
+    color: #53bdeb;
+    font-weight: 700;
+    font-size: 9px;
+    margin-left: 2px;
+    letter-spacing: -1px;
+  }
+
+  /* Message Bubbles: Received (Others) - Crisp White */
+  #ltiChatPopupMessages .bg-white.border.border-slate-200,
+  #chatMessagesArea .bg-white.border.border-slate-200 {
+    background: #ffffff !important;
+    color: #111b21 !important;
+    border: 1px solid rgba(11, 20, 26, 0.04) !important;
+    border-radius: 12px 12px 12px 3px !important;
+    box-shadow: 0 1px 1.5px rgba(11, 20, 26, 0.10) !important;
+  }
+  #ltiChatPopupMessages .text-teal-800,
+  #chatMessagesArea .text-teal-800 {
+    color: #008069 !important;
+  }
+
+  /* Message Composer Bar (WhatsApp Bottom Bar) */
+  #ltiChatRoomView > div:last-child {
+    background: #f0f2f5 !important;
+    border-top: 1px solid #d1d7db !important;
+  }
+  #ltiChatPopupInput,
+  #chatMsgInput {
+    background: #ffffff !important;
+    border: 1px solid #e9edef !important;
+    border-radius: 20px !important;
+    color: #111b21 !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+  #ltiChatPopupInput:focus,
+  #chatMsgInput:focus {
+    box-shadow: 0 0 0 2px rgba(0, 168, 132, 0.25) !important;
+    border-color: #00a884 !important;
+  }
+  #ltiChatRoomView button[onclick*="__sendFloatingChatMsg_"],
+  #chatMsgForm button[type="submit"] {
+    background: #00a884 !important;
+    color: #ffffff !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 2px 6px rgba(0, 168, 132, 0.35) !important;
+  }
+  #ltiChatRoomView button[onclick*="__sendFloatingChatMsg_"]:hover,
+  #chatMsgForm button[type="submit"]:hover {
+    background: #008069 !important;
+  }
+  #ltiChatPhotoBtn {
+    border-radius: 9999px !important;
+    background: #ffffff !important;
+    border-color: #e9edef !important;
+  }
+
+  /* Full Chat Internal Tab Header Polish */
+  #chatActiveGroupTitle {
+    color: #111b21 !important;
+  }
+  #chatGroupList button.bg-teal-700 {
+    background: #f0f2f5 !important;
+    color: #111b21 !important;
+    border: 1px solid #d1d7db !important;
+    box-shadow: none !important;
+  }
+  #chatGroupList button.bg-teal-700 span.text-teal-100\/85 {
+    color: #667781 !important;
+  }
+  #chatGroupList button.bg-teal-700 span.bg-white\/20 {
+    background: #00a884 !important;
+    color: #ffffff !important;
+  }
+
+  /* Floating Chat Pill Button - WhatsApp Emerald Accent */
+  #ltiChatFabBtn {
+    background: #075e54 !important;
+    border-color: #00a884 !important;
+  }
+  #ltiChatFabBtn:hover {
+    background: #008069 !important;
+  }
+
+  /* Crisp Thin Scrollbar inside Chat */
+  #ltiChatPopupMessages::-webkit-scrollbar,
+  #chatMessagesArea::-webkit-scrollbar {
+    width: 6px;
+  }
+  #ltiChatPopupMessages::-webkit-scrollbar-thumb,
+  #chatMessagesArea::-webkit-scrollbar-thumb {
+    background: rgba(11, 20, 26, 0.18);
+    border-radius: 9999px;
+  }
+</style>
+<!-- LTI_WHATSAPP_THEME_END -->
 
 </body>
 </html>
