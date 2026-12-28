@@ -17558,6 +17558,7 @@ async function submitAdminResetPassword(e) {
     </div>
     <div class="flex items-center gap-1 shrink-0">
       <span id="ltiChatDot" title="Status koneksi" class="w-2 h-2 rounded-full bg-slate-400 mr-0.5"></span>
+      <button id="ltiChatSoundBtn" type="button" onclick="window.__toggleChatSound_()" title="Notifikasi suara aktif (klik untuk bisukan)" class="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">🔔</button>
       <button id="ltiChatCfgIconBtn" type="button" onclick="window.__openChatConfigModal_ && window.__openChatConfigModal_()" title="Pengaturan Firebase" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">⚙</button>
       <button id="ltiChatNewGrpIconBtn" type="button" onclick="window.__openNewChatGroupModal_ && window.__openNewChatGroupModal_()" title="Buat grup baru" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-sm font-bold transition">+</button>
       <button type="button" onclick="window.__minimizeFloatingChat_()" title="Perkecil" class="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-sm font-bold leading-none transition">&minus;</button>
@@ -17877,6 +17878,284 @@ async function submitAdminResetPassword(e) {
 
   // Periodically sync FAB visibility & avoid overlap with Pengingat Kontrak
   setInterval(syncFabPosition_, 1000);
+})();
+</script>
+
+
+<script>
+(function() {
+  var SOUND_KEY = 'lti_chat_sound_muted_v1';
+  var LAST_READ_KEY = 'lti_chat_last_read_v1';
+  var _audioCtx = null;
+  var _bgBound = false;
+  var _bgStartedAt = Date.now();
+  var _bgListeners = {}; // groupId -> true
+  var _unreadByGroup = {}; // groupId -> count
+  var _seenKeys = {};
+
+  function isMuted_() {
+    try { return localStorage.getItem(SOUND_KEY) === '1'; } catch (_e) { return false; }
+  }
+
+  function updateSoundBtn_() {
+    var b = document.getElementById('ltiChatSoundBtn');
+    if (!b) return;
+    var muted = isMuted_();
+    b.textContent = muted ? '🔕' : '🔔';
+    b.title = muted ? 'Suara dibisukan (klik untuk aktifkan)' : 'Notifikasi suara aktif (klik untuk bisukan)';
+  }
+
+  function unlockAudio_() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!_audioCtx) _audioCtx = new AC();
+      if (_audioCtx.state === 'suspended') _audioCtx.resume().catch(function() {});
+      return _audioCtx;
+    } catch (_e) { return null; }
+  }
+  ['click', 'touchstart', 'keydown'].forEach(function(evt) {
+    window.addEventListener(evt, function() { unlockAudio_(); }, { passive: true, once: false });
+  });
+
+  function playChatChime_() {
+    if (isMuted_()) return;
+    try {
+      var ctx = unlockAudio_();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      // Gentle two-note ascending chime (C6 -> E6)
+      [
+        { freq: 880, start: 0, dur: 0.14, gain: 0.11 },
+        { freq: 1174.66, start: 0.11, dur: 0.24, gain: 0.10 }
+      ].forEach(function(n) {
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        g.gain.setValueAtTime(0.0001, now + n.start);
+        g.gain.exponentialRampToValueAtTime(n.gain, now + n.start + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      });
+    } catch (_e) {}
+  }
+
+  function getTotalUnread_() {
+    var total = 0;
+    Object.keys(_unreadByGroup).forEach(function(k) { total += (Number(_unreadByGroup[k]) || 0); });
+    return total;
+  }
+
+  function syncUnreadBadges_() {
+    var total = getTotalUnread_();
+    var fabBadge = document.getElementById('ltiChatFabBadge');
+    var sideBadge = document.getElementById('chatUnreadBadge');
+    var label = total > 99 ? '99+' : String(total);
+    if (fabBadge) {
+      fabBadge.textContent = label;
+      fabBadge.classList.toggle('hidden', total <= 0);
+    }
+    if (sideBadge) {
+      sideBadge.textContent = label;
+      sideBadge.classList.toggle('hidden', total <= 0);
+    }
+    // Add per-group pill inside compact popup group list
+    var listEl = document.getElementById('ltiChatPopupGroupList');
+    if (listEl) {
+      listEl.querySelectorAll('[data-fc-grp]').forEach(function(btn) {
+        var gid = btn.getAttribute('data-fc-grp');
+        var cnt = Number(_unreadByGroup[gid]) || 0;
+        var old = btn.querySelector('.lti-grp-unread');
+        if (cnt > 0) {
+          if (!old) {
+            old = document.createElement('span');
+            old.className = 'lti-grp-unread px-1.5 py-0.5 rounded-full bg-amber-400 text-[#0d3b3c] text-[10px] font-bold leading-none shrink-0';
+            btn.insertBefore(old, btn.lastElementChild);
+          }
+          old.textContent = cnt > 99 ? '99+' : String(cnt);
+        } else if (old) {
+          old.remove();
+        }
+      });
+    }
+  }
+
+  function clearGroupUnread_(gid) {
+    if (!gid) return;
+    _unreadByGroup[gid] = 0;
+    try {
+      var lr = JSON.parse(localStorage.getItem(LAST_READ_KEY) || '{}');
+      lr[gid] = Date.now();
+      localStorage.setItem(LAST_READ_KEY, JSON.stringify(lr));
+    } catch (_e) {}
+    syncUnreadBadges_();
+  }
+
+  function showChatToastBanner_(groupId, groupName, senderName, text) {
+    var old = document.getElementById('ltiChatToastAlert');
+    if (old) old.remove();
+    var el = document.createElement('button');
+    el.id = 'ltiChatToastAlert';
+    el.type = 'button';
+    el.className = 'fixed top-4 right-4 z-[90] max-w-[320px] w-[calc(100vw-2rem)] text-left bg-[#0d3b3c] text-white rounded-2xl shadow-2xl border border-teal-500/60 px-4 py-3 flex items-start gap-3 transition transform hover:scale-[1.01]';
+    var preview = String(text || '').slice(0, 75) + (String(text || '').length > 75 ? '…' : '');
+    el.innerHTML =
+      '<span class="w-8 h-8 rounded-xl bg-amber-400 text-[#0d3b3c] flex items-center justify-center shrink-0 text-sm font-bold">💬</span>' +
+      '<span class="min-w-0 flex-1">' +
+        '<span class="block text-[11px] font-bold text-amber-300 truncate">' + escapeHtml(groupName) + '</span>' +
+        '<span class="block text-xs font-semibold text-white truncate">' + escapeHtml(senderName) + '</span>' +
+        '<span class="block text-[11px] text-teal-100/90 truncate mt-0.5">' + escapeHtml(preview) + '</span>' +
+      '</span>';
+    el.onclick = function() {
+      el.remove();
+      if (typeof window.__openFloatingChat_ === 'function') window.__openFloatingChat_(true);
+      if (typeof window.__chatOpenRoom_ === 'function') window.__chatOpenRoom_(groupId);
+      clearGroupUnread_(groupId);
+    };
+    document.body.appendChild(el);
+    setTimeout(function() { if (el && el.parentNode) el.remove(); }, 5000);
+  }
+
+  function pulseFab_() {
+    var btn = document.getElementById('ltiChatFabBtn');
+    if (!btn) return;
+    btn.classList.remove('animate-bounce');
+    void btn.offsetWidth;
+    btn.classList.add('animate-bounce');
+    setTimeout(function() { btn.classList.remove('animate-bounce'); }, 2200);
+  }
+
+  function handleIncomingMsg_(groupId, msgKey, msg) {
+    if (!msg || !msgKey) return;
+    var uniq = groupId + ':' + msgKey;
+    if (_seenKeys[uniq]) return;
+    _seenKeys[uniq] = true;
+
+    // Ignore old history loaded before listener started
+    var ts = Number(msg.ts) || 0;
+    if (ts < _bgStartedAt - 1500) return;
+
+    var me = (typeof getChatUserIdentity_ === 'function') ? getChatUserIdentity_() : { id: '', email: '' };
+    var isMine = (msg.senderId && msg.senderId === me.id) || (me.email && String(msg.senderEmail || '').toLowerCase() === me.email);
+    if (isMine) return;
+
+    // Is user currently looking right at this group inside open popup?
+    var popup = document.getElementById('ltiChatPopup');
+    var roomView = document.getElementById('ltiChatRoomView');
+    var viewingThisRoom = popup && !popup.classList.contains('hidden') &&
+      roomView && !roomView.classList.contains('hidden') &&
+      typeof _ltiChatState !== 'undefined' && _ltiChatState.activeGroupId === groupId &&
+      !document.hidden;
+
+    if (viewingThisRoom) {
+      // Gentle ping even if viewing? Skip toast/unread badge, just soft chime if tab visible
+      playChatChime_();
+      clearGroupUnread_(groupId);
+      return;
+    }
+
+    _unreadByGroup[groupId] = (Number(_unreadByGroup[groupId]) || 0) + 1;
+    syncUnreadBadges_();
+    playChatChime_();
+    pulseFab_();
+
+    var grp = (typeof _ltiChatState !== 'undefined' && _ltiChatState.groups || []).find(function(g) { return g.id === groupId; });
+    var gName = grp ? grp.name : 'Chat Internal LTI';
+    showChatToastBanner_(groupId, gName, msg.senderName || 'Staf LTI', msg.text || '');
+
+    // Optional native Browser Notification if user already granted permission
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !isMuted_()) {
+      try {
+        var n = new Notification(gName + ' • ' + (msg.senderName || 'Staf LTI'), {
+          body: String(msg.text || '').slice(0, 120),
+          tag: 'lti-chat-' + groupId
+        });
+        n.onclick = function() {
+          window.focus();
+          if (typeof window.__openFloatingChat_ === 'function') window.__openFloatingChat_(true);
+          if (typeof window.__chatOpenRoom_ === 'function') window.__chatOpenRoom_(groupId);
+          clearGroupUnread_(groupId);
+          n.close();
+        };
+      } catch (_e) {}
+    }
+  }
+
+  function attachGroupBgListener_(db, groupId) {
+    if (!db || !groupId || _bgListeners[groupId]) return;
+    _bgListeners[groupId] = true;
+    try {
+      var ref = db.ref('lti_chat/messages/' + groupId).orderByChild('ts').startAt(_bgStartedAt - 1000);
+      ref.on('child_added', function(snap) {
+        handleIncomingMsg_(groupId, snap.key, snap.val());
+      }, function() {});
+    } catch (_e) {}
+  }
+
+  async function initBgChatNotif_() {
+    if (typeof state === 'undefined' || !state || !state.currentUser) return;
+    var cfg = (typeof getFirebaseChatConfig_ === 'function') ? getFirebaseChatConfig_() : null;
+    if (!cfg || typeof ensureFirebaseChatDb_ !== 'function') return;
+    try {
+      var db = await ensureFirebaseChatDb_();
+      if (!db) return;
+      if (!_bgBound) {
+        _bgBound = true;
+        db.ref('lti_chat/groups').on('value', function(snap) {
+          var val = snap.val() || {};
+          Object.keys(val).forEach(function(gid) { attachGroupBgListener_(db, gid); });
+        }, function() {});
+      }
+      var groups = (typeof _ltiChatState !== 'undefined' && _ltiChatState.groups) ? _ltiChatState.groups : [];
+      groups.forEach(function(g) { attachGroupBgListener_(db, g.id); });
+    } catch (_e) {}
+  }
+
+  window.__toggleChatSound_ = function() {
+    var nextMuted = !isMuted_();
+    try { localStorage.setItem(SOUND_KEY, nextMuted ? '1' : '0'); } catch (_e) {}
+    updateSoundBtn_();
+    if (!nextMuted) {
+      unlockAudio_();
+      playChatChime_();
+      // Ask native notification permission gently only when user turns sound ON
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { Notification.requestPermission(); } catch (_e) {}
+      }
+      if (typeof showToast === 'function') showToast('Notifikasi suara Chat Internal aktif.');
+    } else {
+      if (typeof showToast === 'function') showToast('Notifikasi suara Chat Internal dibisukan.');
+    }
+  };
+
+  // Clear unread when user opens a room
+  var _origOpenRoom = window.__chatOpenRoom_;
+  if (typeof _origOpenRoom === 'function') {
+    window.__chatOpenRoom_ = function(gid) {
+      _origOpenRoom(gid);
+      clearGroupUnread_(gid);
+    };
+  }
+  // Keep per-group unread badges synced when group list refreshes
+  var _origShowGroups = window.__chatShowGroupList_;
+  if (typeof _origShowGroups === 'function') {
+    window.__chatShowGroupList_ = function() {
+      _origShowGroups();
+      syncUnreadBadges_();
+    };
+  }
+
+  updateSoundBtn_();
+  setInterval(function() {
+    updateSoundBtn_();
+    syncUnreadBadges_();
+    initBgChatNotif_();
+  }, 3000);
+  setTimeout(initBgChatNotif_, 2200);
 })();
 </script>
 
