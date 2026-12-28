@@ -5870,8 +5870,15 @@
           if (String(window.__seFullEditLockedNomor || '').trim() !== String(rec.nomor || '').trim()) return;
           if (window.__seFullEditDirty) return;
           var d = resp.draft;
+          var _localTs = Number((savedOne && (savedOne.savedAt || savedOne.updatedAt)) || 0);
+          var _sheetTs = Number((d && (d.savedAt || d.updatedAt)) || 0);
+          if (_localTs > 0 && (_sheetTs <= 0 || _localTs >= _sheetTs)) return;
           var pNow = document.getElementById('previewContent');
-          if (pNow) pNow.innerHTML = enforceLockedNomorInHtml_(d.html, rec.nomor);
+          if (pNow) {
+            pNow.innerHTML = enforceLockedNomorInHtml_(d.html, rec.nomor);
+            if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
+            if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
+          }
           if (d.pembuat) {
             if (document.getElementById('genPembuat')) document.getElementById('genPembuat').value = d.pembuat;
             if (document.getElementById('fullEditPembuat')) document.getElementById('fullEditPembuat').value = d.pembuat;
