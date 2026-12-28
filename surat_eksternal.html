@@ -4270,6 +4270,7 @@
       }
 
       window.updateSeAuthVisuals_ = function () {
+        if (typeof window.syncSeMutualParafTtd_ === 'function') window.syncSeMutualParafTtd_();
         const preview = document.getElementById('previewContent');
         if (!preview) return;
         const pChecked = Boolean(document.getElementById('seChkParaf')?.checked);
@@ -4535,9 +4536,53 @@
         }
       }
 
+      function syncSeMutualParafTtd_(changedId) {
+        const chkParaf = document.getElementById('seChkParaf');
+        const chkTtd = document.getElementById('seChkTtd');
+        const lblParaf = chkParaf ? chkParaf.closest('label') : null;
+        const lblTtd = document.getElementById('seLblTtd') || (chkTtd ? chkTtd.closest('label') : null);
+        const ttdAllowed = Boolean(seAuth.canUseTtd && seAuth.ttd);
+
+        if (changedId === 'seChkParaf' && chkParaf && chkParaf.checked && chkTtd) {
+          chkTtd.checked = false;
+        } else if (changedId === 'seChkTtd' && chkTtd && chkTtd.checked && chkParaf) {
+          chkParaf.checked = false;
+        } else if (chkParaf && chkParaf.checked && chkTtd && chkTtd.checked) {
+          chkTtd.checked = false;
+        }
+
+        const parafOn = Boolean(chkParaf && chkParaf.checked);
+        const ttdOn = Boolean(chkTtd && chkTtd.checked && ttdAllowed);
+
+        if (chkTtd) {
+          const disableTtd = !ttdAllowed || parafOn;
+          chkTtd.disabled = disableTtd;
+          if (parafOn) chkTtd.checked = false;
+          if (lblTtd) {
+            lblTtd.classList.toggle('opacity-60', disableTtd);
+            lblTtd.classList.toggle('cursor-not-allowed', disableTtd);
+            lblTtd.classList.toggle('cursor-pointer', !disableTtd);
+          }
+        }
+        if (chkParaf) {
+          const disableParaf = ttdOn;
+          chkParaf.disabled = disableParaf;
+          if (ttdOn) chkParaf.checked = false;
+          if (lblParaf) {
+            lblParaf.classList.toggle('opacity-60', disableParaf);
+            lblParaf.classList.toggle('cursor-not-allowed', disableParaf);
+            lblParaf.classList.toggle('cursor-pointer', !disableParaf);
+          }
+        }
+      }
+      window.syncSeMutualParafTtd_ = syncSeMutualParafTtd_;
+
       function bindSeAuthEvents_() {
         ['seChkParaf', 'seChkTtd', 'seChkStamp'].forEach((id) => {
-          document.getElementById(id)?.addEventListener('change', () => window.updateSeAuthVisuals_());
+          document.getElementById(id)?.addEventListener('change', () => {
+            syncSeMutualParafTtd_(id);
+            window.updateSeAuthVisuals_();
+          });
         });
         document.getElementById('seBtnIssueVerify')?.addEventListener('click', issueSeVerify_);
         document.getElementById('seBtnRefreshAssets')?.addEventListener('click', () => {
