@@ -294,6 +294,13 @@
     .se-eval-kop-mode .lti-footer-wrap {
       display: none !important;
     }
+    .se-lti-sig-space:has(.se-sig-overlay) {
+      border-color: transparent !important;
+      background: transparent !important;
+    }
+    .se-lti-sig-space:has(.se-sig-overlay) .se-eval-sig-hint {
+      display: none !important;
+    }
     .se-eval-kop-mode #previewContent {
       padding: 0 !important;
     }
@@ -4301,6 +4308,13 @@
             ov.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;display:flex;align-items:center;justify-content:flex-start;overflow:visible;';
             ov.innerHTML = html;
             slot.appendChild(ov);
+            slot.style.borderColor = 'transparent';
+            slot.style.background = 'transparent';
+            const hintSpan = slot.querySelector('.se-eval-sig-hint');
+            if (hintSpan) hintSpan.style.display = 'none';
+          } else {
+            const hintSpan = slot.querySelector('.se-eval-sig-hint');
+            if (hintSpan) hintSpan.style.display = '';
           }
         });
         if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
@@ -5739,6 +5753,17 @@
           var _hasEvalKop = _isEvalSource || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(_restoredHtml);
           window.__seToggleEvalKopMode_(_hasEvalKop);
         }
+        // Auto-upgrade legacy Evaluasi Staf placeholder so Stempel/TTD/Paraf overlay works on old drafts too
+        if (prevEl && !prevEl.querySelector('.se-lti-sig-space')) {
+          prevEl.querySelectorAll('span').forEach(function(sp) {
+            if (/Ruang TTD,\s*Stempel/i.test(sp.textContent || '')) {
+              sp.classList.add('se-eval-sig-hint');
+              var box = sp.parentElement;
+              if (box) box.classList.add('se-lti-sig-space');
+            }
+          });
+        }
+        if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
         if (savedOne.pembuat) {
           if (document.getElementById('genPembuat')) document.getElementById('genPembuat').value = savedOne.pembuat;
           if (document.getElementById('fullEditPembuat')) document.getElementById('fullEditPembuat').value = savedOne.pembuat;
