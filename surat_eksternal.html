@@ -889,6 +889,7 @@
           </div>
           <span id="genNumberBadge" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-mono font-semibold">072</span>
         </div>
+        <div id="genGapNoPicker" class="hidden flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900"></div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="sm:col-span-2">
@@ -1576,6 +1577,75 @@
       return String(max + 1).padStart(3, '0');
     }
 
+    function getMissingRecentNoUruts_(lookback = 20) {
+      let max = 0;
+      const used = new Set();
+      for (const r of records) {
+        const n = parseInt(r.noUrut, 10);
+        if (!isNaN(n) && n > 0) {
+          used.add(n);
+          if (n > max) max = n;
+        }
+      }
+      const missing = [];
+      const start = Math.max(1, max - lookback);
+      for (let i = start; i < max; i++) {
+        if (!used.has(i)) missing.push(String(i).padStart(3, '0'));
+      }
+      return missing;
+    }
+
+    function getEffectiveNextNoUrut_() {
+      const ov = String(window.__seOverrideNextNo || '').trim();
+      if (ov && !records.some(r => String(r.noUrut).padStart(3, '0') === ov.padStart(3, '0'))) {
+        return ov.padStart(3, '0');
+      }
+      return getNextNoUrut();
+    }
+
+    function renderGenGapPicker_() {
+      const box = document.getElementById('genGapNoPicker');
+      if (!box) return;
+      if (window.__seFullEditLockedNomor) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const missing = getMissingRecentNoUruts_(20);
+      const ov = String(window.__seOverrideNextNo || '').trim();
+      const autoNo = getNextNoUrut();
+      if (missing.length === 0 && !ov) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      let html = '<span class="font-semibold">Nomor kosong terlewat:</span>';
+      missing.forEach(no => {
+        const active = (ov && ov.padStart(3, '0') === no);
+        const cls = active
+          ? 'bg-emerald-700 text-white border-emerald-700'
+          : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100';
+        html += `<button type="button" data-pick-gap-no="${no}" class="px-2 py-0.5 rounded-lg border font-mono font-bold text-[11px] transition ${cls}">${no}${active ? ' ✓' : ''}</button>`;
+      });
+      if (ov) {
+        html += `<button type="button" data-pick-gap-no="" class="ml-auto px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-medium text-[10.5px]">Kembali otomatis (${autoNo})</button>`;
+      }
+      box.innerHTML = html;
+      box.querySelectorAll('[data-pick-gap-no]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          window.__seOverrideNextNo = btn.dataset.pickGapNo || '';
+          if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview();
+          renderGenGapPicker_();
+          if (typeof showToast === 'function') {
+            showToast(window.__seOverrideNextNo
+              ? `Nomor surat diatur ke ${window.__seOverrideNextNo} (mengisi nomor yang terlewat).`
+              : `Nomor surat kembali otomatis ke ${getNextNoUrut()}.`);
+          }
+        });
+      });
+    }
+
     function getAnomalyTags(row, duplicateSet) {
       const tags = [];
       if (duplicateSet.has(row.noUrut)) tags.push('Nomor ganda');
@@ -1674,6 +1744,7 @@
       document.getElementById('kpiEksternal').textContent = eks;
       document.getElementById('kpiKeduanya').textContent = ked;
       document.getElementById('kpiNextNo').textContent = getNextNoUrut();
+      if (typeof renderGenGapPicker_ === 'function') renderGenGapPicker_();
       document.getElementById('kpiLastRef').textContent = last ? `Terakhir: ${last.nomor}` : 'Database kosong';
       document.getElementById('kpiAnomali').textContent = anom;
       document.getElementById('badgeEksternal').textContent = eks;
@@ -1934,7 +2005,7 @@
       const { bulan, tahun } = getRomanAndYear(tanggal);
       const dt = formatHariTanggal(tanggal);
       const _lockedNo = String(window.__seFullEditLockedNomor || '').trim();
-      const nextNo = _lockedNo ? (_lockedNo.split('/')[0] || getNextNoUrut()) : getNextNoUrut();
+      const nextNo = _lockedNo ? (_lockedNo.split('/')[0] || getNextNoUrut()) : getEffectiveNextNoUrut_();
       const nomor = _lockedNo || `${nextNo}/${ref.kode}-${divisi}.LTI/${bulan}/${tahun}`;
       const tujuan = document.getElementById('genTujuan').value.trim() || '[Nama Lengkap / Instansi Penerima]';
       const perihal = document.getElementById('genPerihal').value.trim() || `[Perihal ${ref.nama}]`;
@@ -3050,7 +3121,7 @@
     document.getElementById('btnSaveFromGen').addEventListener('click', () => {
       guardEdit(() => {
         const info = buildLetterText();
-        const nextNo = getNextNoUrut();
+        const nextNo = getEffectiveNextNoUrut_();
         if (records.some(r => r.noUrut === nextNo)) {
           showToast(`Ditolak! Nomor ${nextNo} sudah terpakai. Tarik data terbaru dulu.`);
           return;
@@ -3134,6 +3205,7 @@
             isiSuratHtml: isiHtml
           });
         }
+        window.__seOverrideNextNo = '';
         refreshAll();
         if (typeof switchTab === 'function') switchTab('antrean');
         showToast(`Surat ${info.nomor} disimpan ke Antrean Review & TTD (belum masuk Agenda Surat SDM).`);
