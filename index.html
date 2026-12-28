@@ -18422,6 +18422,7 @@ async function submitAdminResetPassword(e) {
     } catch (_e) {}
     return Object.values(byKey).sort(function(a, b) { return a.name.localeCompare(b.name, 'id'); });
   }
+  window.__getKnownChatDirectoryUsers_ = getKnownDirectoryUsers_;
 
   window.__canAccessChatGroup_ = function(groupObj) {
     if (!groupObj) return false;
@@ -18940,41 +18941,85 @@ async function submitAdminResetPassword(e) {
     return 'dm_' + [a, b].sort().join('__');
   }
 
+  var _fbDirUsers = {};
+  var _fbDirBound = false;
+
+  async function syncFirebaseDirectory_() {
+    if (_fbDirBound) return;
+    if (typeof getFirebaseChatConfig_ !== 'function' || !getFirebaseChatConfig_()) return;
+    if (typeof ensureFirebaseChatDb_ !== 'function') return;
+    try {
+      var db = await ensureFirebaseChatDb_();
+      if (!db || _fbDirBound) return;
+      _fbDirBound = true;
+      var me = getMyIdentitySafe_();
+      var myKey = normKey_(me.email || me.id || me.name);
+      if (myKey && (me.email || me.name)) {
+        db.ref('lti_chat/directory/' + myKey).set({
+          name: me.name || me.email || 'Staf LTI',
+          email: me.email || '',
+          role: me.role || 'staf',
+          lastSeen: Date.now()
+        }).catch(function() {});
+      }
+      db.ref('lti_chat/directory').on('value', function(snap) {
+        _fbDirUsers = snap.val() || {};
+        if (_popupListTab === 'dm') renderPopupDmList_();
+        if (_fullListTab === 'dm') renderFullDmList_();
+      }, function() {});
+    } catch (_e) {}
+  }
+  setTimeout(syncFirebaseDirectory_, 1800);
+  setInterval(syncFirebaseDirectory_, 4500);
+
   function getDmPeers_() {
     var me = getMyIdentitySafe_();
     var myEmail = String(me.email || '').trim().toLowerCase();
     var myName = String(me.name || '').trim().toLowerCase();
-    var raw = [];
-    try {
-      if (typeof getKnownDirectoryUsers_ === 'function') raw = getKnownDirectoryUsers_() || [];
-    } catch (_e) {}
-    if (!raw.length && typeof state !== 'undefined' && state) {
-      var pool = []
-        .concat(Array.isArray(state.users) ? state.users : [])
-        .concat(Array.isArray(state.employees) ? state.employees : [])
-        .concat(Array.isArray(state.empData) ? state.empData : []);
-      var seen = {};
-      pool.forEach(function(item) {
-        if (!item) return;
-        var em = String(item.email || item.EMAIL || '').trim().toLowerCase();
-        var nm = String(item.name || item.nama || item.NAMA || item['NAMA LENGKAP'] || '').trim();
-        var rl = String(item.role || item.jabatan || item.JABATAN || 'Staf LTI').trim();
-        if (!em && !nm) return;
-        var k = em || normKey_(nm);
-        if (seen[k]) return;
-        seen[k] = true;
-        raw.push({ key: k, email: em, name: nm || em, role: rl });
-      });
+    var byKey = {};
+    function add(name, email, role) {
+      var em = String(email || '').trim().toLowerCase();
+      var nm = String(name || em || '').trim();
+      if (!nm) return;
+      var k = em || ('name:' + nm.toLowerCase());
+      if (!byKey[k]) byKey[k] = { key: k, name: nm, email: em, role: String(role || 'Staf LTI').trim() };
+      else if (role && byKey[k].role === 'Staf LTI') byKey[k].role = String(role);
     }
-    return raw.filter(function(u) {
-      if (!u) return false;
+    try {
+      if (typeof window.__getKnownChatDirectoryUsers_ === 'function') {
+        (window.__getKnownChatDirectoryUsers_() || []).forEach(function(u) {
+          add(u.name || u.nama, u.email, u.role);
+        });
+      }
+    } catch (_e) {}
+    try {
+      if (typeof loadSyncedAuthUsers === 'function') {
+        (loadSyncedAuthUsers() || []).forEach(function(u) {
+          add(u.name || u.nama, u.email, u.role);
+        });
+      }
+    } catch (_e) {}
+    try {
+      if (typeof RAW_DATA !== 'undefined' && RAW_DATA && Array.isArray(RAW_DATA.pegawai)) {
+        RAW_DATA.pegawai.forEach(function(p) {
+          add(p.nama || p.name, p.email || '', p.jabatan || p.divisi || 'Staf LTI');
+        });
+      }
+    } catch (_e) {}
+    try {
+      Object.keys(_fbDirUsers || {}).forEach(function(k) {
+        var u = _fbDirUsers[k];
+        if (u && (u.name || u.email)) add(u.name, u.email, u.role);
+      });
+    } catch (_e) {}
+    return Object.keys(byKey).map(function(k) { return byKey[k]; }).filter(function(u) {
       var ue = String(u.email || '').trim().toLowerCase();
       var un = String(u.name || '').trim().toLowerCase();
       if (myEmail && ue && ue === myEmail) return false;
       if (!myEmail && myName && un && un === myName) return false;
       return true;
     }).sort(function(a, b) {
-      return String(a.name || '').localeCompare(String(b.name || ''));
+      return String(a.name || '').localeCompare(String(b.name || ''), 'id');
     });
   }
 
