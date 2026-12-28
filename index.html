@@ -18077,6 +18077,7 @@ async function submitAdminResetPassword(e) {
         _ltiChatState.messages[gid].push(Object.assign({ key: newKey }, payload));
       }
       _ltiChatState.connStatus = 'live';
+      if (typeof window.__renderPopupMessagesNow_ === 'function') window.__renderPopupMessagesNow_(true);
       if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(true);
       inp.value = '';
       inp.style.height = 'auto';
@@ -18104,9 +18105,24 @@ async function submitAdminResetPassword(e) {
 
   // Hook into existing chat refresh callbacks so floating popup stays live
   var _origRefreshMsgs = (typeof refreshChatMessagesOnly_ === 'function') ? refreshChatMessagesOnly_ : null;
+  window.__setPopupChatMode_ = function(m) {
+    _fcMode = (m === 'room') ? 'room' : 'groups';
+  };
+  window.__renderPopupMessagesNow_ = function(scrollBottom) {
+    _fcMode = 'room';
+    renderPopupMessages_(scrollBottom);
+  };
   window.refreshChatMessagesOnly_ = function(scrollBottom) {
     if (_origRefreshMsgs) _origRefreshMsgs(scrollBottom);
-    if (_fcOpen && _fcMode === 'room') renderPopupMessages_(scrollBottom);
+    var pEl = document.getElementById('ltiChatPopup');
+    var rEl = document.getElementById('ltiChatRoomView');
+    var popupVisible = pEl && !pEl.classList.contains('hidden');
+    var roomVisible = rEl && !rEl.classList.contains('hidden');
+    if (popupVisible && roomVisible) {
+      _fcOpen = true;
+      _fcMode = 'room';
+      renderPopupMessages_(scrollBottom);
+    }
   };
   var _origRefreshPill = (typeof refreshChatStatusPill_ === 'function') ? refreshChatStatusPill_ : null;
   window.refreshChatStatusPill_ = function() {
@@ -19094,7 +19110,9 @@ async function submitAdminResetPassword(e) {
       if (bk) bk.classList.remove('hidden');
       if (tt) tt.textContent = dmObj.name;
       if (sb) sb.textContent = dmObj.desc;
+      if (typeof window.__setPopupChatMode_ === 'function') window.__setPopupChatMode_('room');
       if (typeof connectChatToGroup_ === 'function') connectChatToGroup_(dmObj.id);
+      if (typeof window.__renderPopupMessagesNow_ === 'function') window.__renderPopupMessagesNow_(true);
       if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(true);
       setTimeout(function() {
         var inp = document.getElementById('ltiChatPopupInput');
@@ -19750,6 +19768,10 @@ async function submitAdminResetPassword(e) {
       var newKey = (ref && ref.key) ? ref.key : ('local_' + Date.now());
       if (!_ltiChatState.messages[gid].some(function(x) { return x.key === newKey; })) {
         _ltiChatState.messages[gid].push(Object.assign({ key: newKey }, payload));
+      }
+      if (typeof window.__renderPopupMessagesNow_ === 'function') {
+        var rvChk = document.getElementById('ltiChatRoomView');
+        if (rvChk && !rvChk.classList.contains('hidden')) window.__renderPopupMessagesNow_(true);
       }
       if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(true);
       if (typeof showToast === 'function') showToast(file.name + ' terkirim!');
