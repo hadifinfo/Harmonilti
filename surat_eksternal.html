@@ -932,7 +932,8 @@
           </div>
         </div>
 
-        <div id="seAuthVerifyPanel" class="mt-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-2.5">
+        <div id="seDraftModeNotice" class="mt-3 p-3 rounded-xl border border-slate-200 bg-slate-50 text-[11.5px] text-slate-600 leading-relaxed"><div class="font-semibold text-slate-800 mb-0.5">Tahap 1 — Draf Kosong (Tanpa TTD &amp; QR)</div>Saat membuat surat baru di sini, tombol <strong>Tanda Tangan</strong> &amp; <strong>Terbitkan Kode QR</strong> sengaja disembunyikan. Klik <strong>Simpan ke Antrean TTD</strong> terlebih dahulu, lalu buka menu <strong>Edit</strong> di tab <strong>Antrean TTD</strong> untuk memasang tanda tangan (bisa disimpan bertahap satu per satu) dan menerbitkan QR sebelum terbit resmi.</div>
+        <div id="seAuthVerifyPanel" class="hidden mt-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700"></i>
@@ -942,7 +943,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700">
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="seChkParaf" type="checkbox" checked class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+              <input id="seChkParaf" type="checkbox" class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
               <span>Paraf HRD</span>
             </label>
             <label id="seLblTtd" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -951,7 +952,7 @@
               <span id="seTtdNote" class="text-[10px] text-slate-400"></span>
             </label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="seChkStamp" type="checkbox" checked class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+              <input id="seChkStamp" type="checkbox" class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
               <span>Stempel Resmi LTI</span>
             </label>
           </div>
@@ -5481,6 +5482,7 @@
         return;
       }
       window.__seFullEditLockedNomor = String(rec.nomor || '').trim();
+      if (typeof window.__seSyncAuthPanelVisibility_ === 'function') window.__seSyncAuthPanelVisibility_();
       var ref = (typeof REF_TYPES !== 'undefined' && (REF_TYPES.find(function(t) { return t.kode === rec.kodeJenis && t.nama === rec.jenisSurat; }) || REF_TYPES.find(function(t) { return t.kode === rec.kodeJenis; }) || REF_TYPES[0])) || null;
       if (ref && document.getElementById('genJenis')) document.getElementById('genJenis').value = ref.key;
       if (document.getElementById('genDivisi')) document.getElementById('genDivisi').value = rec.kodeDivisi || 'HR';
@@ -5770,6 +5772,7 @@
           if (wantSave) await window.__seSaveFullEditNow_();
         }
         window.__seFullEditLockedNomor = '';
+        if (typeof window.__seSyncAuthPanelVisibility_ === 'function') window.__seSyncAuthPanelVisibility_();
         window.__seFullEditDirty = false;
         var banner = document.getElementById('genFullEditBanner');
         if (banner) banner.classList.add('hidden');
@@ -5997,7 +6000,16 @@
     if (typeof showToast === 'function') showToast('Status ' + nomor + ' diperbarui: ' + (STATUS_LABELS[sel.value] || sel.value));
   });
 
-  setTimeout(function() { updateBadge_(); }, 250);
+  window.__seSyncAuthPanelVisibility_ = function() {
+    var inEdit = !!String(window.__seFullEditLockedNomor || '').trim();
+    var authP = document.getElementById('seAuthVerifyPanel');
+    var draftN = document.getElementById('seDraftModeNotice');
+    var btnQueue = document.getElementById('btnSaveFromGen');
+    if (authP) authP.classList.toggle('hidden', !inEdit);
+    if (draftN) draftN.classList.toggle('hidden', inEdit);
+    if (btnQueue) btnQueue.classList.toggle('hidden', inEdit);
+  };
+  setTimeout(function() { updateBadge_(); window.__seSyncAuthPanelVisibility_(); }, 250);
 })();
 </script>
 
