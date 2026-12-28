@@ -19851,11 +19851,18 @@ async function submitAdminResetPassword(e) {
         var rawHtml = node.innerHTML || '';
         if (/(https?:\/\/|www\.)/i.test(rawHtml)) {
           node.dataset.linkified = '1';
-          var urlRe = new RegExp('((https?:\/\/[^\s<"]+)|(www\.[^\s<"]+))', 'gi');
+          var urlRe = /(https?:\/\/[^\s<"]+|www\.[^\s<"]+)/gi;
           node.innerHTML = rawHtml.replace(urlRe, function(match) {
-            var href = match.toLowerCase().indexOf('http') === 0 ? match : ('https://' + match);
-            if (!/^https?:\/\//i.test(href)) return match;
-            return '<a href="' + href + '" target="_blank" rel="noopener noreferrer" style="color:#027eb5;text-decoration:underline;word-break:break-all;">' + match + '</a>';
+            var trailing = '';
+            while (/[.,!?;:)\]]$/.test(match)) {
+              trailing = match.slice(-1) + trailing;
+              match = match.slice(0, -1);
+            }
+            var rawHref = match.replace(/&amp;/g, '&');
+            var href = rawHref.toLowerCase().indexOf('http') === 0 ? rawHref : ('https://' + rawHref);
+            if (!/^https?:\/\//i.test(href)) return match + trailing;
+            var safeHref = href.replace(/"/g, '&quot;');
+            return '<a href="' + safeHref + '" target="_blank" rel="noopener noreferrer" style="color:#027eb5;text-decoration:underline;word-break:break-all;">' + match + '</a>' + trailing;
           });
         }
       }
