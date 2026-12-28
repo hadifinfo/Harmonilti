@@ -923,7 +923,9 @@
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tujuan / Pihak Penerima</label>
-            <input id="genTujuan" type="text" placeholder="Contoh: Pimpinan BSI Kantor Cabang Bandung" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
+            <input id="genTujuan" type="text" list="genTujuanDatalist" placeholder="Contoh: Pimpinan BSI Kantor Cabang Bandung" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
+            <datalist id="genTujuanDatalist"></datalist>
+            <div id="genAlamatHint" class="hidden mt-1 text-[10px] font-medium text-emerald-700"></div>
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Perihal / Keterangan di Indeks</label>
@@ -2672,7 +2674,12 @@
           .replaceAll('[Simulasi Lembur]', mkField_('lembur', formatRpId_(kv.lembur), 'Simulasi lembur (Rp)'))
           .replaceAll('[Simulasi Bonus]', mkField_('bonus', formatRpId_(kv.bonus), 'Simulasi bonus (Rp)'))
           .replaceAll('[Total THP]', `<span class="se-inline-computed" data-kpk-field="total" title="Dihitung otomatis">${formatRpId_(kv.total)}</span>`)
-          .replaceAll('[Alamat Lengkap Karyawan]', mkField_('alamat', 'Isi alamat lengkap karyawan', 'Alamat lengkap karyawan'));
+          .replaceAll('[Alamat Lengkap Karyawan]', (() => {
+            const tujuanRaw = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
+            const foundAddr = (typeof window.lookupEmpAlamat_ === 'function') ? window.lookupEmpAlamat_(tujuanRaw) : '';
+            if (typeof window.__seUpdateAlamatHint_ === 'function') window.__seUpdateAlamatHint_(tujuanRaw, foundAddr);
+            return mkField_('alamat', foundAddr ? escapeHtml(foundAddr) : 'Isi alamat lengkap karyawan', foundAddr ? 'Alamat otomatis dari Data Pegawai' : 'Alamat lengkap karyawan');
+          })());
       }
       document.getElementById('previewContent').innerHTML = htmlOut;
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
@@ -3922,10 +3929,16 @@
             }
           }
           // Sync identical fields if same placeholder appears more than once in the letter
-          if (['durasi', 'gapok', 'tunjOps', 'tunjPerf', 'lemburJam', 'lembur', 'bonus'].includes(key)) {
+          if (['durasi', 'gapok', 'tunjOps', 'tunjPerf', 'lemburJam', 'lembur', 'bonus', 'alamat'].includes(key)) {
             previewEl.querySelectorAll('.se-inline-field[data-kpk-field="' + key + '"]').forEach((other) => {
               if (other !== fld) other.textContent = rawTxt;
             });
+          }
+          if (key === 'alamat' && typeof window.saveEmpAlamatCache_ === 'function') {
+            const tujuanNow = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
+            if (tujuanNow && rawTxt && rawTxt.toLowerCase() !== 'isi alamat lengkap karyawan') {
+              window.saveEmpAlamatCache_(tujuanNow, rawTxt);
+            }
           }
         }
         // Fallback hitung THP otomatis langsung dari tabel KOMPONEN GAJI (berlaku untuk draf baru maupun draf lama)
@@ -4339,6 +4352,10 @@
       if (!msg) return;
       if (msg.type === 'LTI_SE_ASSETS' && typeof window.handleSeAssetsMsg_ === 'function') {
         window.handleSeAssetsMsg_(msg);
+        return;
+      }
+      if (msg.type === 'LTI_SE_EMP_DATA' && typeof window.handleSeEmpDataMsg_ === 'function') {
+        window.handleSeEmpDataMsg_(msg);
         return;
       }
       if (msg.type === 'LTI_SE_VERIFY_RESULT' && typeof window.handleSeVerifyResultMsg_ === 'function') {
@@ -6474,6 +6491,141 @@
     if (btnQueue) btnQueue.classList.toggle('hidden', inEdit);
   };
   setTimeout(function() { updateBadge_(); window.__seSyncAuthPanelVisibility_(); }, 250);
+})();
+</script>
+
+
+<script>
+(function() {
+  var ADDR_CACHE_KEY = 'lti_emp_addr_cache_v1';
+  window.__seEmpDir = window.__seEmpDir || [];
+
+  function normName_(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/[.,]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function loadAddrCache_() {
+    try {
+      var raw = localStorage.getItem(ADDR_CACHE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  window.saveEmpAlamatCache_ = function(nama, alamat) {
+    var k = normName_(nama);
+    var v = String(alamat || '').trim();
+    if (!k || !v || v.toLowerCase() === 'isi alamat lengkap karyawan') return;
+    try {
+      var map = loadAddrCache_();
+      map[k] = v;
+      localStorage.setItem(ADDR_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  };
+
+  window.lookupEmpAlamat_ = function(nama) {
+    var q = normName_(nama);
+    if (!q) return '';
+    var list = Array.isArray(window.__seEmpDir) ? window.__seEmpDir : [];
+    // 1. Exact normalized match on NAMA LENGKAP (col C)
+    var hit = list.find(function(x) { return x && x.alamat && normName_(x.nama) === q; });
+    if (hit) return String(hit.alamat).trim();
+    // 2. Normalized match on PANGGILAN (col D)
+    hit = list.find(function(x) { return x && x.alamat && x.panggilan && normName_(x.panggilan) === q; });
+    if (hit) return String(hit.alamat).trim();
+    // 3. Unique partial match (min 4 chars)
+    if (q.length >= 4) {
+      var partials = list.filter(function(x) {
+        if (!x || !x.alamat) return false;
+        var n = normName_(x.nama);
+        return n && (n.indexOf(q) !== -1 || q.indexOf(n) !== -1);
+      });
+      if (partials.length === 1) return String(partials[0].alamat).trim();
+    }
+    // 4. Fallback local cache (alamat yg pernah diisi manual / tersinkron)
+    var cache = loadAddrCache_();
+    if (cache && cache[q]) return String(cache[q]).trim();
+    return '';
+  };
+
+  window.__seUpdateAlamatHint_ = function(nama, addr) {
+    var el = document.getElementById('genAlamatHint');
+    if (!el) return;
+    if (nama && addr) {
+      el.textContent = '✓ Alamat otomatis terisi dari Data Pegawai';
+      el.classList.remove('hidden');
+    } else {
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+  };
+
+  function rebuildDatalist_() {
+    var dl = document.getElementById('genTujuanDatalist');
+    if (!dl) return;
+    var list = Array.isArray(window.__seEmpDir) ? window.__seEmpDir : [];
+    var seen = {};
+    var html = '';
+    list.forEach(function(x) {
+      var nm = String(x && x.nama || '').trim();
+      if (!nm || seen[nm.toLowerCase()]) return;
+      seen[nm.toLowerCase()] = 1;
+      var esc = nm.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      html += '<option value="' + esc + '"></option>';
+    });
+    dl.innerHTML = html;
+  }
+
+  function tryFillPlaceholderInPreview_() {
+    var previewEl = document.getElementById('previewContent');
+    var tujuanEl = document.getElementById('genTujuan');
+    if (!previewEl || !tujuanEl) return;
+    var nama = String(tujuanEl.value || '').trim();
+    var addr = window.lookupEmpAlamat_(nama);
+    if (!addr) return;
+    var fields = previewEl.querySelectorAll('.se-inline-field[data-kpk-field="alamat"]');
+    var filled = false;
+    fields.forEach(function(el) {
+      var cur = String(el.textContent || '').trim().toLowerCase();
+      if (!cur || cur === 'isi alamat lengkap karyawan' || cur === '[alamat lengkap karyawan]') {
+        el.textContent = addr;
+        filled = true;
+      }
+    });
+    if (filled) window.__seUpdateAlamatHint_(nama, addr);
+  }
+
+  window.handleSeEmpDataMsg_ = function(msg) {
+    var items = (msg && Array.isArray(msg.items)) ? msg.items : [];
+    window.__seEmpDir = items;
+    if (items.length) {
+      try {
+        var cache = loadAddrCache_();
+        items.forEach(function(x) {
+          if (x && x.nama && x.alamat) {
+            cache[normName_(x.nama)] = String(x.alamat).trim();
+          }
+        });
+        localStorage.setItem(ADDR_CACHE_KEY, JSON.stringify(cache));
+      } catch (e) {}
+    }
+    rebuildDatalist_();
+    tryFillPlaceholderInPreview_();
+  };
+
+  function requestEmpData_() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'LTI_SE_REQUEST_EMP_DATA' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  setTimeout(requestEmpData_, 350);
+  setTimeout(requestEmpData_, 1500);
 })();
 </script>
 
