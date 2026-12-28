@@ -11876,6 +11876,10 @@ function applyCustomSuratOverride_(key, defObj) {
  }
 
  function renderRuangOnline(el) {
+  const gHdrRo = document.getElementById('globalHeader');
+  if (gHdrRo) gHdrRo.classList.add('hidden');
+  const mScrollRo = document.getElementById('mainScroll');
+  if (mScrollRo) mScrollRo.className = 'flex-1 overflow-hidden p-0';
   const u = (typeof state !== 'undefined' && state.currentUser) ? state.currentUser : {};
   const nama = String(u.name || u.nama || '').trim();
   const email = String(u.email || '').trim();
@@ -11899,10 +11903,11 @@ function applyCustomSuratOverride_(key, defObj) {
    iframeSrc = base + (base.includes('?') ? '&' : '?') + qs.toString();
   }
   el.innerHTML = `
-   <div class="space-y-3">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-     <iframe src="${escapeHtml(iframeSrc)}" title="Ruang Online LTI" class="w-full border-0" style="min-height: 84vh;"></iframe>
-    </div>
+   <div class="relative w-full h-screen bg-white overflow-hidden">
+    <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden fixed top-2 left-2 z-20 p-2 rounded-lg bg-[#0f3d3e] text-white shadow-md" aria-label="Buka menu">
+     <i data-lucide="menu" class="w-4 h-4"></i>
+    </button>
+    <iframe src="${escapeHtml(iframeSrc)}" title="Ruang Online LTI" class="w-full h-full border-0 block" style="height: 100vh;"></iframe>
    </div>`;
   if (window.lucide) lucide.createIcons();
  }
