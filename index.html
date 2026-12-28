@@ -1847,13 +1847,11 @@
       <label class="block text-xs font-semibold text-slate-700 mb-1">Pilihan Perihal Surat (Sesuai Jenis Surat Evaluasi)</label>
       <select id="suratFieldPerihalPreset" onchange="applySuratPerihalPreset(this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
        <option value="">— Pilih Perihal Surat (atau isi manual di bawah) —</option>
-       <option value="SURAT PENGHARGAAN & APRESIASI KINERJA">Surat Penghargaan (Staf Teladan)</option>
-       <option value="SURAT PEMBINAAN KEDISIPLINAN STAF">Surat Pembinaan Disiplin</option>
-       <option value="SURAT PERINGATAN PERTAMA (SP-1)">Surat Peringatan (SP-1)</option>
-       <option value="SURAT PERJANJIAN KERJA (KONTRAK)">Surat Perjanjian Kerja (Kontrak)</option>
-       <option value="PERJANJIAN KERJA SAMA (KEMITRAAN)">Perjanjian Kerja Sama (Kemitraan)</option>
-       <option value="SURAT PENGANGKATAN KARYAWAN TETAP">Surat Pengangkatan Karyawan Tetap</option>
-       <option value="SURAT SAPAAN UMUM & PENGECEKAN KEADAAN KERJA">Surat Sapaan Umum (Cek Keadaan Kerja)</option>
+       <option value="SURAT PENGHARGAAN & APRESIASI KINERJA">Surat Penghargaan (PGH)</option>
+       <option value="SURAT STAF TELADAN">Surat Staf Teladan (STD)</option>
+       <option value="SURAT PEMBINAAN KEDISIPLINAN STAF">Surat Pembinaan Disiplin (PMB)</option>
+       <option value="SURAT PERINGATAN PERTAMA (SP-1)">Surat Peringatan — SP-1 (SP)</option>
+       <option value="SURAT SAPAAN UMUM & PENGECEKAN KEADAAN KERJA">Surat Sapaan Umum / Surat Umum (TGR)</option>
        <option value="__CUSTOM__">Perihal Lainnya (Ketik Manual)</option>
       </select>
      </div>
@@ -5883,15 +5881,12 @@
  <label class="block text-xs font-medium text-slate-500 mb-1">Jenis Surat (Otomatis Sesuai Gabungan Absensi &amp; KPI)</label>
  <select id="letterTypeSelect" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
  <option value="AUTO" ${state.letterType === 'AUTO' ? 'selected' : ''}>Otomatis sesuai gabungan Kehadiran &amp; KPI</option>
- <option value="PENGHARGAAN" ${state.letterType === 'PENGHARGAAN' ? 'selected' : ''}>Surat Penghargaan (Staf Teladan)</option>
- <option value="PEMBINAAN" ${state.letterType === 'PEMBINAAN' ? 'selected' : ''}>Surat Pembinaan Disiplin</option>
- <option value="SP" ${state.letterType === 'SP' ? 'selected' : ''}>Surat Peringatan Pertama (SP-1)</option>
- <option value="SP2" ${state.letterType === 'SP2' ? 'selected' : ''}>Surat Peringatan Kedua (SP-2)</option>
- <option value="SP3" ${state.letterType === 'SP3' ? 'selected' : ''}>Surat Peringatan Ketiga (SP-3)</option>
- <option value="KONTRAK" ${state.letterType === 'KONTRAK' ? 'selected' : ''}>Surat Perjanjian Kerja (Kontrak)</option>
- <option value="KERJASAMA" ${state.letterType === 'KERJASAMA' ? 'selected' : ''}>Perjanjian Kerja Sama (Kemitraan)</option>
- <option value="PENGANGKATAN" ${state.letterType === 'PENGANGKATAN' ? 'selected' : ''}>Surat Pengangkatan Karyawan Tetap</option>
- <option value="SAPAAN" ${state.letterType === 'SAPAAN' ? 'selected' : ''}>Surat Sapaan Umum (Cek Keadaan Kerja)</option>
+ <option value="PENGHARGAAN" ${state.letterType === 'PENGHARGAAN' ? 'selected' : ''}>Surat Penghargaan (PGH)</option>
+ <option value="PEMBINAAN" ${state.letterType === 'PEMBINAAN' ? 'selected' : ''}>Surat Pembinaan Disiplin (PMB)</option>
+ <option value="SP" ${state.letterType === 'SP' ? 'selected' : ''}>Surat Peringatan — SP-1 (SP)</option>
+ <option value="SP2" ${state.letterType === 'SP2' ? 'selected' : ''}>Surat Peringatan — SP-2 (SP)</option>
+ <option value="SP3" ${state.letterType === 'SP3' ? 'selected' : ''}>Surat Peringatan — SP-3 (SP)</option>
+ <option value="SAPAAN" ${state.letterType === 'SAPAAN' ? 'selected' : ''}>Surat Sapaan Umum / Surat Umum (TGR)</option>
  </select>
  </div>
  ${activeLetter === 'SAPAAN' ? `
@@ -6776,11 +6771,9 @@
 
  const SURAT_PERIHAL_PRESETS = [
   'SURAT PENGHARGAAN & APRESIASI KINERJA',
+  'SURAT STAF TELADAN',
   'SURAT PEMBINAAN KEDISIPLINAN STAF',
   'SURAT PERINGATAN PERTAMA (SP-1)',
-  'SURAT PERJANJIAN KERJA (KONTRAK)',
-  'PERJANJIAN KERJA SAMA (KEMITRAAN)',
-  'SURAT PENGANGKATAN KARYAWAN TETAP',
   'SURAT SAPAAN UMUM & PENGECEKAN KEADAAN KERJA'
  ];
 
@@ -8788,12 +8781,13 @@
  function getMasterSuratCodeMeta(type) {
   const t = String(type || '').toUpperCase();
   if (t === 'SP' || t === 'SP1' || t === 'SP2' || t === 'SP3') return { kode: 'SP', nama: 'Surat Peringatan' };
-  if (t === 'PEMBINAAN' || t === 'PMB') return { kode: 'PMB', nama: 'Surat Pembinaan Karyawan' };
-  if (t === 'TEGURAN' || t === 'SAPAAN' || t === 'TGR') return { kode: 'TGR', nama: 'Surat Teguran' };
-  if (t === 'KONTRAK' || t === 'PKK' || t === 'KPK') return { kode: 'KPK', nama: 'Akad Karyawan Kontrak (PKK)' };
+  if (t === 'PEMBINAAN' || t === 'PMB') return { kode: 'PMB', nama: 'Surat Pembinaan Disiplin' };
+  if (t === 'TEGURAN' || t === 'SAPAAN' || t === 'TGR') return { kode: 'TGR', nama: 'Surat Sapaan Umum / Surat Umum' };
+  if (t === 'KONTRAK' || t === 'PKK' || t === 'KPK') return { kode: 'KPK', nama: 'Surat Kontrak/Perjanjian Kerja' };
   if (t === 'KERJASAMA' || t === 'PKS') return { kode: 'PKS', nama: 'Surat Perjanjian Kerja Sama' };
   if (t === 'PENGANGKATAN' || t === 'KEP') return { kode: 'KEP', nama: 'Surat Keputusan' };
-  return { kode: 'PGH', nama: 'Surat Pemberian Penghargaan' };
+  if (t === 'STAF_TELADAN' || t === 'STD') return { kode: 'STD', nama: 'Surat Staf Teladan' };
+  return { kode: 'PGH', nama: 'Surat Penghargaan' };
  }
 
  function getDefaultLetterNumber(type, idx, ym) {
@@ -15940,7 +15934,7 @@ async function submitAdminResetPassword(e) {
         frame.srcdoc = _seHtmlCache;
       } else {
         frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
-        fetch(SURAT_EKSTERNAL_URL + '?v=20261228l&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
+        fetch(SURAT_EKSTERNAL_URL + '?v=20261228n&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         }).then(txt => {

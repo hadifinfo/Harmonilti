@@ -1330,9 +1330,9 @@
       { key: 'SPB', kode: 'SPB', nama: 'Surat Pemberitahuan', sifat: 'Keduanya', divisi: 'YYS' },
       { key: 'SPP', kode: 'SPP', nama: 'Surat Pernyataan Penerimaan', sifat: 'Keduanya', divisi: 'YYS' },
       { key: 'ADD', kode: 'ADD', nama: 'Addendum', sifat: 'Keduanya', divisi: 'YYS' },
-      { key: 'KPK_PKT', kode: 'KPK', nama: 'Akad Karyawan Tetap (PKT)', sifat: 'Internal', divisi: 'HR', note: 'Format asli 2026' },
-      { key: 'KPK_PKP', kode: 'KPK', nama: 'Akad Karyawan Masa Percobaan (PKP)', sifat: 'Internal', divisi: 'HR', note: 'Format asli 2026' },
-      { key: 'KPK_PKK', kode: 'KPK', nama: 'Akad Karyawan Kontrak (PKK)', sifat: 'Internal', divisi: 'HR', note: 'Format asli 2026' },
+      { key: 'KPK_PKT', kode: 'KPK', nama: 'Surat Kontrak/Perjanjian Kerja', label: 'Akad Karyawan Tetap (PKT)', sifat: 'Internal', divisi: 'HR', note: 'Format asli 2026' },
+      { key: 'KPK_PKP', kode: 'KPK', nama: 'Surat Kontrak/Perjanjian Kerja', label: 'Akad Karyawan Masa Percobaan (PKP)', sifat: 'Internal', divisi: 'HR', note: 'Format asli 2026' },
+      { key: 'KPK_PKK', kode: 'KPK', nama: 'Surat Kontrak/Perjanjian Kerja', label: 'Akad Karyawan Kontrak (PKK)', sifat: 'Internal', divisi: 'HR', note: 'Format asli 2026' },
       { key: 'KEP', kode: 'KEP', nama: 'Surat Keputusan', sifat: 'Internal', divisi: 'HR' },
       { key: 'PJJ', kode: 'PJJ', nama: 'Surat Perjanjian', sifat: 'Internal', divisi: 'BDR' },
       { key: 'BAST', kode: 'BAST', nama: 'Berita Acara Serah Terima', sifat: 'Internal', divisi: 'SEK' },
@@ -1536,7 +1536,7 @@
       const modalJenis = document.getElementById('formJenis');
       const genJenis = document.getElementById('genJenis');
       const optionsHtml = REF_TYPES.map(t =>
-        `<option value="${t.key}">${t.kode} — ${t.nama} (${t.sifat})${t.note ? ' *' : ''}</option>`
+        `<option value="${t.key}">${t.kode} — ${t.label || t.nama} (${t.sifat})${t.note ? ' *' : ''}</option>`
       ).join('');
       if (!modalJenis.innerHTML) modalJenis.innerHTML = optionsHtml;
       if (!genJenis.innerHTML) genJenis.innerHTML = optionsHtml;
@@ -1694,6 +1694,7 @@
           <td class="py-2.5 px-4 font-mono font-bold text-emerald-900">${escapeHtml(t.kode)}</td>
           <td class="py-2.5 px-4 font-medium text-slate-800">
             ${escapeHtml(t.nama)}
+            ${t.label ? `<span class="ml-1.5 text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">${escapeHtml(t.label)}</span>` : ''}
             ${t.note ? `<span class="ml-1.5 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">${escapeHtml(t.note)}</span>` : ''}
           </td>
           <td class="py-2.5 px-4">${sifatBadge(t.sifat)}</td>
