@@ -1061,7 +1061,11 @@
                     <div class="font-bold text-amber-900">Mode Edit Full Isi Surat — Nomor &amp; QR Terkunci</div>
                     <div id="genFullEditMeta" class="text-[11px] text-amber-800 font-mono">-</div>
                   </div>
-                  <button id="btnExitFullEdit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold">Keluar Mode Edit</button>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="genFullEditSaveState" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">Siap diedit</span>
+                    <button id="btnSaveFullEdit" type="button" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-sm transition">Simpan Perubahan</button>
+                    <button id="btnExitFullEdit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold">Keluar Mode Edit</button>
+                  </div>
                 </div>
                 <div id="previewContent" class="print-body-pad flex-1"></div>
             </td></tr></tbody>
@@ -5344,18 +5348,91 @@
       if (typeof closeModal === 'function') closeModal();
       if (typeof switchTab === 'function') switchTab('generator');
       if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview();
-      // Keep original issued letter number visible inside the preview
+      var SAVED_EDIT_KEY = 'lti_full_edit_html_v1';
+      function readSavedEdits_() {
+        try { return JSON.parse(localStorage.getItem(SAVED_EDIT_KEY) || '{}') || {}; } catch (_e) { return {}; }
+      }
+      function setEditBadge_(text, kind) {
+        var b = document.getElementById('genFullEditSaveState');
+        if (!b) return;
+        b.textContent = text;
+        if (kind === 'ok') {
+          b.className = 'text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+        } else if (kind === 'dirty') {
+          b.className = 'text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300';
+        } else {
+          b.className = 'text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+        }
+      }
+      window.__seFullEditDirty = false;
+      window.__seSetEditBadge_ = setEditBadge_;
+      window.__seReadSavedEdits_ = readSavedEdits_;
+      window.__seSaveFullEditNow_ = function() {
+        var nomor = String(window.__seFullEditLockedNomor || '').trim();
+        var prevElNow = document.getElementById('previewContent');
+        if (!nomor || !prevElNow) {
+          if (typeof showToast === 'function') showToast('Tidak ada surat aktif untuk disimpan.');
+          return false;
+        }
+        try {
+          var map = readSavedEdits_();
+          map[nomor] = {
+            html: prevElNow.innerHTML,
+            savedAt: Date.now(),
+            perihal: (document.getElementById('genPerihal') && document.getElementById('genPerihal').value) || '',
+            tujuan: (document.getElementById('genTujuan') && document.getElementById('genTujuan').value) || ''
+          };
+          localStorage.setItem(SAVED_EDIT_KEY, JSON.stringify(map));
+          // Sync optional perihal back to local record list if present
+          if (typeof records !== 'undefined' && Array.isArray(records)) {
+            var targetRec = records.find(function(r) { return String(r.nomor || '').trim() === nomor; });
+            if (targetRec && map[nomor].perihal) {
+              targetRec.keterangan = map[nomor].perihal;
+              if (typeof saveRecords === 'function') saveRecords();
+            }
+          }
+          window.__seFullEditDirty = false;
+          var t = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          setEditBadge_('Tersimpan ✓ ' + t, 'ok');
+          if (typeof showToast === 'function') showToast('Perubahan isi surat ' + nomor + ' berhasil disimpan!');
+          return true;
+        } catch (err) {
+          setEditBadge_('Gagal simpan', 'dirty');
+          if (typeof showToast === 'function') showToast('Gagal menyimpan perubahan: ' + ((err && err.message) || err));
+          return false;
+        }
+      };
+
+      // Restore previously saved full-edit HTML if available; otherwise keep original issued letter number visible
       var prevEl = document.getElementById('previewContent');
-      if (prevEl && rec.nomor) {
-        prevEl.innerHTML = prevEl.innerHTML.replace(/\d{3}\/[A-Z]+-[A-Z]+\.LTI\/[IVX]+\/\d{4}/g, rec.nomor);
+      var savedAll = readSavedEdits_();
+      var savedOne = rec.nomor ? savedAll[String(rec.nomor).trim()] : null;
+      if (prevEl && savedOne && savedOne.html) {
+        prevEl.innerHTML = savedOne.html;
+        var stTime = savedOne.savedAt ? new Date(savedOne.savedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+        setEditBadge_('Versi tersimpan dimuat' + (stTime ? ' (' + stTime + ')' : ''), 'ok');
+      } else {
+        if (prevEl && rec.nomor) {
+          prevEl.innerHTML = prevEl.innerHTML.replace(/\d{3}\/[A-Z]+-[A-Z]+\.LTI\/[IVX]+\/\d{4}/g, rec.nomor);
+        }
+        setEditBadge_('Siap diedit', 'idle');
       }
       // Automatically enable inline edit mode for immediate editing of nominal uang / clauses
       var btnInline = document.getElementById('btnToggleInlineEdit');
       if (prevEl && prevEl.contentEditable !== 'true' && btnInline) {
         btnInline.click();
       }
+      if (prevEl && !prevEl.dataset.seDirtyBound) {
+        prevEl.dataset.seDirtyBound = '1';
+        prevEl.addEventListener('input', function() {
+          if (window.__seFullEditLockedNomor) {
+            window.__seFullEditDirty = true;
+            if (typeof window.__seSetEditBadge_ === 'function') window.__seSetEditBadge_('Belum disimpan', 'dirty');
+          }
+        });
+      }
       if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
-      if (typeof showToast === 'function') showToast('Mode Edit Full aktif untuk ' + rec.nomor + ' (nomor & QR terkunci).');
+      if (typeof showToast === 'function') showToast('Mode Edit Full aktif untuk ' + rec.nomor + ' (nomor & QR terkunci). Klik Simpan Perubahan setelah selesai.');
     }
 
     var btnFromModal = document.getElementById('btnOpenFullEditFromModal');
@@ -5367,10 +5444,21 @@
         if (rec) activateFullEdit_(rec);
       });
     }
+    var btnSave = document.getElementById('btnSaveFullEdit');
+    if (btnSave) {
+      btnSave.addEventListener('click', function() {
+        if (typeof window.__seSaveFullEditNow_ === 'function') window.__seSaveFullEditNow_();
+      });
+    }
     var btnExit = document.getElementById('btnExitFullEdit');
     if (btnExit) {
       btnExit.addEventListener('click', function() {
+        if (window.__seFullEditDirty && typeof window.__seSaveFullEditNow_ === 'function') {
+          var wantSave = confirm('Ada perubahan isi surat yang belum disimpan. Simpan perubahan sebelum keluar?');
+          if (wantSave) window.__seSaveFullEditNow_();
+        }
         window.__seFullEditLockedNomor = '';
+        window.__seFullEditDirty = false;
         var banner = document.getElementById('genFullEditBanner');
         if (banner) banner.classList.add('hidden');
         var prevEl = document.getElementById('previewContent');
