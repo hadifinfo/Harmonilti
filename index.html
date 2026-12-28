@@ -2640,7 +2640,7 @@
  const nama = r[1];
  if (!nama) return;
  if (!map[nama]) {
- map[nama] = { nama, dept: r[2], hadir: 0, sakit: 0, izin: 0, alpa: 0, cuti: 0, terlambat: 0, tepat: 0, telatHari: 0, total: 0 };
+ map[nama] = { nama, dept: r[2], hadir: 0, sakit: 0, izin: 0, alpa: 0, cuti: 0, terlambat: 0, tepat: 0, telatHari: 0, telatBobot: 0, total: 0 };
  }
  const s = map[nama];
  s.total++;
@@ -2651,8 +2651,14 @@
  s.cuti += r[11];
  s.terlambat += r[6];
  if (r[7] === 1 && r[11] === 0) {
- if (r[6] > 0) s.telatHari++;
- else s.tepat++;
+ const _lm = Number(r[6]) || 0;
+ if (_lm > 0) {
+ s.telatHari++;
+ // Berjenjang tanpa toleransi (0 menit): 1-5=0.25, 6-15=0.5, 16-30=1.0, >30=1.5
+ s.telatBobot += (_lm <= 5 ? 0.25 : (_lm <= 15 ? 0.5 : (_lm <= 30 ? 1.0 : 1.5)));
+ } else {
+ s.tepat++;
+ }
  }
  });
  return Object.values(map).sort((a, b) => a.nama.localeCompare(b.nama));
@@ -3120,29 +3126,35 @@
  const tepatPct = (tepat + telat) > 0 ? ((tepat / (tepat + telat)) * 100).toFixed(1) : '0.0';
  const cutiPct = aktifWork > 0 ? ((cuti / aktifWork) * 100).toFixed(1) : '0.0';
 
+ const maxHAAll = staff.reduce((mx, x) => Math.max(mx, (x.hadir || 0) + (x.alpa || 0)), 0);
+ const minReqDays = maxHAAll >= 10 ? Math.min(10, Math.ceil(maxHAAll * 0.5)) : 1;
  const scoredStaff = staff.map(s => {
  const totalHA = s.hadir + s.alpa;
  const hadirRate = totalHA > 0 ? (s.hadir / totalHA) * 100 : ((s.hadir + s.sakit + s.izin + s.cuti) > 0 ? 100 : 0);
  const tepatRate = s.hadir > 0 ? (s.tepat / s.hadir) * 100 : 0;
+ const hadirPts = totalHA > 0 ? (s.hadir / totalHA) * 60 : ((s.sakit + s.izin + s.cuti) > 0 ? 60 : 0);
+ const bobot = Number(s.telatBobot || 0);
+ const tepatPts = s.hadir > 0 ? Math.max(0, (1 - (bobot / s.hadir)) * 40) : 0;
+ const disiplinScore = Math.max(0, Math.min(100, hadirPts + tepatPts - (s.alpa * 10)));
  const penaltyScore = (s.alpa * 60) + s.terlambat;
- return { ...s, hadirRate, tepatRate, penaltyScore };
+ return { ...s, hadirRate, tepatRate, hadirPts, tepatPts, disiplinScore, penaltyScore };
  });
  const bestCmp = (a, b) =>
- (a.penaltyScore - b.penaltyScore) ||
+ (b.disiplinScore - a.disiplinScore) ||
  (a.alpa - b.alpa) ||
  (a.terlambat - b.terlambat) ||
- (b.hadirRate - a.hadirRate) ||
  (b.tepat - a.tepat) ||
  (b.hadir - a.hadir) ||
  a.nama.localeCompare(b.nama);
  const worstCmp = (a, b) =>
- (b.penaltyScore - a.penaltyScore) ||
+ (a.disiplinScore - b.disiplinScore) ||
  (b.alpa - a.alpa) ||
  (b.terlambat - a.terlambat) ||
- (a.hadirRate - b.hadirRate) ||
  (a.hadir - b.hadir) ||
  a.nama.localeCompare(b.nama);
- const rankEligible = scoredStaff.filter(s => !isExcludedEvalRankName(s.nama));
+ const baseEligible = scoredStaff.filter(s => !isExcludedEvalRankName(s.nama));
+ const minFiltered = baseEligible.filter(s => (s.hadir + s.alpa) >= minReqDays);
+ const rankEligible = minFiltered.length >= 3 ? minFiltered : baseEligible;
  const top3 = [...rankEligible].sort(bestCmp).slice(0, 3);
  const topNames = new Set(top3.map(x => x.nama));
  const remainingStaff = rankEligible.filter(x => !topNames.has(x.nama));
@@ -3228,7 +3240,7 @@
  <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></span>
  <div>
  <h3 class="text-sm font-semibold text-slate-800">3 Karyawan Kehadiran Terbaik</h3>
- <p class="text-[11px] text-slate-500">Berdasarkan minim alpa, persentase hadir &amp; ketepatan waktu</p>
+ <p class="text-[11px] text-slate-500">Skor Disiplin 0–100 (60% Hadir + 40% Tepat Waktu • toleransi 0 mnt)</p>
  </div>
  </div>
  <span class="text-[11px] font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Top 3</span>
@@ -3244,7 +3256,7 @@
  </div>
  </div>
  <div class="text-right shrink-0">
- <div class="text-sm font-bold text-emerald-700">${s.hadirRate.toFixed(1)}%</div>
+ <div class="text-sm font-bold text-emerald-700">${s.disiplinScore.toFixed(1)}<span class="text-[10px] font-medium text-emerald-600/80">/100</span></div>
  <div class="text-[11px] text-slate-500">Alpa ${s.alpa} &bull; Telat ${s.terlambat}m</div>
  </div>
  </div>
@@ -3258,7 +3270,7 @@
  <span class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
  <div>
  <h3 class="text-sm font-semibold text-slate-800">3 Karyawan Kehadiran Terburuk</h3>
- <p class="text-[11px] text-slate-500">Prioritas pembinaan berdasarkan alpa, absensi &amp; keterlambatan</p>
+ <p class="text-[11px] text-slate-500">Skor Disiplin terendah (0–100 • penalti −10/alpa &amp; telat berjenjang)</p>
  </div>
  </div>
  <span class="text-[11px] font-medium text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">Perlu Perhatian</span>
@@ -3274,7 +3286,7 @@
  </div>
  </div>
  <div class="text-right shrink-0">
- <div class="text-sm font-bold text-rose-600">${s.hadirRate.toFixed(1)}%</div>
+ <div class="text-sm font-bold text-rose-600">${s.disiplinScore.toFixed(1)}<span class="text-[10px] font-medium text-rose-500/80">/100</span></div>
  <div class="text-[11px] text-rose-700 font-medium">Alpa ${s.alpa} &bull; Telat ${s.terlambat}m</div>
  </div>
  </div>
