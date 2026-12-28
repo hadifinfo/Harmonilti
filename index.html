@@ -12430,6 +12430,7 @@ function applyCustomSuratOverride_(key, defObj) {
         <div class="flex items-center gap-1">
           ${canManageChatGroups_() ? `<button type="button" onclick="window.__openNewChatGroupModal_()" title="Buat Grup Baru" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[#e9edef] transition" style="color:#54656f;"><i data-lucide="message-square-plus" class="w-5 h-5"></i></button>` : ''}
           <button type="button" onclick="window.__setFullChatListTab_('dm')" title="Chat Pribadi Baru" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[#e9edef] transition" style="color:#54656f;"><i data-lucide="user-plus" class="w-4 h-4"></i></button>
+          <button type="button" id="chatProfileHeaderBtn" onclick="window.__openChatProfileModal_ && window.__openChatProfileModal_()" title="Atur Foto Profil" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-[#00a884]/40 bg-[#d9fdd3] hover:bg-[#c5f5be] transition" style="color:#008069;">Profil</button>
         </div>
       </div>
 
@@ -17761,6 +17762,7 @@ async function submitAdminResetPassword(e) {
     </div>
     <div class="flex items-center gap-1 shrink-0">
       <span id="ltiChatDot" title="Status koneksi" class="w-2 h-2 rounded-full bg-slate-400 mr-0.5"></span>
+      <button id="ltiChatProfilePopupBtn" type="button" onclick="window.__openChatProfileModal_ && window.__openChatProfileModal_()" title="Atur Foto Profil" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-xs font-bold overflow-hidden border border-white/30 transition" style="background:#00a884;">👤</button>
       <button id="ltiChatSoundBtn" type="button" onclick="window.__toggleChatSound_()" title="Notifikasi suara aktif (klik untuk bisukan)" class="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">🔔</button>
       <button id="ltiChatMembersIconBtn" type="button" onclick="window.__openChatMembersModal_ && window.__openChatMembersModal_()" title="Atur anggota grup" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-xs transition">👥</button>
       <button id="ltiChatNewGrpIconBtn" type="button" onclick="window.__openNewChatGroupModal_ && window.__openNewChatGroupModal_()" title="Buat grup baru" class="hidden w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-sm font-bold transition">+</button>
@@ -19104,7 +19106,7 @@ async function submitAdminResetPassword(e) {
       var args = [true, encodeURIComponent(u.email || ''), encodeURIComponent(u.name || ''), encodeURIComponent(u.role || ''), encodeURIComponent(u.key || '')]
         .map(function(v) { return typeof v === 'boolean' ? String(v) : "'" + v + "'"; }).join(',');
       return '<button type="button" onclick="window.__openDmRoom_(' + args + ')" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition bg-white hover:bg-teal-50 border border-slate-200/70 text-slate-800">' +
-        '<span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-emerald-700 text-white text-xs font-bold">' + escapeHtml(initial) + '</span>' +
+        '<span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-emerald-700 text-white text-xs font-bold overflow-hidden">' + ((typeof window.__getChatUserPhoto_ === 'function' && (window.__getChatUserPhoto_(u.email) || window.__getChatUserPhoto_(u.name))) ? '<img src="' + (window.__getChatUserPhoto_(u.email) || window.__getChatUserPhoto_(u.name)) + '" class="w-full h-full object-cover">' : escapeHtml(initial)) + '</span>' +
         '<span class="min-w-0 flex-1">' +
           '<span class="block text-xs font-bold truncate">' + escapeHtml(u.name || u.email) + '</span>' +
           '<span class="block text-[10px] text-slate-500 truncate">' + escapeHtml(u.role || u.email || 'Staf LTI') + '</span>' +
@@ -19135,7 +19137,7 @@ async function submitAdminResetPassword(e) {
       var args = [false, encodeURIComponent(u.email || ''), encodeURIComponent(u.name || ''), encodeURIComponent(u.role || ''), encodeURIComponent(u.key || '')]
         .map(function(v) { return typeof v === 'boolean' ? String(v) : "'" + v + "'"; }).join(',');
       return '<button type="button" onclick="window.__openDmRoom_(' + args + ')" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition ' + (active ? 'bg-teal-700 text-white shadow-sm' : 'hover:bg-slate-100 text-slate-800') + '">' +
-        '<span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center ' + (active ? 'bg-white/20 text-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') + ' text-xs font-bold">' + escapeHtml(initial) + '</span>' +
+        '<span class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center overflow-hidden ' + (active ? 'bg-white/20 text-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') + ' text-xs font-bold">' + ((typeof window.__getChatUserPhoto_ === 'function' && (window.__getChatUserPhoto_(u.email) || window.__getChatUserPhoto_(u.name))) ? '<img src="' + (window.__getChatUserPhoto_(u.email) || window.__getChatUserPhoto_(u.name)) + '" class="w-full h-full object-cover">' : escapeHtml(initial)) + '</span>' +
         '<span class="min-w-0 flex-1">' +
           '<span class="block text-xs font-bold truncate">' + escapeHtml(u.name || u.email) + '</span>' +
           '<span class="block text-[10px] truncate ' + (active ? 'text-teal-100/85' : 'text-slate-500') + '">' + escapeHtml(u.role || u.email || 'Staf LTI') + '</span>' +
@@ -19490,7 +19492,7 @@ async function submitAdminResetPassword(e) {
     var me = getMe_();
     var prof = loadMyProfile_();
     var initial = String(me.name || 'S').trim().charAt(0).toUpperCase();
-    ['chatMyAvatarDesktop', 'chatMyAvatarMobile'].forEach(function(id) {
+    ['chatMyAvatarDesktop', 'chatMyAvatarMobile', 'ltiChatProfilePopupBtn'].forEach(function(id) {
       var el = document.getElementById(id);
       if (!el) return;
       if (prof.photoDataUrl) {
