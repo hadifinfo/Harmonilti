@@ -12234,7 +12234,7 @@ function applyCustomSuratOverride_(key, defObj) {
    lastDate = dLabel;
    const initial = String(m.senderName || 'S').trim().charAt(0).toUpperCase();
    const canDel = mine || isAdmin;
-   const delBtn = canDel ? `<button type="button" onclick="window.__deleteChatMsg_('${escapeHtml(m.key)}')" title="Hapus pesan" class="opacity-0 group-hover:opacity-100 transition text-[10px] ${mine ? 'text-teal-100 hover:text-white' : 'text-slate-400 hover:text-rose-600'} ml-1.5">✕</button>` : '';
+   const delBtn = canDel ? `<button type="button" onclick="window.__deleteChatMsg_('${escapeHtml(m.key)}')" title="Hapus pesan" class="opacity-75 hover:opacity-100 transition text-[10px] px-1 py-0.5 rounded hover:bg-black/10 text-slate-500 hover:text-rose-600 ml-1">🗑 Hapus</button>` : '';
    return `${dateChip}
    <div class="flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} group">
      ${!mine ? `<span class="w-7 h-7 rounded-full bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold flex items-center justify-center shrink-0 mb-0.5">${escapeHtml(initial)}</span>` : ''}
@@ -12295,10 +12295,17 @@ function applyCustomSuratOverride_(key, defObj) {
 
  window.__deleteChatMsg_ = async function(key) {
   if (!key) return;
+  if (!confirm('Hapus pesan ini?')) return;
+  const gid = _ltiChatState.activeGroupId;
+  if (_ltiChatState.messages[gid]) {
+   _ltiChatState.messages[gid] = _ltiChatState.messages[gid].filter(x => x.key !== key);
+   if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(false);
+  }
   const db = _ltiChatState.db;
   if (!db) return;
   try {
-   await db.ref(`lti_chat/messages/${_ltiChatState.activeGroupId}/${key}`).remove();
+   await db.ref(`lti_chat/messages/${gid}/${key}`).remove();
+   showToast('Pesan dihapus.');
   } catch (err) {
    showToast('Gagal menghapus pesan.');
   }
@@ -17932,7 +17939,7 @@ async function submitAdminResetPassword(e) {
     var html = list.map(function(m) {
       var mine = m.senderId === me.id || (me.email && String(m.senderEmail || '').toLowerCase() === me.email);
       var initial = String(m.senderName || 'S').trim().charAt(0).toUpperCase();
-      var delBtn = (mine || isAdmin) ? '<button type="button" onclick="window.__deleteFloatingChatMsg_(\'' + escapeHtml(m.key) + '\')" class="opacity-60 hover:opacity-100 ml-1 text-[10px]">✕</button>' : '';
+      var delBtn = (mine || isAdmin) ? '<button type="button" onclick="window.__deleteFloatingChatMsg_(\'' + escapeHtml(m.key) + '\')" title="Hapus pesan" class="opacity-75 hover:opacity-100 ml-1.5 px-1 rounded hover:bg-black/10 text-[10px] text-rose-600">🗑</button>' : '';
       return '<div class="flex items-end gap-1.5 ' + (mine ? 'justify-end' : 'justify-start') + '">' +
         (!mine ? '<span class="w-6 h-6 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold flex items-center justify-center shrink-0 mb-0.5">' + escapeHtml(initial) + '</span>' : '') +
         '<div class="max-w-[82%] rounded-2xl px-3 py-1.5 shadow-sm ' + (mine ? 'bg-teal-700 text-white rounded-br-sm' : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm') + '">' +
@@ -18090,10 +18097,21 @@ async function submitAdminResetPassword(e) {
   };
 
   window.__deleteFloatingChatMsg_ = async function(key) {
-    if (!key || !_ltiChatState.db) return;
+    if (!key) return;
+    if (!confirm('Hapus pesan ini?')) return;
+    var gid = _ltiChatState.activeGroupId;
+    if (_ltiChatState.messages[gid]) {
+      _ltiChatState.messages[gid] = _ltiChatState.messages[gid].filter(function(x) { return x.key !== key; });
+      if (typeof window.__renderPopupMessagesNow_ === 'function') window.__renderPopupMessagesNow_(false);
+      if (typeof window.refreshChatMessagesOnly_ === 'function') window.refreshChatMessagesOnly_(false);
+    }
+    if (!_ltiChatState.db) return;
     try {
-      await _ltiChatState.db.ref('lti_chat/messages/' + _ltiChatState.activeGroupId + '/' + key).remove();
-    } catch (_e) {}
+      await _ltiChatState.db.ref('lti_chat/messages/' + gid + '/' + key).remove();
+      if (typeof showToast === 'function') showToast('Pesan dihapus.');
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('Gagal menghapus pesan: ' + ((err && err.message) || 'Cek koneksi'));
+    }
   };
 
   window.__retryFloatingChat_ = function() {
@@ -19731,6 +19749,29 @@ async function submitAdminResetPassword(e) {
     });
   }
 
+  window.__openChatImagePreview_ = function(dataUrl, fileName) {
+    var old = document.getElementById('ltiChatImgLightbox');
+    if (old) old.remove();
+    var ov = document.createElement('div');
+    ov.id = 'ltiChatImgLightbox';
+    ov.className = 'fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-4';
+    ov.innerHTML =
+      '<div class="w-full max-w-4xl flex items-center justify-between gap-3 mb-3 text-white">' +
+        '<div class="text-xs font-semibold truncate">' + escapeHtml(fileName || 'Foto') + '</div>' +
+        '<div class="flex items-center gap-2 shrink-0">' +
+          '<a href="' + dataUrl + '" download="' + escapeHtml(fileName || 'foto.jpg') + '" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition">Unduh</a>' +
+          '<button type="button" id="ltiImgLbClose" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg leading-none flex items-center justify-center">&times;</button>' +
+        '</div>' +
+      '</div>' +
+      '<img src="' + dataUrl + '" alt="' + escapeHtml(fileName || 'Foto') + '" class="max-w-full max-h-[82vh] rounded-xl object-contain shadow-2xl">';
+    document.body.appendChild(ov);
+    function close() { ov.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(ev) { if (ev.key === 'Escape') close(); }
+    ov.querySelector('#ltiImgLbClose').onclick = close;
+    ov.addEventListener('click', function(ev) { if (ev.target === ov) close(); });
+    document.addEventListener('keydown', onKey);
+  };
+
   window.__handleChatFilePick_ = async function(inputEl) {
     var file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
@@ -19788,14 +19829,38 @@ async function submitAdminResetPassword(e) {
     var bubbles = wrap.querySelectorAll('.whitespace-pre-wrap.break-words');
     bubbles.forEach(function(node, idx) {
       var m = list[idx];
+      if (m && !m.fileDataUrl && node.dataset.linkified !== '1') {
+        var rawHtml = node.innerHTML || '';
+        if (/(https?:\/\/|www\.)/i.test(rawHtml)) {
+          node.dataset.linkified = '1';
+          var urlRe = new RegExp('((https?:\/\/[^\s<"]+)|(www\.[^\s<"]+))', 'gi');
+          node.innerHTML = rawHtml.replace(urlRe, function(match) {
+            var href = match.toLowerCase().indexOf('http') === 0 ? match : ('https://' + match);
+            return '<a href="' + href + '" target="_blank" rel="noopener noreferrer" style="color:#027eb5;text-decoration:underline;word-break:break-all;">' + match + '</a>';
+          });
+        }
+      }
       if (!m || !m.fileDataUrl || node.dataset.fileDecorated === '1') return;
       node.dataset.fileDecorated = '1';
       if (m.isImage) {
-        node.innerHTML =
-          '<a href="' + m.fileDataUrl + '" download="' + escapeHtml(m.fileName || 'foto.jpg') + '" target="_blank" class="block">' +
-            '<img src="' + m.fileDataUrl + '" alt="' + escapeHtml(m.fileName || 'Foto') + '" class="rounded-lg max-h-56 w-auto object-contain mb-1">' +
-          '</a>' +
-          '<div class="text-[11px] opacity-80 truncate">' + escapeHtml(m.fileName || 'Foto') + '</div>';
+        var imgBtn = document.createElement('img');
+        imgBtn.src = m.fileDataUrl;
+        imgBtn.alt = m.fileName || 'Foto';
+        imgBtn.title = 'Klik untuk perbesar foto';
+        imgBtn.className = 'rounded-lg max-h-56 w-auto object-contain mb-1 cursor-zoom-in hover:opacity-95 transition';
+        imgBtn.onclick = function(ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof window.__openChatImagePreview_ === 'function') {
+            window.__openChatImagePreview_(m.fileDataUrl, m.fileName || 'foto.jpg');
+          }
+        };
+        var cap = document.createElement('div');
+        cap.className = 'text-[11px] opacity-80 truncate';
+        cap.textContent = m.fileName || 'Foto';
+        node.innerHTML = '';
+        node.appendChild(imgBtn);
+        node.appendChild(cap);
       } else {
         var ext = String(m.fileName || 'FILE').split('.').pop().toUpperCase().slice(0, 4);
         node.innerHTML =
