@@ -4237,193 +4237,6 @@
   </table>`;
  })()}
  
-
-<!-- LTI_DRAGGABLE_FABS_START -->
-<script>
-(function() {
-  var STORAGE_PREFIX = 'lti_fab_pos_v1_';
-  var MARGIN = 8;
-  var DRAG_THRESHOLD = 6;
-
-  function clamp(val, min, max) {
-    return Math.max(min, Math.min(max, val));
-  }
-
-  function loadPos(id) {
-    try {
-      var raw = localStorage.getItem(STORAGE_PREFIX + id);
-      if (!raw) return null;
-      var p = JSON.parse(raw);
-      if (typeof p.left === 'number' && typeof p.top === 'number') return p;
-    } catch (_e) {}
-    return null;
-  }
-
-  function savePos(id, left, top) {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + id, JSON.stringify({
-        left: Math.round(left),
-        top: Math.round(top)
-      }));
-    } catch (_e) {}
-  }
-
-  function applyPos(el, left, top) {
-    var rect = el.getBoundingClientRect();
-    var w = rect.width || 150;
-    var h = rect.height || 38;
-    var maxL = Math.max(MARGIN, window.innerWidth - w - MARGIN);
-    var maxT = Math.max(MARGIN, window.innerHeight - h - MARGIN);
-    var cl = clamp(left, MARGIN, maxL);
-    var ct = clamp(top, MARGIN, maxT);
-    el.style.left = cl + 'px';
-    el.style.top = ct + 'px';
-    el.style.right = 'auto';
-    el.style.bottom = 'auto';
-    return { left: cl, top: ct, width: w, height: h };
-  }
-
-  function positionPopupNearFab(fab, popup) {
-    if (!fab || !popup || popup.classList.contains('hidden')) return;
-    var fRect = fab.getBoundingClientRect();
-    if (!fRect.width || !fRect.height) return;
-    var pRect = popup.getBoundingClientRect();
-    var pW = pRect.width || Math.min(360, window.innerWidth - 16);
-    var pH = pRect.height || Math.min(480, window.innerHeight - 80);
-
-    var openBelow = (fRect.top + fRect.height / 2) < (window.innerHeight / 2);
-    var top = openBelow ? (fRect.bottom + 8) : (fRect.top - pH - 8);
-    top = clamp(top, MARGIN, Math.max(MARGIN, window.innerHeight - pH - MARGIN));
-
-    var alignLeft = (fRect.left + fRect.width / 2) < (window.innerWidth / 2);
-    var left = alignLeft ? fRect.left : (fRect.right - pW);
-    left = clamp(left, MARGIN, Math.max(MARGIN, window.innerWidth - pW - MARGIN));
-
-    popup.style.left = Math.round(left) + 'px';
-    popup.style.top = Math.round(top) + 'px';
-    popup.style.right = 'auto';
-    popup.style.bottom = 'auto';
-  }
-
-  function makeDraggableFab(fabId, btnId, popupId) {
-    var fab = document.getElementById(fabId);
-    var btn = document.getElementById(btnId);
-    var popup = document.getElementById(popupId);
-    if (!fab || !btn) return;
-
-    var saved = loadPos(fabId);
-    if (saved && !fab.classList.contains('hidden')) {
-      applyPos(fab, saved.left, saved.top);
-    }
-
-    var dragging = false;
-    var moved = false;
-    var startX = 0, startY = 0, origL = 0, origT = 0;
-
-    function getClientXY(ev) {
-      if (ev.touches && ev.touches.length) return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
-      if (ev.changedTouches && ev.changedTouches.length) return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
-      return { x: ev.clientX, y: ev.clientY };
-    }
-
-    function onStart(ev) {
-      if (ev.type === 'mousedown' && ev.button !== 0) return;
-      var pt = getClientXY(ev);
-      var rect = fab.getBoundingClientRect();
-      dragging = true;
-      moved = false;
-      startX = pt.x;
-      startY = pt.y;
-      origL = rect.left;
-      origT = rect.top;
-    }
-
-    function onMove(ev) {
-      if (!dragging) return;
-      var pt = getClientXY(ev);
-      var dx = pt.x - startX;
-      var dy = pt.y - startY;
-      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      moved = true;
-      if (ev.cancelable) ev.preventDefault();
-      var pos = applyPos(fab, origL + dx, origT + dy);
-      if (popup && !popup.classList.contains('hidden')) {
-        positionPopupNearFab(fab, popup);
-      }
-      savePos(fabId, pos.left, pos.top);
-    }
-
-    function onEnd() {
-      if (!dragging) return;
-      dragging = false;
-      if (moved) {
-        var suppressClick = function(e) {
-          e.stopPropagation();
-          e.preventDefault();
-        };
-        btn.addEventListener('click', suppressClick, true);
-        setTimeout(function() {
-          btn.removeEventListener('click', suppressClick, true);
-        }, 120);
-      }
-    }
-
-    btn.addEventListener('mousedown', onStart);
-    btn.addEventListener('touchstart', onStart, { passive: true });
-    window.addEventListener('mousemove', onMove, { passive: false });
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('mouseup', onEnd);
-    window.addEventListener('touchend', onEnd);
-    window.addEventListener('touchcancel', onEnd);
-
-    // Reposition popup neatly whenever it opens
-    if (popup && typeof MutationObserver !== 'undefined') {
-      var obs = new MutationObserver(function() {
-        if (!popup.classList.contains('hidden')) {
-          setTimeout(function() { positionPopupNearFab(fab, popup); }, 0);
-        }
-      });
-      obs.observe(popup, { attributes: true, attributeFilter: ['class'] });
-    }
-
-    // Re-apply saved position when FAB transitions from hidden -> visible
-    if (typeof MutationObserver !== 'undefined') {
-      var fabObs = new MutationObserver(function() {
-        if (!fab.classList.contains('hidden')) {
-          var p = loadPos(fabId);
-          if (p) applyPos(fab, p.left, p.top);
-        }
-      });
-      fabObs.observe(fab, { attributes: true, attributeFilter: ['class'] });
-    }
-
-    window.addEventListener('resize', function() {
-      if (fab.classList.contains('hidden')) return;
-      var p = loadPos(fabId);
-      if (p) {
-        var np = applyPos(fab, p.left, p.top);
-        savePos(fabId, np.left, np.top);
-      }
-      if (popup && !popup.classList.contains('hidden')) {
-        positionPopupNearFab(fab, popup);
-      }
-    });
-  }
-
-  function initDraggableFabs() {
-    makeDraggableFab('ltiKontrakFab', 'ltiKontrakFabBtn', 'ltiKontrakPopup');
-    makeDraggableFab('ltiChatFab', 'ltiChatFabBtn', 'ltiChatPopup');
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initDraggableFabs);
-  } else {
-    initDraggableFabs();
-  }
-})();
-</script>
-<!-- LTI_DRAGGABLE_FABS_END -->
-
 </body></html>`);
  win.document.close();
  setTimeout(() => { win.print(); }, 250);
@@ -18871,6 +18684,191 @@ async function submitAdminResetPassword(e) {
   window.addEventListener('click', unlockIosAudio_, { passive: true });
 })();
 </script>
+
+
+<!-- LTI_DRAGGABLE_FABS_START -->
+<script>
+(function() {
+  var STORAGE_PREFIX = 'lti_fab_pos_v1_';
+  var MARGIN = 8;
+  var DRAG_THRESHOLD = 6;
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function loadPos(id) {
+    try {
+      var raw = localStorage.getItem(STORAGE_PREFIX + id);
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (typeof p.left === 'number' && typeof p.top === 'number') return p;
+    } catch (_e) {}
+    return null;
+  }
+
+  function savePos(id, left, top) {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + id, JSON.stringify({
+        left: Math.round(left),
+        top: Math.round(top)
+      }));
+    } catch (_e) {}
+  }
+
+  function applyPos(el, left, top) {
+    var rect = el.getBoundingClientRect();
+    var w = rect.width || 150;
+    var h = rect.height || 38;
+    var maxL = Math.max(MARGIN, window.innerWidth - w - MARGIN);
+    var maxT = Math.max(MARGIN, window.innerHeight - h - MARGIN);
+    var cl = clamp(left, MARGIN, maxL);
+    var ct = clamp(top, MARGIN, maxT);
+    el.style.left = cl + 'px';
+    el.style.top = ct + 'px';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    return { left: cl, top: ct, width: w, height: h };
+  }
+
+  function positionPopupNearFab(fab, popup) {
+    if (!fab || !popup || popup.classList.contains('hidden')) return;
+    var fRect = fab.getBoundingClientRect();
+    if (!fRect.width || !fRect.height) return;
+    var pRect = popup.getBoundingClientRect();
+    var pW = pRect.width || Math.min(360, window.innerWidth - 16);
+    var pH = pRect.height || Math.min(480, window.innerHeight - 80);
+
+    var openBelow = (fRect.top + fRect.height / 2) < (window.innerHeight / 2);
+    var top = openBelow ? (fRect.bottom + 8) : (fRect.top - pH - 8);
+    top = clamp(top, MARGIN, Math.max(MARGIN, window.innerHeight - pH - MARGIN));
+
+    var alignLeft = (fRect.left + fRect.width / 2) < (window.innerWidth / 2);
+    var left = alignLeft ? fRect.left : (fRect.right - pW);
+    left = clamp(left, MARGIN, Math.max(MARGIN, window.innerWidth - pW - MARGIN));
+
+    popup.style.left = Math.round(left) + 'px';
+    popup.style.top = Math.round(top) + 'px';
+    popup.style.right = 'auto';
+    popup.style.bottom = 'auto';
+  }
+
+  function makeDraggableFab(fabId, btnId, popupId) {
+    var fab = document.getElementById(fabId);
+    var btn = document.getElementById(btnId);
+    var popup = document.getElementById(popupId);
+    if (!fab || !btn) return;
+
+    var saved = loadPos(fabId);
+    if (saved && !fab.classList.contains('hidden')) {
+      applyPos(fab, saved.left, saved.top);
+    }
+
+    var dragging = false;
+    var moved = false;
+    var startX = 0, startY = 0, origL = 0, origT = 0;
+
+    function getClientXY(ev) {
+      if (ev.touches && ev.touches.length) return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+      if (ev.changedTouches && ev.changedTouches.length) return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+      return { x: ev.clientX, y: ev.clientY };
+    }
+
+    function onStart(ev) {
+      if (ev.type === 'mousedown' && ev.button !== 0) return;
+      var pt = getClientXY(ev);
+      var rect = fab.getBoundingClientRect();
+      dragging = true;
+      moved = false;
+      startX = pt.x;
+      startY = pt.y;
+      origL = rect.left;
+      origT = rect.top;
+    }
+
+    function onMove(ev) {
+      if (!dragging) return;
+      var pt = getClientXY(ev);
+      var dx = pt.x - startX;
+      var dy = pt.y - startY;
+      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      moved = true;
+      if (ev.cancelable) ev.preventDefault();
+      var pos = applyPos(fab, origL + dx, origT + dy);
+      if (popup && !popup.classList.contains('hidden')) {
+        positionPopupNearFab(fab, popup);
+      }
+      savePos(fabId, pos.left, pos.top);
+    }
+
+    function onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      if (moved) {
+        var suppressClick = function(e) {
+          e.stopPropagation();
+          e.preventDefault();
+        };
+        btn.addEventListener('click', suppressClick, true);
+        setTimeout(function() {
+          btn.removeEventListener('click', suppressClick, true);
+        }, 120);
+      }
+    }
+
+    btn.addEventListener('mousedown', onStart);
+    btn.addEventListener('touchstart', onStart, { passive: true });
+    window.addEventListener('mousemove', onMove, { passive: false });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('mouseup', onEnd);
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
+
+    if (popup && typeof MutationObserver !== 'undefined') {
+      var obs = new MutationObserver(function() {
+        if (!popup.classList.contains('hidden')) {
+          setTimeout(function() { positionPopupNearFab(fab, popup); }, 0);
+        }
+      });
+      obs.observe(popup, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    if (typeof MutationObserver !== 'undefined') {
+      var fabObs = new MutationObserver(function() {
+        if (!fab.classList.contains('hidden')) {
+          var p = loadPos(fabId);
+          if (p) applyPos(fab, p.left, p.top);
+        }
+      });
+      fabObs.observe(fab, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    window.addEventListener('resize', function() {
+      if (fab.classList.contains('hidden')) return;
+      var p = loadPos(fabId);
+      if (p) {
+        var np = applyPos(fab, p.left, p.top);
+        savePos(fabId, np.left, np.top);
+      }
+      if (popup && !popup.classList.contains('hidden')) {
+        positionPopupNearFab(fab, popup);
+      }
+    });
+  }
+
+  function initDraggableFabs() {
+    makeDraggableFab('ltiKontrakFab', 'ltiKontrakFabBtn', 'ltiKontrakPopup');
+    makeDraggableFab('ltiChatFab', 'ltiChatFabBtn', 'ltiChatPopup');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDraggableFabs);
+  } else {
+    initDraggableFabs();
+  }
+})();
+</script>
+<!-- LTI_DRAGGABLE_FABS_END -->
 
 </body>
 </html>
