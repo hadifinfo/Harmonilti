@@ -1078,6 +1078,7 @@
                       <input id="fullEditPerihal" type="text" placeholder="Perihal atau keterangan surat" class="px-2.5 py-1 text-[11px] rounded-lg border border-amber-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
                     </label>
                   </div>
+                  <div id="fullEditErrorHint" class="hidden text-[10.5px] leading-snug text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-words"></div>
                 </div>
                 <div id="previewContent" class="print-body-pad flex-1"></div>
             </td></tr></tbody>
@@ -3417,7 +3418,9 @@
       setSyncStatus('syncing', 'Sync...');
       let text = '';
       if (method === 'GET') {
-        const u = `${cfg.url}?action=${encodeURIComponent(payload.action || 'pull')}&token=${encodeURIComponent(cfg.token)}`;
+        let u = `${cfg.url}?action=${encodeURIComponent(payload.action || 'pull')}&token=${encodeURIComponent(cfg.token)}`;
+        if (payload.nomor) u += `&nomor=${encodeURIComponent(String(payload.nomor).trim())}`;
+        if (payload.payload) u += `&payload=${encodeURIComponent(typeof payload.payload === 'string' ? payload.payload : JSON.stringify(payload.payload))}`;
         const res = await fetch(u, { method: 'GET', redirect: 'follow' });
         text = await res.text();
       } else {
@@ -3431,12 +3434,22 @@
           });
           text = await res.text();
         } catch (postErr) {
-          // Fallback otomatis ke GET untuk upsert/delete bila iframe/browser memblokir redirect 302 POST Apps Script
-          if (payload.action === 'upsert' || payload.action === 'delete' || payload.action === 'upsertkontrak') {
+          // Fallback otomatis ke GET bila iframe/browser memblokir redirect 302 POST Apps Script
+          const allowGetFallback = (
+            payload.action === 'upsert' ||
+            payload.action === 'delete' ||
+            payload.action === 'upsertkontrak' ||
+            payload.action === 'savefulledit'
+          );
+          if (allowGetFallback) {
             const pJson = JSON.stringify(payload);
-            const u = `${cfg.url}?action=${encodeURIComponent(payload.action)}&token=${encodeURIComponent(cfg.token)}&payload=${encodeURIComponent(pJson)}`;
-            const res2 = await fetch(u, { method: 'GET', redirect: 'follow' });
-            text = await res2.text();
+            if (pJson.length <= 7000) {
+              const u = `${cfg.url}?action=${encodeURIComponent(payload.action)}&token=${encodeURIComponent(cfg.token)}&payload=${encodeURIComponent(pJson)}`;
+              const res2 = await fetch(u, { method: 'GET', redirect: 'follow' });
+              text = await res2.text();
+            } else {
+              throw new Error('POST ke Apps Script gagal/diblokir dan ukuran data terlalu besar untuk fallback GET (' + pJson.length + ' karakter).');
+            }
           } else {
             throw postErr;
           }
@@ -5466,6 +5479,8 @@
         window.__seFullEditDirty = false;
         var tNow = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         var btnSaveEl = document.getElementById('btnSaveFullEdit');
+        var errHintEl = document.getElementById('fullEditErrorHint');
+        if (errHintEl) { errHintEl.classList.add('hidden'); errHintEl.textContent = ''; }
         if (btnSaveEl) btnSaveEl.disabled = true;
         setEditBadge_('Menyimpan ke Sheet…', 'syncing');
 
@@ -5478,35 +5493,64 @@
           if (typeof showToast === 'function') showToast('Perubahan disimpan lokal di browser (Sync Sheet belum aktif).');
           return true;
         }
+
+        // Sanitasi khusus salinan Sheet: hapus data:image base64 agar tidak melebihi batas sel 50.000 karakter Google Sheets
+        // (salinan lengkap di localStorage tetap utuh dengan gambar asli).
+        var cleanHtmlForSheet = String(payload.html || '').replace(/src=(["'])data:image\/[^"']{400,}\1/gi, 'src=$1$1 data-se-stripped-img="1"');
+        var sheetPayload = Object.assign({}, payload, { html: cleanHtmlForSheet });
+        if (sheetPayload.html.length > 48000) {
+          sheetPayload.html = sheetPayload.html.slice(0, 48000);
+        }
+
         try {
-          var resDraft = await callSheetApi('POST', { action: 'savefulledit', draft: payload });
+          var resDraft = await callSheetApi('POST', { action: 'savefulledit', draft: sheetPayload });
           if (resDraft && resDraft.ok) {
             setEditBadge_('Tersimpan ke Sheet ✓ ' + tNow, 'ok');
             if (typeof showToast === 'function') showToast('Editan ' + nomor + ' tersimpan ke Sheet (Edit_Surat_Draft + Kolom I & J)!');
             if (btnSaveEl) btnSaveEl.disabled = false;
             return true;
           }
-          // Fallback bila Apps Script lama belum mengenal savefulledit: tetap update Kolom I & J lewat upsert
+          // Fallback bila Apps Script mengembalikan ok:false
+          var okMeta = false;
           if (targetRec && typeof syncUpsertRecord_ === 'function') {
-            await syncUpsertRecord_(targetRec, nomor);
+            try { await syncUpsertRecord_(targetRec, nomor); okMeta = true; } catch (_eMeta) {}
           }
-          setEditBadge_('Indeks ✓ / Isi lokal ' + tNow, 'ok');
-          if (typeof showToast === 'function') showToast('Kolom I & J diperbarui di Sheet; isi lengkap tersimpan lokal (perbarui Apps Script untuk tab Edit_Surat_Draft).');
+          setEditBadge_(okMeta ? ('Indeks ✓ / Draft gagal ' + tNow) : 'Lokal ✓ (Sheet gagal)', okMeta ? 'ok' : 'dirty');
+          if (errHintEl) {
+            errHintEl.textContent = 'Detail Sheet: ' + String((resDraft && resDraft.error) || 'Respons tidak ok');
+            errHintEl.classList.remove('hidden');
+          }
+          if (typeof showToast === 'function') showToast(okMeta ? 'Kolom I & J diperbarui di Indeks, tapi draft gagal disimpan.' : 'Tersimpan lokal, gagal menyimpan ke Sheet.');
           if (btnSaveEl) btnSaveEl.disabled = false;
-          return true;
+          return okMeta;
         } catch (errSheet) {
-          // Fallback metadata-only upsert
-          var errMsg = String((errSheet && errSheet.message) || errSheet || '');
-          if (targetRec && /tidak dikenali/i.test(errMsg) && typeof syncUpsertRecord_ === 'function') {
-            try { await syncUpsertRecord_(targetRec, nomor); } catch (_e2) {}
+          // Selalu tampilkan alasan error asli & coba fallback update metadata Kolom I & J
+          var errMsg = String((errSheet && errSheet.message) || errSheet || 'Error tidak diketahui');
+          var fallbackOk = false;
+          if (targetRec && typeof syncUpsertRecord_ === 'function') {
+            try { await syncUpsertRecord_(targetRec, nomor); fallbackOk = true; } catch (_e2) {}
+          }
+          var shortReason = errMsg.length > 160 ? errMsg.slice(0, 160) + '…' : errMsg;
+          var isOldScript = /tidak dikenali|unknown action/i.test(errMsg);
+          if (fallbackOk) {
             setEditBadge_('Indeks ✓ / Isi lokal ' + tNow, 'ok');
-            if (typeof showToast === 'function') showToast('Pembuat & Perihal tersinkron ke Indeks! Isi lengkap disimpan lokal sampai Apps Script diperbarui.');
+            if (errHintEl) {
+              errHintEl.textContent = isOldScript
+                ? 'Apps Script belum versi terbaru (perlu Manage deployments → Edit → New version). Kolom I & J sudah tersinkron; isi surat tersimpan lokal.'
+                : 'Kolom I & J tersinkron, tapi tab Edit_Surat_Draft gagal: ' + shortReason;
+              errHintEl.classList.remove('hidden');
+            }
+            if (typeof showToast === 'function') showToast('Kolom I & J tersinkron ke Indeks! Cek pesan di kotak kuning untuk detail draft.');
           } else {
             setEditBadge_('Lokal ✓ (Sheet gagal)', 'dirty');
-            if (typeof showToast === 'function') showToast('Tersimpan lokal, tapi gagal sync ke Sheet: ' + errMsg);
+            if (errHintEl) {
+              errHintEl.textContent = 'Gagal sync ke Sheet: ' + shortReason + (isOldScript ? ' — Deploy ulang Apps Script sebagai New version.' : '');
+              errHintEl.classList.remove('hidden');
+            }
+            if (typeof showToast === 'function') showToast('Lokal ✓, Sheet gagal: ' + shortReason);
           }
           if (btnSaveEl) btnSaveEl.disabled = false;
-          return false;
+          return fallbackOk;
         }
       };
 
