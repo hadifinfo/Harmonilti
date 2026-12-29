@@ -20218,14 +20218,28 @@ async function submitAdminResetPassword(e) {
     var validCol = isEvent ? '#5b21b6' : '#0f3d3e';
     var validBg = isEvent ? '#f5f3ff' : '#ecfdf5';
     var validBorder = isEvent ? '#c4b5fd' : '#6ee7b7';
+    var vCode = shortVerifyCode_(it);
+    var qrPayload = 'YAYASAN LTI BANDUNG\n' +
+      'Nomor: ' + (it.nomor || '-') + '\n' +
+      'Judul: ' + (it.judul || '-') + '\n' +
+      'Kategori: ' + (isEvent ? 'PBA (Acara)' : 'PBL (Libur)') + '\n' +
+      'Tanggal: ' + (it.mulai || '-') + '\n' +
+      'Status: ' + status + '\n' +
+      'Disetujui: ' + (it.disetujuiOleh || it.ttdNama || 'HRD Yayasan LTI') + '\n' +
+      'Kode: ' + vCode;
+    var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=' + encodeURIComponent(qrPayload);
+
     var sigRight = isApproved
       ? (
         '<div style="margin-top:34px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;border-top:1px dashed #cbd5e1;padding-top:20px;">' +
-          '<div style="border:1.5px solid ' + validBorder + ';background:' + validBg + ';border-radius:10px;padding:10px 14px;max-width:340px;font-size:11.5px;color:#1e293b;line-height:1.5;">' +
-            '<div style="font-weight:800;color:' + validCol + ';letter-spacing:.04em;margin-bottom:3px;">&#10003; DISETUJUI SECARA ELEKTRONIK</div>' +
-            '<div>Oleh: <strong>' + escapeHtml(it.disetujuiOleh || it.ttdNama || 'HRD Yayasan LTI') + '</strong></div>' +
-            '<div>Status: <strong>' + escapeHtml(status) + '</strong>' + (it.waktuTerbit ? ' • ' + escapeHtml(it.waktuTerbit) : (it.waktuSimpan ? ' • ' + escapeHtml(it.waktuSimpan) : '')) + '</div>' +
-            '<div style="font-family:monospace;font-size:11px;color:#475569;margin-top:2px;">Kode Verifikasi: ' + escapeHtml(shortVerifyCode_(it)) + '</div>' +
+          '<div style="display:flex;align-items:center;gap:12px;border:1.5px solid ' + validBorder + ';background:' + validBg + ';border-radius:10px;padding:10px 12px;max-width:410px;font-size:11.5px;color:#1e293b;line-height:1.5;">' +
+            '<img src="' + qrUrl + '" alt="QR Verifikasi ' + escapeHtml(vCode) + '" onerror="this.style.display=\'none\'" style="width:76px;height:76px;flex-shrink:0;background:#fff;padding:3px;border-radius:6px;border:1px solid ' + validBorder + ';">' +
+            '<div>' +
+              '<div style="font-weight:800;color:' + validCol + ';letter-spacing:.04em;margin-bottom:3px;">&#10003; DISETUJUI SECARA ELEKTRONIK</div>' +
+              '<div>Oleh: <strong>' + escapeHtml(it.disetujuiOleh || it.ttdNama || 'HRD Yayasan LTI') + '</strong></div>' +
+              '<div>Status: <strong>' + escapeHtml(status) + '</strong>' + (it.waktuTerbit ? ' • ' + escapeHtml(it.waktuTerbit) : (it.waktuSimpan ? ' • ' + escapeHtml(it.waktuSimpan) : '')) + '</div>' +
+              '<div style="font-family:monospace;font-size:11px;color:#475569;margin-top:2px;">Kode Verifikasi: ' + escapeHtml(vCode) + '</div>' +
+            '</div>' +
           '</div>' +
           '<div style="text-align:center;min-width:220px;font-size:15px;color:#0f172a;">' +
             '<div>Bandung, ' + escapeHtml(formatTglId_(it.terbit || new Date().toISOString().slice(0,10))) + '</div>' +
