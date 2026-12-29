@@ -4963,18 +4963,24 @@
         }
       };
 
-      document.getElementById('tableBody')?.addEventListener('click', (e) => {
-        const btnUp = e.target.closest('[data-upload-pdf]');
-        if (!btnUp) return;
-        const id = Number(btnUp.dataset.uploadPdf);
-        const rec = records.find(r => r.id === id);
-        if (!rec) return;
-        pendingUploadRecId = id;
+      window.__seTriggerSignedUpload_ = function (id) {
+        const rec = records.find(r => r.id === Number(id));
+        if (!rec) {
+          if (typeof showToast === 'function') showToast('Data surat belum tercatat di Agenda. Terbitkan dulu sebelum upload PDF.', 'error');
+          return;
+        }
+        pendingUploadRecId = rec.id;
         const inp = document.getElementById('seHiddenSignedUpload');
         if (inp) {
           inp.value = '';
           inp.click();
         }
+      };
+
+      document.getElementById('tableBody')?.addEventListener('click', (e) => {
+        const btnUp = e.target.closest('[data-upload-pdf]');
+        if (!btnUp) return;
+        window.__seTriggerSignedUpload_(Number(btnUp.dataset.uploadPdf));
       });
 
       document.getElementById('seHiddenSignedUpload')?.addEventListener('change', async (e) => {
@@ -5039,6 +5045,7 @@
           }
           _origSaveRecords();
           refreshAll();
+          if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
           if (typeof syncUpsertRecord_ === 'function') {
             await syncUpsertRecord_(rec, rec.nomor);
           }
@@ -6560,6 +6567,14 @@
         return '<option value="' + k + '"' + (item.status === k ? ' selected' : '') + '>' + esc_(STATUS_LABELS[k]) + '</option>';
       }).join('');
       var isPublished = item.status === 'TERBIT';
+      var _recPdf = (typeof records !== 'undefined' && Array.isArray(records))
+        ? records.find(function(r) { return String(r.nomor || '').trim() === String(item.nomor || '').trim(); })
+        : null;
+      var _pdfUrl = (_recPdf && _recPdf.linkSurat) ? _recPdf.linkSurat : (item.linkSurat || '');
+      var _pdfOpenBtn = _pdfUrl
+        ? '<a href="' + esc_(_pdfUrl) + '" target="_blank" rel="noopener noreferrer" title="Buka PDF di Drive" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">Buka PDF</a>'
+        : '';
+      var _pdfUpBtn = '<button type="button" data-act="uploadpdf" data-nomor="' + esc_(item.nomor) + '" title="' + (_pdfUrl ? 'Ganti file PDF di Drive' : 'Upload PDF ke Drive') + '" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold whitespace-nowrap">' + (_pdfUrl ? 'Ganti PDF' : 'Upload PDF') + '</button>';
       var publishBtn = isPublished
         ? '<span class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Masuk Agenda ✓</span>'
         : '<button type="button" data-act="publish" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">Terbitkan ke Agenda</button>';
@@ -6570,6 +6585,8 @@
         '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium">' + opts + '</select></td>' +
         '<td class="px-3.5 py-2.5 align-top text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">' +
           '<button type="button" data-act="raw" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold">File Mentah</button>' +
+          _pdfOpenBtn +
+          _pdfUpBtn +
           (isPublished ? '' : '<button type="button" data-act="edit" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold">Edit</button>') +
           publishBtn +
           '<button type="button" data-act="remove" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Hapus dari daftar antrean">Hapus</button>' +
@@ -6598,6 +6615,21 @@
     var item = list[idx];
     if (act === 'raw') {
       openRawDraftPrint_(item);
+    } else if (act === 'uploadpdf') {
+      var recForPdf = (typeof records !== 'undefined' && Array.isArray(records))
+        ? records.find(function(r) { return String(r.nomor || '').trim() === nomor; })
+        : null;
+      if (!recForPdf) {
+        if (typeof showToast === 'function') {
+          showToast('Terbitkan ke Agenda terlebih dahulu agar nomor tercatat sebelum upload PDF.', 'error');
+        } else {
+          alert('Terbitkan ke Agenda terlebih dahulu agar nomor tercatat sebelum upload PDF.');
+        }
+        return;
+      }
+      if (typeof window.__seTriggerSignedUpload_ === 'function') {
+        window.__seTriggerSignedUpload_(recForPdf.id);
+      }
     } else if (act === 'edit') {
       var recMatch = (item.source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records))
         ? records.find(function(r) { return String(r.nomor || '').trim() === nomor; })
