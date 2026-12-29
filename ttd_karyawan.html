@@ -286,6 +286,31 @@
  var perihal = (params.get('perihal') || '').trim();
  var jenis = (params.get('jenis') || '').trim();
  var refTok = (params.get('ref') || '').trim();
+ var expParam = Number(params.get('exp') || 0);
+ function lockTtdPage_(titleMsg) {
+   var subBtn = document.getElementById('btnSubmitSig') || document.getElementById('btnSave') || document.querySelector('button[type="submit"]');
+   if (subBtn) { subBtn.disabled = true; subBtn.style.opacity = '0.5'; subBtn.style.pointerEvents = 'none'; }
+   var padEl = document.getElementById('sigCanvas') || document.querySelector('canvas');
+   if (padEl) { padEl.style.pointerEvents = 'none'; padEl.style.opacity = '0.4'; }
+   if (typeof showMsg === 'function') showMsg('err', titleMsg);
+ }
+ (async function verifyTtdTokenOnLoad_() {
+   if (expParam > 0 && Date.now() > expParam) {
+     lockTtdPage_('Link tanda tangan sudah kedaluwarsa (batas waktu 24 jam). Silakan hubungi Admin HRD untuk meminta link baru.');
+     return;
+   }
+   try {
+     if (typeof apiUrl === 'string' && apiUrl && nomor) {
+       var sep = apiUrl.indexOf('?') >= 0 ? '&' : '?';
+       var r = await fetch(apiUrl + sep + 'action=checkttdtoken&nomor=' + encodeURIComponent(nomor) + '&ref=' + encodeURIComponent(refTok || '') + '&_t=' + Date.now());
+       var d = await r.json();
+       if (d && d.ok && d.valid === false) {
+         lockTtdPage_(d.reason || 'Link tanda tangan sudah tidak berlaku. Hubungi Admin HRD untuk link baru.');
+       }
+     }
+   } catch (_e) {}
+ })();
+
  var apiUrl = (params.get('api') || DEFAULT_SIG_API_URL).trim();
 
  document.getElementById('metaNomor').textContent = nomor || 'Belum ditentukan';
@@ -499,6 +524,7 @@
  if (data && data.ok) {
  setProg(100, 'OK — Tersimpan!');
  if (doneHint) doneHint.textContent = 'Tanda tangan sudah tersimpan otomatis di arsip HRD. Anda boleh menutup halaman ini.';
+ lockTtdPage_('Tanda tangan Anda sudah tersimpan (link ini otomatis dikunci — hanya berlaku 1 kali).');
  showMsg('ok', 'OK, tanda tangan Anda sudah berhasil disimpan untuk surat ' + (nomor || '-') + '. Anda tidak perlu mengirim gambar secara manual.');
  } else {
  setProg(100, 'Gagal menyimpan');

@@ -15010,6 +15010,21 @@ function applyCustomSuratOverride_(key, defObj) {
    resetIdleTimer(false);
    return;
   }
+  if (ev.data.type === 'LTI_REQ_PEGAWAI_WA_LIST') {
+   try {
+    const waList = (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai))
+     ? RAW_DATA.pegawai
+       .filter(p => p && p.nama && p.wa)
+       .map(p => ({ nama: String(p.nama).trim(), wa: String(p.wa).replace(/\D/g, '') }))
+       .filter(p => p.wa.length >= 9)
+     : [];
+    try { localStorage.setItem('lti_pegawai_wa_map_v1', JSON.stringify(waList)); } catch (_e) {}
+    if (ev.source && typeof ev.source.postMessage === 'function') {
+     ev.source.postMessage({ type: 'LTI_PEGAWAI_WA_LIST', list: waList }, '*');
+    }
+   } catch (_ew) {}
+   return;
+  }
   if (ev.data.type === 'LTI_SYNC_DELETE_SURAT_AGENDA') {
    try {
     if (typeof window.__removeFromAgendaSdm_ === 'function' && ev.data.nomor) {

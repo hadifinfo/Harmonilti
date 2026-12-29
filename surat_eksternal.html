@@ -5773,13 +5773,25 @@
       if (m.perihal) q.set('perihal', m.perihal);
       if (m.jenis) q.set('jenis', m.jenis);
       // Keamanan: token admin HRD tidak pernah disematkan di link karyawan
-      var _empTok = Math.random().toString(36).slice(2, 10).toUpperCase();
+      var _empTok = Math.random().toString(36).slice(2, 10).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+      var _expTs = Date.now() + (24 * 60 * 60 * 1000);
       q.set('ref', _empTok);
+      q.set('exp', String(_expTs));
       var url = base + '?' + q.toString();
+      try {
+        if (typeof callSheetApi === 'function' && m.nomor) {
+          callSheetApi('POST', { action: 'issue_ttd_token', nomor: m.nomor, ref: _empTok, ttlHours: 24 })
+            .then(function(r) {
+              if (r && r.ok && typeof showToast === 'function') {
+                showToast('Link TTD aktif 1× pakai (kedaluwarsa ' + (r.expWib || '24 jam') + ').');
+              }
+            }).catch(function() {});
+        }
+      } catch (_et) {}
       document.getElementById('empSigLinkInput').value = url;
       document.getElementById('empSigQrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
       var waTxt = "Assalamu'alaikum " + (m.nama || '') + ", silakan tanda tangan elektronik untuk surat " + (m.nomor || '') + " (" + (m.perihal || m.jenis || 'Yayasan LTI') + ") melalui link berikut:\n" + url;
-      document.getElementById('btnWaEmpSigLink').href = 'https://wa.me/?text=' + encodeURIComponent(waTxt);
+      var _sigWa = findPegawaiWaByName_(m.nama || ''); document.getElementById('btnWaEmpSigLink').href = 'https://wa.me/' + (_sigWa || '') + '?text=' + encodeURIComponent(waTxt);
       if (linkMsg) linkMsg.className = 'hidden';
       linkModal.classList.remove('hidden');
     });
@@ -6509,6 +6521,60 @@
     '</div>';
   }
 
+  var _ltiPegawaiWaList_ = [];
+  try {
+    var _cachedWa = JSON.parse(localStorage.getItem('lti_pegawai_wa_map_v1') || '[]');
+    if (Array.isArray(_cachedWa)) _ltiPegawaiWaList_ = _cachedWa;
+  } catch (_eWa) {}
+  window.addEventListener('message', function(ev) {
+    try {
+      if (ev && ev.data && ev.data.type === 'LTI_PEGAWAI_WA_LIST' && Array.isArray(ev.data.list)) {
+        _ltiPegawaiWaList_ = ev.data.list;
+        try { localStorage.setItem('lti_pegawai_wa_map_v1', JSON.stringify(_ltiPegawaiWaList_)); } catch (_e) {}
+      }
+    } catch (_e) {}
+  });
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'LTI_REQ_PEGAWAI_WA_LIST' }, '*');
+    }
+  } catch (_eReq) {}
+
+  function _normalizeWaPhone_(raw) {
+    var d = String(raw || '').replace(/\D/g, '');
+    if (!d || d.length < 9) return '';
+    if (d.indexOf('0') === 0) return '62' + d.slice(1);
+    if (d.indexOf('62') === 0) return d;
+    return '62' + d;
+  }
+  function findPegawaiWaByName_(rawName) {
+    var clean = String(rawName || '')
+      .replace(/\(NIP:[^)]*\)/gi, '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/^(ustadzah|ustadz|ust\.?|bpk\.?|ibu|sdr\.?|sdri\.?)\s+/i, '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+    if (!clean) return '';
+    var list = _ltiPegawaiWaList_;
+    if (!list.length) {
+      try {
+        var c = JSON.parse(localStorage.getItem('lti_pegawai_wa_map_v1') || '[]');
+        if (Array.isArray(c)) list = c;
+      } catch (_e) {}
+    }
+    var i, n;
+    for (i = 0; i < list.length; i++) {
+      n = String((list[i] && list[i].nama) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (n && n === clean) return _normalizeWaPhone_(list[i].wa);
+    }
+    for (i = 0; i < list.length; i++) {
+      n = String((list[i] && list[i].nama) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (n && (n.indexOf(clean) >= 0 || clean.indexOf(n) >= 0)) return _normalizeWaPhone_(list[i].wa);
+    }
+    return '';
+  }
+
   function openExactPrintWindow_(item, isFinal) {
     var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
     if (!htmlBody && item.isiSurat) {
@@ -6531,6 +6597,7 @@
       ? 'background:#dcfce7;color:#166534;border:1px solid #86efac;'
       : 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;';
     var btnBg = isFinal ? '#065f46' : '#f97316';
+    var _waRawMsg = 'Assalamu\'alaikum, mohon review ' + (isFinal ? 'Surat Resmi' : 'Draf File Mentah') + ':\n' + '• Nomor: ' + String(item.nomor || '-') + '\n' + '• Perihal: ' + String(item.perihal || item.jenisSurat || '-') + '\n' + '• Pihak: ' + String(item.pihak || item.nama || '-') + '\n' + '• Status: ' + String(STATUS_LABELS[item.status] || item.status || 'DRAF') + '\n' + 'Terima kasih.'; var _targetWa = findPegawaiWaByName_(item.pihak || item.nama || ''); var _waHref = 'https://wa.me/' + (_targetWa || '') + '?text=' + encodeURIComponent(_waRawMsg);
     var wmHtml = isFinal
       ? ''
       : '<div style="font-size:11px;color:#b45309;font-weight:700;letter-spacing:.08em;text-align:center;border:1px dashed #f59e0b;background:#fffbeb;padding:4px 8px;margin-bottom:12px;">DRAF REVIEW SEBELUM TANDA TANGAN • ' + esc_(item.nomor) + ' (BELUM MASUK AGENDA SURAT SDM)</div>';
@@ -6551,6 +6618,7 @@
       '<div class="no-print-bar">' +
         '<span style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;' + badgeCss + '">' + statusLabel + '</span>' +
         '<button onclick="window.print()" style="background:' + btnBg + ';color:#fff;border:none;padding:7px 15px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12.5px;">Cetak / Simpan PDF</button>' +
+        '<a href="' + _waHref + '" target="_blank" rel="noopener noreferrer" style="background:#16a34a;color:#fff;text-decoration:none;border:none;padding:7px 13px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;">' + (_targetWa ? ('Kirim WA (+' + _targetWa.slice(0,5) + '…' + _targetWa.slice(-3) + ')') : 'Kirim WhatsApp') + '</a>' +
         '<button onclick="window.close()" style="background:#e2e8f0;color:#1e293b;border:none;padding:7px 12px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12.5px;">Tutup</button>' +
       '</div>' +
       sheetHtml +
