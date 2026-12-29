@@ -21242,11 +21242,13 @@ async function submitAdminResetPassword(e) {
     }).join('');
 
     var compRows = '';
-    if (it.nominal || it.tunjangan || it.durasi) {
+    if (it.nominal || it.tunjangan || it.lembur || it.performa || it.durasi) {
       compRows =
         '<table style="width:100%;border-collapse:collapse;margin:16px 0 18px;font-size:11.5pt;">' +
           (it.nominal ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;width:38%;font-weight:700;">Nominal Gaji / Nilai Kontrak</td><td style="border:1px solid #cbd5e1;padding:8px 12px;font-weight:700;color:#0f3d3e;">' + escapeHtml(it.nominal) + '</td></tr>' : '') +
           (it.tunjangan ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;font-weight:700;">Tunjangan / Fasilitas</td><td style="border:1px solid #cbd5e1;padding:8px 12px;">' + escapeHtml(it.tunjangan) + '</td></tr>' : '') +
+          (it.lembur ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;font-weight:700;">Lembur</td><td style="border:1px solid #cbd5e1;padding:8px 12px;">' + escapeHtml(it.lembur) + '</td></tr>' : '') +
+          (it.performa ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;font-weight:700;">Performa</td><td style="border:1px solid #cbd5e1;padding:8px 12px;">' + escapeHtml(it.performa) + '</td></tr>' : '') +
           (it.durasi ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;font-weight:700;">Durasi / Masa Berlaku</td><td style="border:1px solid #cbd5e1;padding:8px 12px;">' + escapeHtml(it.durasi) + '</td></tr>' : '') +
         '</table>';
     }
@@ -21445,6 +21447,8 @@ async function submitAdminResetPassword(e) {
       jabatanPenerima: (document.getElementById('srJabatan')?.value || '').trim(),
       nominal: (document.getElementById('srNominal')?.value || '').trim(),
       tunjangan: (document.getElementById('srTunjangan')?.value || '').trim(),
+      lembur: (document.getElementById('srLembur')?.value || '').trim(),
+      performa: (document.getElementById('srPerforma')?.value || '').trim(),
       durasi: (document.getElementById('srDurasi')?.value || '').trim(),
       isiSurat: (document.getElementById('srIsi')?.value || '').trim(),
       ttdNama: (document.getElementById('srTtdNama')?.value || 'HRD Yayasan LTI').trim(),
@@ -21462,6 +21466,8 @@ async function submitAdminResetPassword(e) {
     setV('srJabatan', it.jabatanPenerima);
     setV('srNominal', it.nominal);
     setV('srTunjangan', it.tunjangan);
+    setV('srLembur', it.lembur);
+    setV('srPerforma', it.performa);
     setV('srDurasi', it.durasi);
     setV('srIsi', it.isiSurat);
     setV('srTtdNama', it.ttdNama || 'HRD Yayasan LTI');
@@ -21511,7 +21517,7 @@ async function submitAdminResetPassword(e) {
       rb.innerHTML = reviews.length ? reviews.map(function(it) {
         var id = escapeHtml(it.id);
         return '<tr class="hover:bg-amber-50/40"><td class="px-3 py-2.5 font-mono text-[11px] font-semibold text-teal-800 whitespace-nowrap">' + escapeHtml(it.nomor || '-') + '</td>' +
-          '<td class="px-3 py-2.5"><div class="font-semibold text-slate-800">' + escapeHtml(it.namaPenerima || '-') + ' — ' + escapeHtml(it.jenisSurat || '') + '</div><div class="text-[11px] text-slate-600">' + (it.nominal ? ('Gaji/Nilai: <strong class="text-emerald-800">' + escapeHtml(it.nominal) + '</strong>') : '') + (it.tunjangan ? (' • Tunjangan: ' + escapeHtml(it.tunjangan)) : '') + (it.durasi ? (' • ' + escapeHtml(it.durasi)) : '') + '</div></td>' +
+          '<td class="px-3 py-2.5"><div class="font-semibold text-slate-800">' + escapeHtml(it.namaPenerima || '-') + ' — ' + escapeHtml(it.jenisSurat || '') + '</div><div class="text-[11px] text-slate-600">' + (it.nominal ? ('Gaji/Nilai: <strong class="text-emerald-800">' + escapeHtml(it.nominal) + '</strong>') : '') + (it.tunjangan ? (' • Tunjangan: ' + escapeHtml(it.tunjangan)) : '') + (it.lembur ? (' • Lembur: ' + escapeHtml(it.lembur)) : '') + (it.performa ? (' • Performa: ' + escapeHtml(it.performa)) : '') + (it.durasi ? (' • ' + escapeHtml(it.durasi)) : '') + '</div></td>' +
           '<td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">' +
             '<button type="button" onclick="window.__srEdit_(\'' + id + '\')" class="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-bold">Edit Lengkap</button>' +
             '<button type="button" onclick="window.__srPreviewId_(\'' + id + '\')" class="px-2 py-1 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold">Pratinjau</button>' +
@@ -21674,6 +21680,8 @@ async function submitAdminResetPassword(e) {
             '<div><label class="block font-semibold text-slate-600 mb-1">Durasi / Masa Berlaku</label><input id="srDurasi" type="text" placeholder="Contoh: 12 Bulan (Jan–Des 2027)" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
             '<div><label class="block font-semibold text-emerald-800 mb-1">Nominal Gaji / Nilai Kontrak</label><input id="srNominal" type="text" placeholder="Contoh: Rp 4.500.000 / bulan" class="w-full px-3 py-2 rounded-lg border border-emerald-400 bg-emerald-50/40 font-semibold"></div>' +
             '<div><label class="block font-semibold text-emerald-800 mb-1">Tunjangan / Fasilitas</label><input id="srTunjangan" type="text" placeholder="Contoh: Tunjangan transport & makan" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
+            '<div><label class="block font-semibold text-emerald-800 mb-1">Lembur</label><input id="srLembur" type="text" placeholder="Contoh: Rp 50.000 / jam atau sesuai aturan" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
+            '<div><label class="block font-semibold text-emerald-800 mb-1">Performa</label><input id="srPerforma" type="text" placeholder="Contoh: Insentif KPI / Bonus performa" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Link PDF Drive (Opsional)</label><input id="srPdfLink" type="url" placeholder="Otomatis terisi saat Upload PDF" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
             '<div class="md:col-span-3"><label class="block font-semibold text-slate-600 mb-1">Isi Surat / Klausul Lengkap (Bisa Diedit Bebas)</label><textarea id="srIsi" rows="4" placeholder="Tulis isi surat atau tarik otomatis dari form evaluasi di bawah..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Penanda Tangan</label><input id="srTtdNama" type="text" value="HRD Yayasan LTI" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
