@@ -21554,7 +21554,7 @@ async function submitAdminResetPassword(e) {
     return {
       nomor: (document.getElementById('srNomor')?.value || '').trim(),
       tanggal: document.getElementById('srTanggal')?.value || new Date().toISOString().slice(0, 10),
-      jenisSurat: (document.getElementById('srJenis')?.value || 'Kontrak Kerja / PKWT').trim(),
+      jenisSurat: (document.getElementById('srJenis')?.value || 'Surat Pembinaan').trim(),
       namaPenerima: (document.getElementById('srNama')?.value || '').trim(),
       jabatanPenerima: (document.getElementById('srJabatan')?.value || '').trim(),
       nip: ((document.getElementById('srNip')?.value || '').trim() || (window._srLastMeta && window._srLastMeta.nip) || ''),
@@ -21576,7 +21576,7 @@ async function submitAdminResetPassword(e) {
     var setV = function(id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
     setV('srNomor', it.nomor);
     setV('srTanggal', it.tanggal || new Date().toISOString().slice(0, 10));
-    setV('srJenis', it.jenisSurat || 'Kontrak Kerja / PKWT');
+    setV('srJenis', it.jenisSurat || 'Surat Pembinaan');
     setV('srNama', it.namaPenerima);
     setV('srJabatan', it.jabatanPenerima);
     setV('srNip', it.nip || '');
@@ -21761,7 +21761,7 @@ async function submitAdminResetPassword(e) {
       '<div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">' +
         '<div class="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-[#0f3d3e] to-[#1e3a5f] text-white flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +
-            '<div class="font-bold text-sm">Alur Ringkas Surat Resmi (Evaluasi &amp; Kontrak)</div>' +
+            '<div class="font-bold text-sm">Alur Ringkas Surat Evaluasi &amp; Pembinaan SDM</div>' +
             '<div class="text-[11px] text-teal-100/90">Buat → Review Edit Penuh → Terbit (TTD + Stempel + QR Arsip PDF)</div>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -21789,18 +21789,14 @@ async function submitAdminResetPassword(e) {
           '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Nomor Surat (Indeks Utama)</label><div class="flex gap-1.5"><input id="srNomor" type="text" placeholder="Contoh: 110/PMB-HR.LTI/XII/2026" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"><button type="button" onclick="window.__srFillIndeksNomor_()" class="px-2.5 rounded-lg border border-teal-600 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-bold whitespace-nowrap">Ambil</button></div></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Tanggal Surat</label><input id="srTanggal" type="date" value="' + today + '" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
-            '<div><label class="block font-semibold text-slate-600 mb-1">Jenis Surat</label><select id="srJenis" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"><option selected>Surat Pembinaan</option><option>Surat Teguran</option><option>Surat Peringatan (SP)</option><option>Surat Penghargaan</option><option>Surat Keputusan / Keterangan</option><option>Kontrak Kerja / PKWT</option><option>Perjanjian Kerja (PKS)</option></select></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Jenis Surat</label><select id="srJenis" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"><option selected>Surat Pembinaan</option><option>Surat Teguran</option><option>Surat Peringatan (SP)</option><option>Surat Penghargaan</option><option>Surat Keputusan / Keterangan</option></select></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Nama Karyawan / Penerima</label>' +
             '<select id="srNamaSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"></select>' +
             '<input id="srNama" type="text" placeholder="Ketik / edit nama lengkap penerima" class="hidden mt-1.5 w-full px-3 py-2 rounded-lg border border-amber-300 bg-amber-50/40 text-xs">' +
             '</div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">NIP / Nomor Karyawan</label><input id="srNip" type="text" placeholder="Otomatis terisi saat pilih karyawan" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Jabatan / Posisi</label><input id="srJabatan" type="text" placeholder="Jabatan / divisi" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
-            '<div data-sr-kontrak-only="1" class="hidden"><label class="block font-semibold text-slate-600 mb-1">Durasi / Masa Berlaku</label><input id="srDurasi" type="text" placeholder="Contoh: 12 Bulan (Jan–Des 2027)" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
-            '<div data-sr-kontrak-only="1" class="hidden"><label class="block font-semibold text-emerald-800 mb-1">Nominal Gaji / Nilai Kontrak</label><input id="srNominal" type="text" placeholder="Contoh: Rp 4.500.000 / bulan" class="w-full px-3 py-2 rounded-lg border border-emerald-400 bg-emerald-50/40 font-semibold"></div>' +
-            '<div data-sr-kontrak-only="1" class="hidden"><label class="block font-semibold text-emerald-800 mb-1">Tunjangan / Fasilitas</label><input id="srTunjangan" type="text" placeholder="Contoh: Tunjangan transport & makan" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
-            '<div data-sr-kontrak-only="1" class="hidden"><label class="block font-semibold text-emerald-800 mb-1">Lembur</label><input id="srLembur" type="text" placeholder="Contoh: Rp 50.000 / jam atau sesuai aturan" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
-            '<div data-sr-kontrak-only="1" class="hidden"><label class="block font-semibold text-emerald-800 mb-1">Performa</label><input id="srPerforma" type="text" placeholder="Contoh: Insentif KPI / Bonus performa" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Periode / Tindak Lanjut</label><input id="srDurasi" type="text" placeholder="Contoh: Evaluasi 30 hari ke depan" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Link PDF Drive (Opsional)</label><input id="srPdfLink" type="url" placeholder="Otomatis terisi saat Upload PDF" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
             '<div class="md:col-span-3"><div class="flex flex-wrap items-center justify-between gap-2 mb-1"><label class="block font-semibold text-slate-600">Isi Surat / Klausul Lengkap (Bisa Diedit Bebas)</label><button type="button" onclick="window.__srApplyTemplate_()" class="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10.5px] font-semibold">Isi Template Otomatis</button></div><textarea id="srIsi" rows="4" placeholder="Tulis isi surat atau tarik otomatis dari form evaluasi di bawah..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea></div>' +
             '<div><label class="block font-semibold text-slate-600 mb-1">Penanda Tangan</label><input id="srTtdNama" type="text" value="HRD Yayasan LTI" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
@@ -21814,7 +21810,7 @@ async function submitAdminResetPassword(e) {
           '<div class="border border-slate-200 rounded-lg overflow-x-auto"><table class="w-full text-xs text-left"><tbody id="srDraftBody" class="divide-y divide-slate-100"></tbody></table></div>' +
         '</div>' +
         '<div id="srSubPane_review" class="hidden overflow-x-auto">' +
-          '<div class="px-4 py-2 bg-amber-50/70 border-b border-amber-200 text-[11px] text-amber-900">Klik <strong>Edit Lengkap</strong> untuk mengubah <strong>nominal gaji, tunjangan, durasi, maupun isi surat</strong> sebelum klik <strong>ACC → Penerbitan</strong>.</div>' +
+          '<div class="px-4 py-2 bg-amber-50/70 border-b border-amber-200 text-[11px] text-amber-900">Klik <strong>Edit Lengkap</strong> untuk mengubah <strong>periode evaluasi, data penerima, maupun isi surat</strong> sebelum klik <strong>ACC → Penerbitan</strong>.</div>' +
           '<table class="w-full text-xs text-left"><thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold"><tr><th class="px-3 py-2">Nomor</th><th class="px-3 py-2">Penerima &amp; Nominal</th><th class="px-3 py-2 text-right">Aksi</th></tr></thead><tbody id="srReviewBody" class="divide-y divide-slate-100"></tbody></table>' +
         '</div>' +
         '<div id="srSubPane_terbit" class="hidden p-4 space-y-4">' +
@@ -21847,6 +21843,29 @@ async function submitAdminResetPassword(e) {
     syncFirebase_();
   };
 
+  window.__srSyncFieldMode_ = function() {};
+  window.__srFillIndeksNomor_ = async function() {
+    var noEl = document.getElementById('srNomor');
+    if (!noEl) return;
+    if (!Number(window._masterNextNoUrut || 0) && typeof fetchMasterNextNoUrut_ === 'function') {
+      try { await fetchMasterNextNoUrut_(); } catch (_e) {}
+    }
+    var jEl = document.getElementById('srJenis');
+    var tEl = document.getElementById('srTanggal');
+    var j = String(jEl ? jEl.value : '').toLowerCase();
+    var kode = 'PMB';
+    if (j.indexOf('peringatan') !== -1) kode = 'SP';
+    else if (j.indexOf('teguran') !== -1) kode = 'TGR';
+    else if (j.indexOf('penghargaan') !== -1) kode = 'PGH';
+    else if (j.indexOf('keputusan') !== -1 || j.indexOf('keterangan') !== -1) kode = 'KEP';
+    var nextN = Number(window._masterNextNoUrut || 0);
+    var noUrut = nextN > 0 ? String(nextN).padStart(3, '0') : '072';
+    var d = (tEl && tEl.value) ? new Date(tEl.value + 'T00:00:00') : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    var bln = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][d.getMonth()] || 'I';
+    noEl.value = noUrut + '/' + kode + '-HR.LTI/' + bln + '/' + d.getFullYear();
+    if (typeof showToast === 'function') showToast(nextN > 0 ? 'Nomor ditarik dari 00. Indeks Nomor Surat.' : 'Nomor sementara dibuat (buka tab Indeks Nomor Surat untuk sinkronisasi).');
+  };
   window.__srTab_ = function(t) { _subTab = t; renderAll_(); };
   window.__srToggleCfg_ = function() { var b = document.getElementById('srCfgBox'); if (b) b.classList.toggle('hidden'); };
   window.__srPullFromEvalForm_ = function() {
@@ -21878,7 +21897,7 @@ async function submitAdminResetPassword(e) {
         if (lt.indexOf('PEMBINAAN') !== -1 || lt.indexOf('PMB') !== -1) return 'Surat Pembinaan';
         if (lt.indexOf('TEGURAN') !== -1) return 'Surat Teguran';
         if (lt.indexOf('PENGHARGAAN') !== -1 || lt.indexOf('TELADAN') !== -1) return 'Surat Penghargaan';
-        return 'Kontrak Kerja / PKWT';
+        return 'Surat Pembinaan';
       })(),
       namaPenerima: (g('contractPartnerInput') || (g('letterStaffSelect') !== '__NEW_STAFF__' ? g('letterStaffSelect') : g('newStaffNameInput'))),
       jabatanPenerima: g('contractPartnerRoleInput'),

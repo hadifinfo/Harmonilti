@@ -1599,19 +1599,43 @@
 
     window.__seGetNextIndeksNomor_ = function(jenisLabel, isoDate) {
       var noUrut = getEffectiveNextNoUrut_();
-      var j = String(jenisLabel || '').toLowerCase();
-      var kode = 'EXT';
-      var div = 'YYS';
-      if (j.indexOf('permohonan') !== -1) { kode = 'PMH'; div = 'YYS'; }
-      else if (j.indexOf('undangan') !== -1) { kode = 'UND'; div = 'SEK'; }
-      else if (j.indexOf('keterangan') !== -1) { kode = 'KET'; div = 'HR'; }
-      else if (j.indexOf('rekomendasi') !== -1) { kode = 'REK'; div = 'HR'; }
-      else if (j.indexOf('pengantar') !== -1) { kode = 'PNG'; div = 'SEK'; }
-      else if (j.indexOf('mou') !== -1 || j.indexOf('kerja sama') !== -1) { kode = 'MOU'; div = 'YYS'; }
+      var MAP = {
+        'Surat Permohonan': ['PER', 'YYS'],
+        'Surat Kuasa': ['KUA', 'YYS'],
+        'Surat Perjanjian Kerja Sama': ['PKS', 'YYS'],
+        'Surat Kerja Sama': ['KER', 'HR'],
+        'Surat Ikrar Wakaf': ['SIW', 'YYS'],
+        'Surat Undangan': ['UND', 'YYS'],
+        'Surat Keterangan': ['KET', 'HR'],
+        'Surat Pemberitahuan': ['SPB', 'YYS'],
+        'Surat Pernyataan Penerimaan': ['SPP', 'YYS'],
+        'Addendum': ['ADD', 'YYS'],
+        'Surat Kontrak/Perjanjian Kerja': ['KPK', 'HR'],
+        'Surat Keputusan': ['KEP', 'HR'],
+        'Surat Perjanjian': ['PJJ', 'BDR'],
+        'Berita Acara Serah Terima': ['BAST', 'SEK'],
+        'Akad Murabahah': ['AMB', 'YYS'],
+        'Surat Edaran': ['EDA', 'HR'],
+        'Surat Perintah': ['PER', 'YYS'],
+        'Surat Peringatan': ['SP', 'HR'],
+        'Surat Pembinaan Disiplin': ['PMB', 'HR'],
+        'Surat Sapaan Umum / Surat Umum': ['TGR', 'HR'],
+        'Surat Penghargaan': ['PGH', 'HR'],
+        'Surat Staf Teladan': ['STD', 'HR'],
+        'Surat Ketetapan': ['SKT', 'YYS']
+      };
+      var key = String(jenisLabel || '').trim();
+      var pair = MAP[key];
+      if (!pair) {
+        var refHit = (typeof REF_TYPES !== 'undefined' && Array.isArray(REF_TYPES))
+          ? REF_TYPES.find(function(x) { return x && x.nama === key; })
+          : null;
+        pair = refHit ? [refHit.kode, refHit.divisi] : ['EXT', 'YYS'];
+      }
       var d = isoDate ? new Date(isoDate + 'T00:00:00') : new Date();
       if (isNaN(d.getTime())) d = new Date();
       var bln = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][d.getMonth()] || 'I';
-      return noUrut + '/' + kode + '-' + div + '.LTI/' + bln + '/' + d.getFullYear();
+      return noUrut + '/' + pair[0] + '-' + pair[1] + '.LTI/' + bln + '/' + d.getFullYear();
     };
     function getEffectiveNextNoUrut_() {
       const ov = String(window.__seOverrideNextNo || '').trim();
@@ -6988,6 +7012,12 @@
           (it.jabatan ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Jabatan / Divisi</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.jabatan) + '</td></tr>' : '') +
           '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Tanggal Surat</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(fmtTgl_(it.tanggal)) + '</td></tr>' +
           (it.extra ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Alamat / Kota</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.extra) + '</td></tr>' : '') +
+          (it.durasi ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Durasi / Masa Berlaku</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.durasi) + '</td></tr>' : '') +
+          (it.nominal ? '<tr><td style="padding:3px 0;font-weight:700;color:#065f46;">Nominal / Nilai Kontrak</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;font-weight:700;color:#065f46;">' + esc_(it.nominal) + '</td></tr>' : '') +
+          (it.tunjangan ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Tunjangan / Fasilitas</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.tunjangan) + '</td></tr>' : '') +
+          (it.lembur ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Lembur</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.lembur) + '</td></tr>' : '') +
+          (it.lemburPerHari ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Lembur / Hari</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.lemburPerHari) + '</td></tr>' : '') +
+          (it.performa ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Performa / Bonus</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.performa) + '</td></tr>' : '') +
         '</table>' +
         '<div style="margin-top:12px;">' + (bodyParas || '<p style="font-size:12pt;color:#64748b;font-style:italic;">(Isi surat belum ditulis.)</p>') + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:auto;padding-top:18px;font-family:Inter,Arial,sans-serif;">' +
@@ -7065,6 +7095,12 @@
       penerima: g('sePenerima'),
       jabatan: g('seJabatan'),
       extra: g('seExtra'),
+      durasi: g('seDurasi'),
+      nominal: g('seNominal'),
+      tunjangan: g('seTunjangan'),
+      lembur: g('seLembur'),
+      lemburPerHari: g('seLemburPerHari'),
+      performa: g('sePerforma'),
       isiSurat: g('seIsi'),
       ttdNama: g('seTtdNama') || 'HRD Yayasan LTI',
       ttdJabatan: g('seTtdJabatan') || 'Bagian HRD & Administrasi',
@@ -7081,6 +7117,13 @@
     s('sePenerima', it.penerima);
     s('seJabatan', it.jabatan);
     s('seExtra', it.extra);
+    s('seDurasi', it.durasi);
+    s('seNominal', it.nominal);
+    s('seTunjangan', it.tunjangan);
+    s('seLembur', it.lembur);
+    s('seLemburPerHari', it.lemburPerHari);
+    s('sePerforma', it.performa);
+    if (typeof window.__seSyncFieldMode_ === 'function') window.__seSyncFieldMode_();
     s('seIsi', it.isiSurat);
     s('seTtdNama', it.ttdNama || 'HRD Yayasan LTI');
     s('seTtdJabatan', it.ttdJabatan || 'Bagian HRD & Administrasi');
@@ -7221,10 +7264,16 @@
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:12px;">' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Nomor Surat (Indeks Utama)</label><div style="display:flex;gap:6px;"><input id="seNomor" type="text" placeholder="Klik Ambil" style="flex:1;min-width:0;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;"><button type="button" onclick="window.__seFillIndeksNomor_()" style="padding:0 10px;border-radius:8px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Ambil</button></div></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Tanggal Surat</label><input id="seTanggal" type="date" value="' + today + '" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
-              '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Jenis Surat</label><select id="seJenis" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"><option>Surat Permohonan</option><option>Surat Undangan</option><option>Surat Keterangan</option><option>Surat Rekomendasi</option><option>Surat Pengantar</option><option>Perjanjian Kerja Sama (MoU)</option><option>Surat Resmi Eksternal Lainnya</option></select></div>' +
+              '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Jenis Surat</label><select id="seJenis" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"><option value="Surat Permohonan">Surat Permohonan (PER)</option><option value="Surat Kuasa">Surat Kuasa (KUA)</option><option value="Surat Perjanjian Kerja Sama">Surat Perjanjian Kerja Sama (PKS)</option><option value="Surat Kerja Sama">Surat Kerja Sama (KER)</option><option value="Surat Ikrar Wakaf">Surat Ikrar Wakaf (SIW)</option><option value="Surat Undangan">Surat Undangan (UND)</option><option value="Surat Keterangan">Surat Keterangan (KET)</option><option value="Surat Pemberitahuan">Surat Pemberitahuan (SPB)</option><option value="Surat Pernyataan Penerimaan">Surat Pernyataan Penerimaan (SPP)</option><option value="Addendum">Addendum (ADD)</option><option value="Surat Kontrak/Perjanjian Kerja">Surat Kontrak/Perjanjian Kerja (KPK)</option><option value="Surat Keputusan">Surat Keputusan (KEP)</option><option value="Surat Perjanjian">Surat Perjanjian (PJJ)</option><option value="Berita Acara Serah Terima">Berita Acara Serah Terima (BAST)</option><option value="Akad Murabahah">Akad Murabahah (AMB)</option><option value="Surat Edaran">Surat Edaran (EDA)</option><option value="Surat Perintah">Surat Perintah (PER)</option><option value="Surat Peringatan">Surat Peringatan (SP)</option><option value="Surat Pembinaan Disiplin">Surat Pembinaan Disiplin (PMB)</option><option value="Surat Sapaan Umum / Surat Umum">Surat Sapaan Umum / Surat Umum (TGR)</option><option value="Surat Penghargaan">Surat Penghargaan (PGH)</option><option value="Surat Staf Teladan">Surat Staf Teladan (STD)</option><option value="Surat Ketetapan">Surat Ketetapan (SKT)</option></select></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Tujuan / Instansi</label><input id="sePenerima" type="text" placeholder="Nama instansi atau penerima" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Jabatan / UP</label><input id="seJabatan" type="text" placeholder="Contoh: Kepala Sekolah / Direktur" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Alamat / Kota</label><input id="seExtra" type="text" placeholder="Kota / alamat tujuan (opsional)" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
+              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Durasi / Masa Berlaku</label><input id="seDurasi" type="text" placeholder="Contoh: 12 Bulan (Jan–Des 2027)" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
+              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Nominal Gaji / Nilai Kontrak</label><input id="seNominal" type="text" placeholder="Contoh: Rp 4.500.000 / bulan" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #34d399;background:#ecfdf5;border-radius:8px;font-weight:600;"></div>' +
+              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Tunjangan / Fasilitas</label><input id="seTunjangan" type="text" placeholder="Contoh: Tunjangan transport &amp; makan" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
+              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Lembur</label><input id="seLembur" type="text" placeholder="Contoh: Rp 50.000 / jam" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
+              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Lembur / Hari</label><input id="seLemburPerHari" type="text" placeholder="Contoh: Rp 100.000 / hari" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
+              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Performa / Bonus</label><input id="sePerforma" type="text" placeholder="Contoh: Insentif KPI / Bonus performa" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
               '<div style="grid-column:1/-1;"><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Perihal</label><input id="sePerihal" type="text" placeholder="Ringkasan perihal surat" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div style="grid-column:1/-1;"><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Isi Surat Lengkap</label><textarea id="seIsi" rows="4" placeholder="Tulis paragraf isi surat di sini..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"></textarea></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Penanda Tangan</label><input id="seTtdNama" type="text" value="HRD Yayasan LTI" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
@@ -7308,10 +7357,31 @@
       }
     });
 
+    var seJenisEl = document.getElementById('seJenis');
+    if (seJenisEl) seJenisEl.addEventListener('change', function() { if (typeof window.__seSyncFieldMode_ === 'function') window.__seSyncFieldMode_(); });
+    if (typeof window.__seSyncFieldMode_ === 'function') window.__seSyncFieldMode_();
     _items = loadLocal_();
     renderAll_();
   }
 
+  window.__seSyncFieldMode_ = function() {
+    var nodes = document.querySelectorAll('[data-se-kontrak-only="1"]');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].style.display = '';
+    }
+  };
+  window.__seFillIndeksNomor_ = function() {
+    var noEl = document.getElementById('seNomor');
+    if (!noEl) return;
+    var jEl = document.getElementById('seJenis');
+    var tEl = document.getElementById('seTanggal');
+    if (typeof window.__seGetNextIndeksNomor_ === 'function') {
+      noEl.value = window.__seGetNextIndeksNomor_(jEl ? jEl.value : '', tEl ? tEl.value : '');
+      notify_('Nomor otomatis ditarik dari 00. Indeks Nomor Surat.');
+    } else {
+      notify_('Indeks Nomor Surat belum siap.');
+    }
+  };
   window.__seTab_ = function(t) { _subTab = t; renderAll_(); };
   window.__seToggleCfg_ = function() { var b = document.getElementById('seCfgBox'); if (b) b.classList.toggle('hidden'); };
   window.__seToggleBody_ = function() { var b = document.getElementById('seWfBody'); if (b) b.classList.toggle('hidden'); };
