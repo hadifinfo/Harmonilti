@@ -20977,30 +20977,80 @@ async function submitAdminResetPassword(e) {
         });
         var url = getSheetUrl_();
         var fileName = (it.nomor || 'Pemberitahuan').replace(/[\/\\:*?"<>|]+/g, '_') + ' - ' + (it.judul || 'Dokumen').replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
-        var res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'upload_pdf',
-            nomor: it.nomor,
-            judul: it.judul,
-            fileName: fileName,
-            mimeType: 'application/pdf',
-            base64: b64
-          })
-        });
-        var data = await res.json();
-        if (!data || !data.ok || !data.pdfLink) {
-          throw new Error((data && data.error) ? data.error : 'Upload PDF gagal.');
+        var uploadedLink = '';
+        var realErr = '';
+        try {
+          var res = await fetch(url, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'upload_pdf',
+              nomor: it.nomor,
+              judul: it.judul,
+              fileName: fileName,
+              mimeType: 'application/pdf',
+              base64: b64
+            })
+          });
+          var rawTxt = await res.text();
+          var data = null;
+          try { data = JSON.parse(rawTxt); } catch (_je) {}
+          if (data && data.ok && data.pdfLink) {
+            uploadedLink = data.pdfLink;
+          } else if (data && data.error) {
+            realErr = String(data.error);
+          } else if (rawTxt && rawTxt.indexOf('<!DOCTYPE') !== -1) {
+            realErr = 'Apps Script mengembalikan halaman HTML (cek Deployment: Versi baru & Akses Siapa saja).';
+          }
+        } catch (fetchErr) {
+          realErr = String(fetchErr && fetchErr.message ? fetchErr.message : fetchErr);
+          // Fallback: kirim dengan mode no-cors lalu cek ?action=list apakah file sudah tersimpan
+          try {
+            await fetch(url, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'upload_pdf',
+                nomor: it.nomor,
+                judul: it.judul,
+                fileName: fileName,
+                mimeType: 'application/pdf',
+                base64: b64
+              })
+            });
+          } catch (_e2) {}
         }
-        it.pdfLink = data.pdfLink;
+
+        // Jika respons POST tertutup CORS, verifikasi langsung dari Sheet (?action=list)
+        if (!uploadedLink) {
+          await new Promise(function(r) { setTimeout(r, 2500); });
+          try {
+            var sep = url.indexOf('?') === -1 ? '?' : '&';
+            var listRes = await fetch(url + sep + 'action=list', { method: 'GET' });
+            var listData = await listRes.json();
+            if (listData && listData.ok && Array.isArray(listData.items)) {
+              var found = listData.items.find(function(x) { return x.nomor === it.nomor; });
+              if (found && found.pdfLink) uploadedLink = found.pdfLink;
+            }
+          } catch (_le) {}
+        }
+
+        if (!uploadedLink) {
+          throw new Error(realErr || 'PDF belum tercatat di kolom M Sheet. Pastikan Code.gs v107 sudah di-Deploy (Versi baru) & izin testDriveFolder sudah dijalankan.');
+        }
+
+        it.pdfLink = uploadedLink;
         it.waktuSimpan = formatDateTimeNow_();
         saveLocal_(_items);
         renderAllViews_();
         await saveFirebaseRec_(it);
         if (typeof showToast === 'function') showToast('PDF berhasil diarsipkan ke Drive & QR Code langsung aktif!');
       } catch (err) {
-        if (typeof showToast === 'function') showToast('Upload otomatis belum aktif — perbarui Code.gs ke v107, atau unggah manual ke Folder Arsip PDF.');
+        var msg = String(err && err.message ? err.message : err);
+        if (typeof showToast === 'function') showToast('Upload gagal: ' + msg);
+        console.error('[PBL Upload PDF Error]', msg);
       }
     });
   }
