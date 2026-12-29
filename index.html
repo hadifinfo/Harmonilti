@@ -21134,6 +21134,11 @@ window.__openEvalReviewModal_ = function() {
 <script>
 (function() {
   var CACHE_KEY = 'lti_cuti_cache_v1';
+  var PBL_STORE_KEY = 'lti_pbl_archive_v1';
+  var PBL_SHEET_URL_KEY = 'lti_pbl_sheet_url_v1';
+  var DEFAULT_PBL_GAS_URL = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
+  var ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+
   var _items = [];
   var _subTab = 'daftar'; // 'ajukan' | 'daftar'
   var _filterStatus = 'ALL';
@@ -21159,6 +21164,16 @@ window.__openEvalReviewModal_ = function() {
     if (typeof state !== 'undefined' && state && state.gsheetUrl) u = String(state.gsheetUrl).trim();
     if (!u && typeof DEFAULT_GSHEET_URL !== 'undefined') u = String(DEFAULT_GSHEET_URL).trim();
     return u;
+  }
+
+  function getPblGasUrl() {
+    try {
+      var u = localStorage.getItem(PBL_SHEET_URL_KEY);
+      if (u && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/i.test(u.trim())) {
+        return u.trim();
+      }
+    } catch (e) {}
+    return DEFAULT_PBL_GAS_URL;
   }
 
   function isValidUrl(u) {
@@ -21293,10 +21308,175 @@ window.__openEvalReviewModal_ = function() {
 
   function statusBadge(st) {
     var s = String(st || 'Menunggu ACC Kadiv').trim();
-    if (s === 'Disetujui') return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">' + esc(s) + '</span>';
+    if (s === 'Resmi / Sah' || s === 'Disetujui') return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">' + esc(s) + '</span>';
+    if (s === 'Menunggu Surat') return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-violet-100 text-violet-800 border border-violet-200">' + esc(s) + '</span>';
     if (s === 'ACC Kadiv') return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 border border-sky-200">' + esc(s) + '</span>';
     if (s.toLowerCase().indexOf('tolak') >= 0) return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">' + esc(s) + '</span>';
     return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">' + esc(s) + '</span>';
+  }
+
+  function computeNextPblNumberFromList(list, isoDate) {
+    var d = isoDate ? new Date(isoDate + 'T00:00:00') : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    var yr = String(d.getFullYear());
+    var mo = ROMAN[d.getMonth()] || 'I';
+    var maxSeq = 0;
+    (list || []).forEach(function(noStr) {
+      var no = String(noStr || '').trim();
+      if (!no) return;
+      if (no.indexOf('/PBL/') === -1) return;
+      if (no.indexOf('/' + yr) === -1) return;
+      var m = no.match(/^(\d+)/);
+      if (m) {
+        var n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > maxSeq) maxSeq = n;
+      }
+    });
+    return String(maxSeq + 1).padStart(3, '0') + '/PBL/LTI/' + mo + '/' + yr;
+  }
+
+  function fetchNextPblNumber(isoDate) {
+    var allNumbers = [];
+    // Ambil dari localStorage arsip PBL & dari daftar pengajuan cuti yang sudah punya nomor
+    try {
+      var localPbl = JSON.parse(localStorage.getItem(PBL_STORE_KEY) || '[]');
+      if (Array.isArray(localPbl)) {
+        localPbl.forEach(function(it) { if (it && it.nomor) allNumbers.push(String(it.nomor)); });
+      }
+    } catch (e) {}
+    _items.forEach(function(it) { if (it && it.noSurat) allNumbers.push(String(it.noSurat)); });
+
+    var pblUrl = getPblGasUrl();
+    if (!isValidUrl(pblUrl)) {
+      return Promise.resolve({ nomor: computeNextPblNumberFromList(allNumbers, isoDate), source: 'cache lokal' });
+    }
+    var sep = pblUrl.indexOf('?') >= 0 ? '&' : '?';
+    return fetch(pblUrl + sep + '_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' })
+      .then(parseGasResponse)
+      .then(function(res) {
+        if (res && Array.isArray(res.items)) {
+          res.items.forEach(function(it) { if (it && it.nomor) allNumbers.push(String(it.nomor)); });
+          return { nomor: computeNextPblNumberFromList(allNumbers, isoDate), source: 'Indeks PBL (Live)' };
+        }
+        return { nomor: computeNextPblNumberFromList(allNumbers, isoDate), source: 'cache lokal' };
+      })
+      .catch(function() {
+        return { nomor: computeNextPblNumberFromList(allNumbers, isoDate), source: 'cache lokal' };
+      });
+  }
+
+  function registerNomorToPblArchive(rec, nomor) {
+    // Simpan lokal agar nomor berikutnya tidak bentrok
+    try {
+      var localPbl = JSON.parse(localStorage.getItem(PBL_STORE_KEY) || '[]');
+      if (!Array.isArray(localPbl)) localPbl = [];
+      var exists = localPbl.some(function(x) { return x && String(x.nomor || '').trim() === nomor; });
+      if (!exists) {
+        localPbl.unshift({
+          id: 'pbl_cuti_' + String(rec.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_'),
+          nomor: nomor,
+          kategori: 'PBL',
+          judul: 'Surat Izin Cuti - ' + (rec.nama || ''),
+          mulai: rec.mulai || '',
+          selesai: rec.selesai || '',
+          status: 'Diterbitkan',
+          sasaran: rec.nama + (rec.dept ? ' (' + rec.dept + ')' : ''),
+          catatan: 'Kode: ' + (rec.kode || '-') + ' | ' + (rec.alasan || '')
+        });
+        localStorage.setItem(PBL_STORE_KEY, JSON.stringify(localPbl.slice(0, 300)));
+      }
+    } catch (e) {}
+
+    // Kirim non-blocking ke Arsip_PBL agar indeks pusat ikut tercatat
+    var pblUrl = getPblGasUrl();
+    if (!isValidUrl(pblUrl)) return Promise.resolve(false);
+    var todayIso = new Date().toISOString().slice(0, 10);
+    var payload = {
+      action: 'save',
+      item: {
+        nomor: nomor,
+        kategori: 'PBL',
+        status: 'Diterbitkan',
+        modeTerbit: 'Manual',
+        judul: 'Surat Izin Cuti - ' + (rec.nama || ''),
+        mulai: rec.mulai || todayIso,
+        selesai: rec.selesai || rec.mulai || todayIso,
+        sasaran: rec.nama + (rec.dept ? ' (' + rec.dept + ')' : ''),
+        catatan: 'Ref Pengajuan Cuti ID: ' + (rec.id || '-') + ' | Kode: ' + (rec.kode || '-') + ' (' + (rec.hariKerja || 0) + ' hari kerja) | ' + (rec.alasan || ''),
+        dibuatOleh: getUserName()
+      }
+    };
+    return fetch(pblUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(parseGasResponse).then(function(r) { return !!(r && r.ok); }).catch(function() { return false; });
+  }
+
+  function printSuratCuti(rec, overrideNomor) {
+    if (!rec) return;
+    var nomor = String(overrideNomor || rec.noSurat || '___/PBL/LTI/___/____').trim();
+    var todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    var htmlDoc =
+      '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Surat Izin Cuti - ' + esc(rec.nama) + '</title>' +
+      '<style>' +
+      'body{font-family:Georgia,"Times New Roman",serif;color:#111827;background:#f1f5f9;margin:0;padding:24px;}' +
+      '.page{max-width:760px;margin:0 auto;background:#fff;padding:42px 50px;box-shadow:0 4px 24px rgba(0,0,0,.08);}' +
+      '.kop{border-bottom:3px double #0f3d3e;padding-bottom:12px;margin-bottom:24px;text-align:center;}' +
+      '.kop h1{margin:0;font-size:20px;color:#0f3d3e;letter-spacing:.5px;}' +
+      '.kop p{margin:4px 0 0;font-size:12px;color:#475569;font-family:Arial,sans-serif;}' +
+      '.judul{text-align:center;margin:20px 0 22px;}' +
+      '.judul h2{margin:0;font-size:16px;text-decoration:underline;letter-spacing:.5px;}' +
+      '.judul .no{font-size:13px;margin-top:4px;font-family:Arial,sans-serif;}' +
+      'table.info{width:100%;border-collapse:collapse;margin:14px 0 18px;font-size:14px;}' +
+      'table.info td{padding:5px 4px;vertical-align:top;}' +
+      'table.info td.lbl{width:190px;font-weight:bold;}' +
+      '.ttd{width:100%;margin-top:44px;border-collapse:collapse;text-align:center;font-size:13px;}' +
+      '.ttd td{width:33.3%;vertical-align:top;padding:0 10px;}' +
+      '.space{height:64px;}' +
+      '.printbar{max-width:760px;margin:0 auto 14px;text-align:right;font-family:Arial,sans-serif;}' +
+      '.btn{background:#0f3d3e;color:#fff;border:0;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:bold;}' +
+      '@media print{body{background:#fff;padding:0;}.page{box-shadow:none;padding:24px 32px;}.printbar{display:none;}}' +
+      '</style></head><body>' +
+      '<div class="printbar"><button class="btn" onclick="window.print()">Cetak / Simpan PDF</button></div>' +
+      '<div class="page">' +
+        '<div class="kop">' +
+          '<h1>YAYASAN LTI BANDUNG</h1>' +
+          '<p>Surat Keputusan / Pemberitahuan Izin Cuti Pegawai &bull; Divisi Sumber Daya Manusia (HRD)</p>' +
+        '</div>' +
+        '<div class="judul">' +
+          '<h2>SURAT IZIN CUTI RESMI</h2>' +
+          '<div class="no">Nomor: <strong>' + esc(nomor) + '</strong></div>' +
+        '</div>' +
+        '<p style="font-size:14px;line-height:1.6;">Berdasarkan pengajuan cuti pegawai yang telah disetujui oleh Kepala Divisi dan Divisi SDM (HRD), dengan ini Yayasan LTI menerangkan dan memberikan izin cuti kepada:</p>' +
+        '<table class="info">' +
+          '<tr><td class="lbl">Nama Pegawai</td><td>: ' + esc(rec.nama || '-') + '</td></tr>' +
+          '<tr><td class="lbl">Divisi / Unit</td><td>: ' + esc(rec.dept || '-') + '</td></tr>' +
+          '<tr><td class="lbl">Jenis / Kode Cuti</td><td>: ' + esc(rec.kode || '-') + (rec.jenisLabel ? ' &mdash; ' + esc(rec.jenisLabel) : '') + '</td></tr>' +
+          '<tr><td class="lbl">Tanggal Cuti</td><td>: ' + esc(rec.mulai || '-') + ' s/d ' + esc(rec.selesai || '-') + ' (' + esc(rec.hariKerja || 0) + ' hari kerja)</td></tr>' +
+          '<tr><td class="lbl">Petugas Pengganti</td><td>: ' + esc(rec.pengganti || '-') + '</td></tr>' +
+          '<tr><td class="lbl">Alasan / Keperluan</td><td>: ' + esc(rec.alasan || '-') + '</td></tr>' +
+          '<tr><td class="lbl">ID Pengajuan</td><td>: ' + esc(rec.id || '-') + '</td></tr>' +
+        '</table>' +
+        '<p style="font-size:14px;line-height:1.6;">Selama masa cuti berlangsung, tugas dan tanggung jawab sementara dikoordinasikan bersama petugas pengganti. Demikian surat izin cuti ini diterbitkan agar dapat digunakan sebagaimana mestinya.</p>' +
+        '<p style="font-size:13px;text-align:right;margin-top:26px;">Bandung, ' + esc(todayStr) + '</p>' +
+        '<table class="ttd">' +
+          '<tr><td>Pemohon,</td><td>Mengetahui,<br>Kepala Divisi</td><td>Menyetujui,<br>SDM / HRD Yayasan LTI</td></tr>' +
+          '<tr><td class="space"></td><td class="space">' + (rec.kadivOleh ? '<div style="font-size:10px;color:#0f766e;padding-top:22px;">ACC: ' + esc(String(rec.kadivAt || '').slice(0, 16)) + '</div>' : '') + '</td><td class="space">' + (rec.hrdOleh ? '<div style="font-size:10px;color:#047857;padding-top:22px;">ACC: ' + esc(String(rec.hrdAt || '').slice(0, 16)) + '</div>' : '') + '</td></tr>' +
+          '<tr><td><strong>' + esc(rec.nama || '________________') + '</strong></td><td><strong>' + esc(rec.kadivOleh || '________________') + '</strong></td><td><strong>' + esc(rec.hrdOleh || '________________') + '</strong></td></tr>' +
+        '</table>' +
+      '</div></body></html>';
+
+    var win = window.open('', '_blank', 'width=860,height=720');
+    if (win) {
+      win.document.open();
+      win.document.write(htmlDoc);
+      win.document.close();
+    } else {
+      notify('Popup diblokir browser. Izinkan popup untuk mencetak Surat Cuti.');
+    }
   }
 
   function parseGasResponse(resp) {
@@ -21312,7 +21492,7 @@ window.__openEvalReviewModal_ = function() {
       }
       if (/<!doctype html|<html/i.test(trimmed)) {
         if (/accounts\.google\.com|ServiceLogin|signin/i.test(trimmed)) {
-          return { ok: false, error: 'Akses Web App meminta login Google. Pastikan Deploy → Who has access: Anyone.' };
+          return { ok: false, error: 'Akses Web App meminta login Google. Pastikan Deploy \u2192 Who has access: Anyone.' };
         }
         return { ok: false, error: 'Server membalas HTML, bukan JSON (HTTP ' + resp.status + '). Pastikan Deploy sebagai Web App versi terbaru.' };
       }
@@ -21359,7 +21539,7 @@ window.__openEvalReviewModal_ = function() {
           _syncState = 'error';
           var errMsg = (res && res.error) ? String(res.error) : 'Respon server tidak sesuai.';
           if (/aksi tidak dikenali.*cuti_list/i.test(errMsg)) {
-            errMsg = 'Aksi cuti_list belum aktif di Web App. Tempel Code Absensi Cuti V146 ke Apps Script lalu Deploy → Manage deployments → Edit → New version.';
+            errMsg = 'Aksi cuti_list belum aktif di Web App. Tempel Code Absensi Cuti V147 ke Apps Script lalu Deploy \u2192 Manage deployments \u2192 Edit \u2192 New version.';
           }
           _lastError = errMsg;
           if (!silent) notify('Gagal memuat pengajuan cuti: ' + _lastError);
@@ -21393,6 +21573,117 @@ window.__openEvalReviewModal_ = function() {
       .catch(function(err) {
         throw new Error(friendlyFetchError(err));
       });
+  }
+
+  function openPublishSuratModal(rec) {
+    if (!rec) return;
+    var old = document.getElementById('ltiCutiSuratModal');
+    if (old) old.remove();
+    var modal = document.createElement('div');
+    modal.id = 'ltiCutiSuratModal';
+    modal.className = 'fixed inset-0 z-[9998] bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4';
+    modal.innerHTML =
+      '<div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">' +
+        '<div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-violet-50/70">' +
+          '<div>' +
+            '<div class="text-sm font-bold text-slate-800">Terbitkan Surat Cuti Resmi (Tahap 4)</div>' +
+            '<div class="text-[11px] text-slate-500">Nomor diambil dari Indeks Surat Pemberitahuan Liburan (PBL)</div>' +
+          '</div>' +
+          '<button type="button" id="cutiSuratClose" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>' +
+        '</div>' +
+        '<div class="p-4 space-y-3 text-xs">' +
+          '<div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">' +
+            '<div><strong>' + esc(rec.nama) + '</strong> (' + esc(rec.dept || '-') + ')</div>' +
+            '<div class="text-slate-600 mt-0.5">' + esc(rec.kode) + ' &bull; ' + esc(rec.mulai) + ' s/d ' + esc(rec.selesai) + ' (' + esc(rec.hariKerja) + ' hari kerja)</div>' +
+          '</div>' +
+          '<div>' +
+            '<label class="block font-semibold text-slate-700 mb-1">Nomor Surat Resmi (Indeks PBL) *</label>' +
+            '<div class="flex gap-2">' +
+              '<input id="cutiNoSuratInput" type="text" value="' + esc(rec.noSurat || '') + '" placeholder="Mengambil nomor otomatis dari Indeks PBL..." class="flex-1 px-3 py-2 text-xs sm:text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500" />' +
+              '<button type="button" id="cutiFetchNoBtn" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 font-semibold text-slate-700 shrink-0">Ambil No. PBL</button>' +
+            '</div>' +
+            '<div id="cutiNoSuratSrc" class="mt-1 text-[11px] text-slate-500"></div>' +
+          '</div>' +
+          '<div>' +
+            '<label class="block font-semibold text-slate-700 mb-1">Link PDF / Arsip Drive (Opsional)</label>' +
+            '<input id="cutiLinkSuratInput" type="url" value="' + esc(rec.linkSurat || '') + '" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500" />' +
+          '</div>' +
+          '<div>' +
+            '<label class="block font-semibold text-slate-700 mb-1">Catatan Penerbitan (Opsional)</label>' +
+            '<textarea id="cutiSuratNoteInput" rows="2" placeholder="Contoh: Surat sudah ditandatangani & dikirim ke staf..." class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">' +
+            '<button type="button" id="cutiPreviewSuratBtn" class="px-3 py-1.5 rounded-lg border border-teal-300 bg-teal-50 text-teal-800 font-semibold hover:bg-teal-100">Preview &amp; Cetak Surat</button>' +
+            '<div class="flex items-center gap-2">' +
+              '<button type="button" id="cutiSuratCancel" class="px-3 py-1.5 rounded-lg border border-slate-300 font-semibold text-slate-700 hover:bg-slate-50">Batal</button>' +
+              '<button type="button" id="cutiSuratConfirm" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Terbitkan &amp; Sahkan</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function(e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('cutiSuratClose').onclick = function() { modal.remove(); };
+    document.getElementById('cutiSuratCancel').onclick = function() { modal.remove(); };
+
+    var noInput = document.getElementById('cutiNoSuratInput');
+    var srcLabel = document.getElementById('cutiNoSuratSrc');
+    var loadNextNo = function() {
+      if (srcLabel) srcLabel.textContent = 'Mengambil nomor urut berikutnya dari Indeks PBL...';
+      fetchNextPblNumber(rec.mulai).then(function(info) {
+        if (noInput) noInput.value = info.nomor;
+        if (srcLabel) srcLabel.textContent = 'Nomor otomatis dari ' + info.source + ': ' + info.nomor;
+      });
+    };
+    document.getElementById('cutiFetchNoBtn').onclick = loadNextNo;
+    if (!rec.noSurat) loadNextNo();
+
+    document.getElementById('cutiPreviewSuratBtn').onclick = function() {
+      printSuratCuti(rec, noInput ? noInput.value.trim() : '');
+    };
+
+    document.getElementById('cutiSuratConfirm').onclick = function() {
+      var noSurat = String(noInput ? noInput.value : '').trim();
+      var linkSurat = String((document.getElementById('cutiLinkSuratInput') || {}).value || '').trim();
+      var note = String((document.getElementById('cutiSuratNoteInput') || {}).value || '').trim();
+      if (!noSurat) {
+        notify('Nomor surat resmi dari Indeks PBL wajib diisi.');
+        return;
+      }
+      var btn = document.getElementById('cutiSuratConfirm');
+      btn.disabled = true;
+      btn.textContent = 'Mengesahkan...';
+      postAction({
+        action: 'cuti_update',
+        id: rec.id,
+        status: 'Resmi / Sah',
+        actor: getUserName(),
+        noSurat: noSurat,
+        linkSurat: linkSurat,
+        catatan: note
+      }).then(function(res) {
+        modal.remove();
+        if (res && res.ok) {
+          if (Array.isArray(res.items)) {
+            _items = res.items;
+            saveCache();
+          }
+          registerNomorToPblArchive(rec, noSurat);
+          var extra = '';
+          if (res.syncIzinCuti) {
+            extra = res.syncIzinCuti.synced ? ' & dicatat ke sheet IzinCuti.' : ' (belum masuk IzinCuti: ' + (res.syncIzinCuti.reason || '-') + ').';
+          }
+          notify('Surat Cuti Resmi terbit (' + noSurat + ')' + extra);
+          render();
+        } else {
+          notify('Gagal mengesahkan surat: ' + ((res && res.error) || 'unknown'));
+        }
+      }).catch(function(err) {
+        modal.remove();
+        notify('Gagal mengirim ke server: ' + (err && err.message ? err.message : err));
+      });
+    };
   }
 
   function openNoteModal(opts) {
@@ -21443,11 +21734,7 @@ window.__openEvalReviewModal_ = function() {
             _items = res.items;
             saveCache();
           }
-          var extra = '';
-          if (_modalAction.status === 'Disetujui' && res.syncIzinCuti) {
-            extra = res.syncIzinCuti.synced ? ' & disinkronkan ke sheet IzinCuti.' : ' (belum masuk IzinCuti: ' + (res.syncIzinCuti.reason || '-') + ').';
-          }
-          notify('Status diperbarui menjadi "' + _modalAction.status + '"' + extra);
+          notify('Status diperbarui menjadi "' + _modalAction.status + '".');
           render();
         } else {
           notify('Gagal memperbarui status: ' + ((res && res.error) || 'unknown'));
@@ -21556,10 +21843,11 @@ window.__openEvalReviewModal_ = function() {
     var curName = getUserName().toLowerCase();
 
     var cntTotal = _items.length;
-    var cntWaitKadiv = 0, cntAccKadiv = 0, cntApproved = 0, cntRejected = 0;
+    var cntWaitKadiv = 0, cntAccKadiv = 0, cntWaitSurat = 0, cntResmi = 0, cntRejected = 0;
     _items.forEach(function(it) {
       var st = String(it.status || 'Menunggu ACC Kadiv');
-      if (st === 'Disetujui') cntApproved++;
+      if (st === 'Resmi / Sah' || st === 'Disetujui') cntResmi++;
+      else if (st === 'Menunggu Surat') cntWaitSurat++;
       else if (st === 'ACC Kadiv') cntAccKadiv++;
       else if (st.toLowerCase().indexOf('tolak') >= 0) cntRejected++;
       else cntWaitKadiv++;
@@ -21576,7 +21864,7 @@ window.__openEvalReviewModal_ = function() {
       '<div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">' +
         '<div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
           '<div class="flex flex-wrap items-center gap-2">' +
-            '<div class="font-bold text-sm text-slate-800">Pengajuan Cuti 2 Tahap (Kadiv &rarr; HRD)</div>' +
+            '<div class="font-bold text-sm text-slate-800">Pengajuan Cuti 4 Tahap (Staf &rarr; Kadiv &rarr; HRD &rarr; Surat PBL)</div>' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Peran: ' + esc(roleLabel) + '</span>' +
             syncBadge +
           '</div>' +
@@ -21586,12 +21874,13 @@ window.__openEvalReviewModal_ = function() {
             '<button type="button" id="cutiRefreshBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700" title="Muat ulang dari Google Sheet">' + (_loading ? '...' : 'Muat Ulang') + '</button>' +
           '</div>' +
         '</div>' +
-        '<div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200/70 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">' +
-          '<div class="bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5"><div class="text-[10px] text-slate-500 uppercase">Total</div><div class="text-sm font-bold text-slate-800">' + cntTotal + '</div></div>' +
-          '<div class="bg-amber-50/70 rounded-lg border border-amber-200/80 px-2.5 py-1.5"><div class="text-[10px] text-amber-700 uppercase">Menunggu Kadiv</div><div class="text-sm font-bold text-amber-800">' + cntWaitKadiv + '</div></div>' +
-          '<div class="bg-sky-50/70 rounded-lg border border-sky-200/80 px-2.5 py-1.5"><div class="text-[10px] text-sky-700 uppercase">ACC Kadiv</div><div class="text-sm font-bold text-sky-800">' + cntAccKadiv + '</div></div>' +
-          '<div class="bg-emerald-50/70 rounded-lg border border-emerald-200/80 px-2.5 py-1.5"><div class="text-[10px] text-emerald-700 uppercase">Disetujui HRD</div><div class="text-sm font-bold text-emerald-800">' + cntApproved + '</div></div>' +
-          '<div class="bg-rose-50/70 rounded-lg border border-rose-200/80 px-2.5 py-1.5"><div class="text-[10px] text-rose-700 uppercase">Ditolak</div><div class="text-sm font-bold text-rose-800">' + cntRejected + '</div></div>' +
+        '<div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200/70 grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">' +
+          '<div class="bg-white rounded-lg border border-slate-200/70 px-2 py-1.5"><div class="text-[10px] text-slate-500 uppercase">Total</div><div class="text-sm font-bold text-slate-800">' + cntTotal + '</div></div>' +
+          '<div class="bg-amber-50/70 rounded-lg border border-amber-200/80 px-2 py-1.5"><div class="text-[10px] text-amber-700 uppercase">Tunggu Kadiv</div><div class="text-sm font-bold text-amber-800">' + cntWaitKadiv + '</div></div>' +
+          '<div class="bg-sky-50/70 rounded-lg border border-sky-200/80 px-2 py-1.5"><div class="text-[10px] text-sky-700 uppercase">ACC Kadiv</div><div class="text-sm font-bold text-sky-800">' + cntAccKadiv + '</div></div>' +
+          '<div class="bg-violet-50/70 rounded-lg border border-violet-200/80 px-2 py-1.5"><div class="text-[10px] text-violet-700 uppercase">Tunggu Surat</div><div class="text-sm font-bold text-violet-800">' + cntWaitSurat + '</div></div>' +
+          '<div class="bg-emerald-50/70 rounded-lg border border-emerald-200/80 px-2 py-1.5"><div class="text-[10px] text-emerald-700 uppercase">Resmi / Sah</div><div class="text-sm font-bold text-emerald-800">' + cntResmi + '</div></div>' +
+          '<div class="bg-rose-50/70 rounded-lg border border-rose-200/80 px-2 py-1.5"><div class="text-[10px] text-rose-700 uppercase">Ditolak</div><div class="text-sm font-bold text-rose-800">' + cntRejected + '</div></div>' +
         '</div>' +
         (_syncState === 'error'
           ? '<div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">' +
@@ -21669,7 +21958,7 @@ window.__openEvalReviewModal_ = function() {
             '</div>' +
           '</div>' +
           '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
-            '<div class="text-[11px] text-slate-500">Alur: <strong>Diajukan</strong> &rarr; <strong>ACC Kadiv</strong> &rarr; <strong>Disetujui HRD</strong> (otomatis masuk sheet <code>IzinCuti</code>).</div>' +
+            '<div class="text-[11px] text-slate-500">Alur resmi: <strong>Diajukan</strong> &rarr; <strong>ACC Kadiv</strong> &rarr; <strong>Menunggu Surat (HRD)</strong> &rarr; <strong>Surat PBL Terbit (Resmi / Sah)</strong>.</div>' +
             '<button type="submit" id="cutiSubmitBtn" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition">Kirim Pengajuan Cuti</button>' +
           '</div>' +
         '</form>';
@@ -21679,11 +21968,13 @@ window.__openEvalReviewModal_ = function() {
         var st = String(it.status || 'Menunggu ACC Kadiv');
         if (_filterStatus === 'TOLAK') {
           if (st.toLowerCase().indexOf('tolak') < 0) return false;
+        } else if (_filterStatus === 'RESMI') {
+          if (st !== 'Resmi / Sah' && st !== 'Disetujui') return false;
         } else if (_filterStatus !== 'ALL' && st !== _filterStatus) {
           return false;
         }
         if (q) {
-          var hay = [it.id, it.nama, it.dept, it.kode, it.jenisLabel, it.alasan, it.pengganti].join(' ').toLowerCase();
+          var hay = [it.id, it.nama, it.dept, it.kode, it.jenisLabel, it.alasan, it.pengganti, it.noSurat].join(' ').toLowerCase();
           if (hay.indexOf(q) < 0) return false;
         }
         return true;
@@ -21691,9 +21982,10 @@ window.__openEvalReviewModal_ = function() {
 
       var filterBtns = [
         { k: 'ALL', lbl: 'Semua' },
-        { k: 'Menunggu ACC Kadiv', lbl: 'Menunggu Kadiv' },
+        { k: 'Menunggu ACC Kadiv', lbl: 'Tunggu Kadiv' },
         { k: 'ACC Kadiv', lbl: 'ACC Kadiv' },
-        { k: 'Disetujui', lbl: 'Disetujui' },
+        { k: 'Menunggu Surat', lbl: 'Tunggu Surat' },
+        { k: 'RESMI', lbl: 'Resmi / Sah' },
         { k: 'TOLAK', lbl: 'Ditolak' }
       ].map(function(f) {
         var active = _filterStatus === f.k;
@@ -21709,10 +22001,16 @@ window.__openEvalReviewModal_ = function() {
           actions.push('<button type="button" data-cuti-act="tolak_kadiv" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Tolak</button>');
         }
         if (st === 'ACC Kadiv' && admin) {
-          actions.push('<button type="button" data-cuti-act="acc_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Setujui HRD</button>');
+          actions.push('<button type="button" data-cuti-act="acc_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-violet-600 hover:bg-violet-700 text-white">ACC HRD</button>');
           actions.push('<button type="button" data-cuti-act="tolak_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Tolak</button>');
         } else if (st === 'Menunggu ACC Kadiv' && admin) {
-          actions.push('<button type="button" data-cuti-act="acc_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200" title="Setujui langsung oleh HRD">Setujui HRD</button>');
+          actions.push('<button type="button" data-cuti-act="acc_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200" title="Setujui HRD langsung ke tahap penerbitan surat">ACC HRD</button>');
+        }
+        if (st === 'Menunggu Surat' && admin) {
+          actions.push('<button type="button" data-cuti-surat="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Terbitkan Surat</button>');
+        }
+        if (st === 'Resmi / Sah' || st === 'Disetujui' || it.noSurat) {
+          actions.push('<button type="button" data-cuti-print="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200">Cetak Surat</button>');
         }
         if (admin || (isOwner && st === 'Menunggu ACC Kadiv')) {
           actions.push('<button type="button" data-cuti-del="' + esc(it.id) + '" data-nama="' + esc(it.nama) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50">Hapus</button>');
@@ -21721,8 +22019,10 @@ window.__openEvalReviewModal_ = function() {
         var timeline =
           '<div class="text-[10px] text-slate-500 space-y-0.5">' +
             (it.kadivOleh ? '<div><span class="font-semibold text-sky-700">Kadiv:</span> ' + esc(it.kadivOleh) + (it.kadivAt ? ' (' + esc(String(it.kadivAt).slice(0, 16)) + ')' : '') + '</div>' : '<div>Kadiv: &ndash;</div>') +
-            (it.hrdOleh ? '<div><span class="font-semibold text-emerald-700">HRD:</span> ' + esc(it.hrdOleh) + (it.hrdAt ? ' (' + esc(String(it.hrdAt).slice(0, 16)) + ')' : '') + '</div>' : '<div>HRD: &ndash;</div>') +
-            (String(it.syncedIzin || '').toUpperCase() === 'YA' ? '<div class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">IzinCuti: YA</div>' : '') +
+            (it.hrdOleh ? '<div><span class="font-semibold text-violet-700">HRD:</span> ' + esc(it.hrdOleh) + (it.hrdAt ? ' (' + esc(String(it.hrdAt).slice(0, 16)) + ')' : '') + '</div>' : '<div>HRD: &ndash;</div>') +
+            (it.noSurat ? '<div><span class="font-semibold text-emerald-700">No:</span> <span class="font-mono">' + esc(it.noSurat) + '</span></div>' : '') +
+            (it.linkSurat ? '<div><a href="' + esc(it.linkSurat) + '" target="_blank" rel="noopener" class="text-teal-700 underline">Lihat PDF</a></div>' : '') +
+            (String(it.syncedIzin || '').toUpperCase() === 'YA' ? '<div class="inline-block mt-0.5 px-1.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">IzinCuti: YA</div>' : '') +
           '</div>';
 
         return '<tr class="hover:bg-slate-50/80 align-top">' +
@@ -21750,7 +22050,7 @@ window.__openEvalReviewModal_ = function() {
       bodyHtml =
         '<div class="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
           '<div class="flex flex-wrap items-center gap-1.5">' + filterBtns + '</div>' +
-          '<input id="cutiSearchInput" type="text" value="' + esc(_search) + '" placeholder="Cari nama, divisi, ID..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+          '<input id="cutiSearchInput" type="text" value="' + esc(_search) + '" placeholder="Cari nama, divisi, no surat..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
         '</div>' +
         '<div class="overflow-x-auto max-h-[460px]">' +
           '<table class="w-full text-xs text-left">' +
@@ -21777,10 +22077,10 @@ window.__openEvalReviewModal_ = function() {
     var tabD = document.getElementById('cutiTabDaftar');
     var tabA = document.getElementById('cutiTabAjukan');
     var refBtn = document.getElementById('cutiRefreshBtn');
+    var retryBtn = document.getElementById('cutiRetryBtn');
     if (tabD) tabD.onclick = function() { _subTab = 'daftar'; render(); };
     if (tabA) tabA.onclick = function() { _subTab = 'ajukan'; render(); };
     if (refBtn) refBtn.onclick = function() { fetchList(false); };
-    var retryBtn = document.getElementById('cutiRetryBtn');
     if (retryBtn) retryBtn.onclick = function() { fetchList(false); };
 
     if (_subTab === 'ajukan') {
@@ -21840,14 +22140,28 @@ window.__openEvalReviewModal_ = function() {
           var rec = _items.find(function(x) { return x.id === id; });
           var labelName = rec ? (rec.nama + ' (' + rec.kode + ', ' + rec.mulai + ' s/d ' + rec.selesai + ')') : id;
           if (act === 'acc_kadiv') {
-            openNoteModal({ id: id, status: 'ACC Kadiv', title: 'ACC Tahap 1 — Kepala Divisi', subtitle: labelName, confirmLabel: 'ACC Kadiv' });
+            openNoteModal({ id: id, status: 'ACC Kadiv', title: 'ACC Tahap 2 — Kepala Divisi', subtitle: labelName, confirmLabel: 'ACC Kadiv' });
           } else if (act === 'tolak_kadiv') {
             openNoteModal({ id: id, status: 'Ditolak Kadiv', title: 'Tolak Pengajuan (Kadiv)', subtitle: labelName, confirmLabel: 'Tolak Pengajuan' });
           } else if (act === 'acc_hrd') {
-            openNoteModal({ id: id, status: 'Disetujui', title: 'Persetujuan Final — HRD', subtitle: labelName + ' — Otomatis dicatat ke sheet IzinCuti.', confirmLabel: 'Setujui HRD' });
+            openNoteModal({ id: id, status: 'Menunggu Surat', title: 'ACC Tahap 3 — HRD (Menunggu Surat)', subtitle: labelName + ' — Cuti belum sah sebelum Surat Cuti diterbitkan dengan nomor dari Indeks PBL.', confirmLabel: 'ACC HRD (Lanjut ke Surat)' });
           } else if (act === 'tolak_hrd') {
             openNoteModal({ id: id, status: 'Ditolak HRD', title: 'Tolak Pengajuan (HRD)', subtitle: labelName, confirmLabel: 'Tolak Pengajuan' });
           }
+        });
+      });
+      host.querySelectorAll('[data-cuti-surat]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = btn.getAttribute('data-cuti-surat');
+          var rec = _items.find(function(x) { return x.id === id; });
+          openPublishSuratModal(rec);
+        });
+      });
+      host.querySelectorAll('[data-cuti-print]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = btn.getAttribute('data-cuti-print');
+          var rec = _items.find(function(x) { return x.id === id; });
+          printSuratCuti(rec);
         });
       });
       host.querySelectorAll('[data-cuti-del]').forEach(function(btn) {
