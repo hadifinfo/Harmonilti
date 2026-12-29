@@ -21849,9 +21849,13 @@ window.__openEvalReviewModal_ = function() {
 
   function buildSuratCutiPdfBase64(rec, nomor, pdfLinkOverride) {
     return new Promise(function(resolve, reject) {
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        return reject(new Error('Library jsPDF belum termuat.'));
-      }
+      var ensurePdfLib = (!window.jspdf || !window.jspdf.jsPDF)
+        ? ((typeof ensureJsPdfLoaded === 'function') ? Promise.resolve(ensureJsPdfLoaded()) : Promise.reject(new Error('Library jsPDF belum termuat.')))
+        : Promise.resolve(true);
+      ensurePdfLib.then(function() {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          return reject(new Error('Library jsPDF gagal dimuat.'));
+        }
       var ensureAssets = (typeof ensureLetterAssetsLoaded === 'function' && (typeof LTI_PARAF_URI === 'undefined' || !LTI_PARAF_URI))
         ? Promise.resolve(ensureLetterAssetsLoaded()).catch(function() {})
         : Promise.resolve();
@@ -22072,6 +22076,7 @@ window.__openEvalReviewModal_ = function() {
           resolve({ base64: base64, qrInfo: qrInfo });
         });
       }).catch(reject);
+      });
     });
   }
 
@@ -22516,6 +22521,9 @@ window.__openEvalReviewModal_ = function() {
 
       uploadStep.then(function(up) {
         var finalLink = (up && up.ok && up.pdfLink) ? up.pdfLink : linkSurat;
+        if (up && !up.ok && typeof notify === 'function') {
+          notify('Auto-upload PDF cuti belum berhasil: ' + (up.error || 'cek koneksi') + '. Gunakan tombol Upload/Ganti PDF.');
+        }
         btn.textContent = 'Mengesahkan...';
         return postAction({
           action: 'cuti_update',
@@ -22878,8 +22886,15 @@ window.__openEvalReviewModal_ = function() {
         }
         if (st === 'Resmi / Sah' || st === 'Disetujui' || it.noSurat) {
           actions.push('<button type="button" data-cuti-print="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200">Cetak Surat</button>');
+          if (it.linkSurat) {
+            actions.push('<a href="' + esc(safeHttpUrl(it.linkSurat)) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200">Buka PDF</a>');
+          }
           if (admin && it.noSurat) {
-            actions.push('<button type="button" data-cuti-upload="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200" title="Upload PDF manual ke folder Arsip PBL">Upload PDF</button>');
+            var _upLbl = it.linkSurat ? 'Ganti PDF' : 'Upload PDF';
+            var _upCls = it.linkSurat
+              ? 'px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+              : 'px-2 py-1 rounded-md text-[11px] font-semibold bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200';
+            actions.push('<button type="button" data-cuti-upload="' + esc(it.id) + '" class="' + _upCls + '" title="Upload atau ganti PDF di folder Arsip PBL">' + _upLbl + '</button>');
           }
         }
         if (admin || (isOwner && st === 'Menunggu ACC Kadiv')) {
