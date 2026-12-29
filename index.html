@@ -20151,13 +20151,36 @@ async function submitAdminResetPassword(e) {
     return lines.join('\n');
   }
 
+  function shortVerifyCode_(it) {
+    var raw = String(it.nomor || '') + '|' + String(it.mulai || '') + '|' + String(it.judul || '') + '|LTI';
+    var h = 2166136261;
+    for (var i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'LTI-' + ((h >>> 0).toString(16).toUpperCase().padStart(8, '0')).slice(0, 6);
+  }
+
   function buildPosterInnerHtml_(it) {
     var origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
     var logoUrl = origin ? (origin + '/logo-pusat-layanan-lti.jpg') : './logo-pusat-layanan-lti.jpg';
     var isEvent = getItemKat_(it) === 'PBA';
+    var status = String(it.status || 'Draft');
+    var isApproved = (status === 'Siap Terbit' || status === 'Diterbitkan' || status === 'Diarsipkan');
     var hdrGrad = isEvent ? 'linear-gradient(135deg,#3b1d6a,#6d28d9)' : 'linear-gradient(135deg,#0f3d3e,#176062)';
     var titleCol = isEvent ? '#3b1d6a' : '#0f3d3e';
     var badgeTxt = isEvent ? 'Pemberitahuan Acara Internal' : 'Pemberitahuan Libur Internal';
+    var wmText = '';
+    if (status === 'Draft') wmText = 'DRAFT';
+    else if (status === 'Menunggu Review') wmText = 'MENUNGGU REVIEW';
+    else if (status === 'Siap Terbit') wmText = 'SIAP TERBIT';
+
+    var wmHtml = wmText
+      ? '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;overflow:hidden;">' +
+          '<div style="transform:rotate(-24deg);font-size:46px;font-weight:900;letter-spacing:.14em;color:' + (status === 'Menunggu Review' ? 'rgba(217,119,6,.13)' : (status === 'Siap Terbit' ? 'rgba(2,132,199,.11)' : 'rgba(100,116,139,.14)')) + ';border:4px solid ' + (status === 'Menunggu Review' ? 'rgba(217,119,6,.16)' : (status === 'Siap Terbit' ? 'rgba(2,132,199,.14)' : 'rgba(100,116,139,.16)')) + ';padding:10px 28px;border-radius:14px;white-space:nowrap;text-transform:uppercase;">' + escapeHtml(wmText) + '</div>' +
+        '</div>'
+      : '';
+
     var leadTxt = isEvent
       ? 'Assalamu\'alaikum warahmatullahi wabarakatuh.<br>Diberitahukan kepada <strong>' + escapeHtml(it.sasaran || 'Seluruh Staf Yayasan LTI') + '</strong> mengenai agenda kegiatan berikut:'
       : 'Assalamu\'alaikum warahmatullahi wabarakatuh.<br>Diberitahukan kepada <strong>' + escapeHtml(it.sasaran || 'Seluruh Staf Yayasan LTI') + '</strong> mengenai jadwal libur dengan rincian berikut:';
@@ -20192,30 +20215,59 @@ async function submitAdminResetPassword(e) {
         '</div>'
       );
 
+    var validCol = isEvent ? '#5b21b6' : '#0f3d3e';
+    var validBg = isEvent ? '#f5f3ff' : '#ecfdf5';
+    var validBorder = isEvent ? '#c4b5fd' : '#6ee7b7';
+    var sigRight = isApproved
+      ? (
+        '<div style="margin-top:34px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;border-top:1px dashed #cbd5e1;padding-top:20px;">' +
+          '<div style="border:1.5px solid ' + validBorder + ';background:' + validBg + ';border-radius:10px;padding:10px 14px;max-width:340px;font-size:11.5px;color:#1e293b;line-height:1.5;">' +
+            '<div style="font-weight:800;color:' + validCol + ';letter-spacing:.04em;margin-bottom:3px;">&#10003; DISETUJUI SECARA ELEKTRONIK</div>' +
+            '<div>Oleh: <strong>' + escapeHtml(it.disetujuiOleh || it.ttdNama || 'HRD Yayasan LTI') + '</strong></div>' +
+            '<div>Status: <strong>' + escapeHtml(status) + '</strong>' + (it.waktuTerbit ? ' • ' + escapeHtml(it.waktuTerbit) : (it.waktuSimpan ? ' • ' + escapeHtml(it.waktuSimpan) : '')) + '</div>' +
+            '<div style="font-family:monospace;font-size:11px;color:#475569;margin-top:2px;">Kode Verifikasi: ' + escapeHtml(shortVerifyCode_(it)) + '</div>' +
+          '</div>' +
+          '<div style="text-align:center;min-width:220px;font-size:15px;color:#0f172a;">' +
+            '<div>Bandung, ' + escapeHtml(formatTglId_(it.terbit || new Date().toISOString().slice(0,10))) + '</div>' +
+            '<div style="margin:12px auto 8px;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1.5px solid ' + validCol + ';color:' + validCol + ';font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;">Tervalidasi Digital LTI</div>' +
+            '<div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div>' +
+            '<div style="font-size:13px;color:#475569;margin-top:2px;">' + escapeHtml(it.ttdJabatan || '') + '</div>' +
+          '</div>' +
+        '</div>'
+      )
+      : (
+        '<div style="margin-top:34px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;border-top:1px dashed #cbd5e1;padding-top:20px;">' +
+          '<div style="border:1.5px dashed #f59e0b;background:#fffbeb;border-radius:10px;padding:10px 14px;max-width:340px;font-size:11.5px;color:#92400e;line-height:1.5;">' +
+            '<div style="font-weight:800;letter-spacing:.04em;margin-bottom:2px;">BELUM DITERBITKAN (' + escapeHtml(status.toUpperCase()) + ')</div>' +
+            '<div>Validasi elektronik resmi akan muncul otomatis setelah disetujui (ACC) pada tahap Review.</div>' +
+          '</div>' +
+          '<div style="text-align:center;min-width:220px;font-size:15px;color:#0f172a;">' +
+            '<div>Bandung, ' + escapeHtml(formatTglId_(it.terbit || new Date().toISOString().slice(0,10))) + '</div>' +
+            '<div style="height:44px;"></div>' +
+            '<div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div>' +
+            '<div style="font-size:13px;color:#475569;margin-top:2px;">' + escapeHtml(it.ttdJabatan || '') + '</div>' +
+          '</div>' +
+        '</div>'
+      );
+
     return (
-      '<div class="pbl-sheet" style="width:100%;max-width:740px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 18px 45px rgba(15,23,42,.18);color:#0f172a;font-family:Inter,Arial,sans-serif;">' +
-        '<div style="background:' + hdrGrad + ';color:#fff;padding:28px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">' +
+      '<div class="pbl-sheet" style="position:relative;width:100%;max-width:740px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 18px 45px rgba(15,23,42,.18);color:#0f172a;font-family:Inter,Arial,sans-serif;">' +
+        wmHtml +
+        '<div style="position:relative;z-index:1;background:' + hdrGrad + ';color:#fff;padding:28px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">' +
           '<div>' +
             '<div style="display:inline-block;background:rgba(255,255,255,.18);padding:5px 14px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">' + badgeTxt + '</div>' +
             '<div style="font-size:15px;font-weight:600;opacity:.95;margin-top:8px;">Yayasan LTI Bandung</div>' +
           '</div>' +
           '<img src="' + logoUrl + '" onerror="this.style.display=\'none\'" alt="Logo Yayasan LTI" style="height:58px;max-width:160px;background:#fff;padding:6px 10px;border-radius:10px;object-fit:contain;">' +
         '</div>' +
-        '<div style="padding:32px 32px 36px;">' +
+        '<div style="position:relative;z-index:1;padding:32px 32px 34px;">' +
           '<p style="font-size:13px;color:#475569;margin:0 0 12px;font-family:monospace;font-weight:600;">Nomor: ' + escapeHtml(it.nomor || '-') + '</p>' +
           '<h1 style="margin:0 0 14px;font-size:28px;color:' + titleCol + ';line-height:1.25;font-weight:800;">' + escapeHtml(it.judul || 'Pemberitahuan') + '</h1>' +
           '<p style="font-size:16px;color:#1e293b;line-height:1.7;margin:0 0 24px;">' + leadTxt + '</p>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:22px 0;">' + boxes + '</div>' +
           (it.catatan ? '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:14px 18px;font-size:15px;color:#78350f;margin-top:18px;line-height:1.6;"><strong>Catatan:</strong> ' + escapeHtml(it.catatan) + '</div>' : '') +
           '<p style="font-size:16px;color:#1e293b;line-height:1.7;margin:24px 0 0;">Demikian pemberitahuan ini disampaikan. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.</p>' +
-          '<div style="margin-top:42px;display:flex;justify-content:flex-end;">' +
-            '<div style="text-align:center;min-width:240px;font-size:15px;color:#0f172a;">' +
-              '<div>Bandung, ' + escapeHtml(formatTglId_(it.terbit || new Date().toISOString().slice(0,10))) + '</div>' +
-              '<div style="height:64px;"></div>' +
-              '<div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div>' +
-              '<div style="font-size:13px;color:#475569;margin-top:2px;">' + escapeHtml(it.ttdJabatan || '') + '</div>' +
-            '</div>' +
-          '</div>' +
+          sigRight +
         '</div>' +
       '</div>'
     );
