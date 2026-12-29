@@ -8962,8 +8962,8 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
 
  async function fetchMasterNextNoUrut_() {
   try {
-   if (typeof loadSuratEksternalConfig_ !== 'function') return null;
-   const cfg = await loadSuratEksternalConfig_();
+   let cfg = (typeof loadSuratEksternalConfig_ === 'function') ? await loadSuratEksternalConfig_() : null;
+   if ((!cfg || !cfg.url || !cfg.token) && typeof getSeSyncCfg_ === 'function') cfg = getSeSyncCfg_();
    if (!cfg || !cfg.url || !cfg.token) return null;
    const u = `${cfg.url}?action=pull&token=${encodeURIComponent(cfg.token)}`;
    const res = await fetch(u, { method: 'GET', redirect: 'follow' });
@@ -8984,8 +8984,9 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
 
  async function syncEvalLetterToMasterSheet_(evalRec) {
   try {
-   if (!evalRec || typeof loadSuratEksternalConfig_ !== 'function') return false;
-   const cfg = await loadSuratEksternalConfig_();
+   if (!evalRec) return false;
+   let cfg = (typeof loadSuratEksternalConfig_ === 'function') ? await loadSuratEksternalConfig_() : null;
+   if ((!cfg || !cfg.url || !cfg.token) && typeof getSeSyncCfg_ === 'function') cfg = getSeSyncCfg_();
    if (!cfg || !cfg.url || !cfg.token) return false;
    const meta = getMasterSuratCodeMeta(evalRec.activeLetter || evalRec.type);
    const nomor = String(evalRec.nomor || '').trim();
@@ -21984,19 +21985,41 @@ async function submitAdminResetPassword(e) {
     it.status = st; it.waktuSimpan = nowStr_();
     saveLocal_(_items); renderAll_(); await saveFb_(it);
   };
+  async function syncSrToMasterIndeks_(it) {
+    if (!it || !it.nomor || typeof syncEvalLetterToMasterSheet_ !== 'function') return false;
+    var j = String(it.jenisSurat || '').toLowerCase();
+    var typeKey = 'PEMBINAAN';
+    if (j.indexOf('peringatan') !== -1) typeKey = 'SP';
+    else if (j.indexOf('teguran') !== -1) typeKey = 'TGR';
+    else if (j.indexOf('penghargaan') !== -1) typeKey = 'PGH';
+    else if (j.indexOf('kontrak') !== -1 || j.indexOf('pkwt') !== -1 || j.indexOf('pks') !== -1) typeKey = 'KONTRAK';
+    else if (j.indexOf('keputusan') !== -1 || j.indexOf('keterangan') !== -1) typeKey = 'KEP';
+    try {
+      return await syncEvalLetterToMasterSheet_({
+        activeLetter: typeKey,
+        type: typeKey,
+        nomor: it.nomor,
+        tanggalSurat: it.tanggal || new Date().toISOString().slice(0, 10),
+        title: it.jenisSurat || 'Surat Resmi SDM',
+        nama: it.namaPenerima || ''
+      });
+    } catch (_e) { return false; }
+  }
   window.__srAcc_ = async function(id) {
     var it = _items.find(function(x) { return x.id === id; });
     if (!it) return;
     it.status = 'Siap Terbit'; it.disetujuiOleh = getReviewerName_(); it.waktuSimpan = nowStr_();
     saveLocal_(_items); _subTab = 'terbit'; renderAll_(); await saveFb_(it); syncVerifyRecord_(it);
-    if (typeof showToast === 'function') showToast('Di-ACC! Tanda tangan, stempel & QR kini terbuka.');
+    var okMaster = await syncSrToMasterIndeks_(it);
+    if (typeof showToast === 'function') showToast(okMaster ? 'Di-ACC & tercatat otomatis di 00. Indeks Nomor Surat!' : 'Di-ACC! (Catatan: Indeks Nomor Surat belum tersambung — cek token sinkron.)');
   };
   window.__srPublish_ = async function(id) {
     var it = _items.find(function(x) { return x.id === id; });
     if (!it) return;
     it.status = 'Diterbitkan'; it.waktuTerbit = nowStr_();
     saveLocal_(_items); renderAll_(); await saveFb_(it); syncVerifyRecord_(it);
-    if (typeof showToast === 'function') showToast('Surat resmi diterbitkan & kartu verifikasi aktif!');
+    var okMaster = await syncSrToMasterIndeks_(it);
+    if (typeof showToast === 'function') showToast(okMaster ? 'Diterbitkan & tercatat di 00. Indeks Nomor Surat!' : 'Diterbitkan! (Catatan: Indeks Nomor Surat belum tersambung — cek token sinkron.)');
   };
   window.__srPreviewNow_ = function() { openPreview_(Object.assign({ status: 'Draft' }, readForm_())); };
   window.__srPreviewId_ = function(id) {
