@@ -20594,88 +20594,6 @@ async function submitAdminResetPassword(e) {
     }
   }
 
-  function getStaffOptions_() {
-    var seen = {};
-    var out = [];
-    var addOne = function(nama, jab, div) {
-      var n = String(nama || '').trim();
-      if (!n) return;
-      var k = n.toLowerCase();
-      if (seen[k]) {
-        if (!seen[k].jabatan && jab) seen[k].jabatan = jab;
-        if (!seen[k].divisi && div) seen[k].divisi = div;
-        return;
-      }
-      var rec = { nama: n, jabatan: String(jab || '').trim(), divisi: String(div || '').trim() };
-      seen[k] = rec;
-      out.push(rec);
-    };
-    if (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai)) {
-      RAW_DATA.pegawai.forEach(function(p) {
-        addOne(p.nama || p.Nama, p.jabatan || p.Jabatan || p.posisi || p.role, p.divisi || p.departemen || p.dept);
-      });
-    }
-    var sel = document.getElementById('letterStaffSelect');
-    if (sel && sel.options) {
-      for (var i = 0; i < sel.options.length; i++) {
-        var opt = sel.options[i];
-        var v = String(opt.value || '').trim();
-        if (v && v !== '__NEW_STAFF__') addOne(v, '', '');
-      }
-    }
-    out.sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id'); });
-    return out;
-  }
-
-  function refreshSrStaffDropdown_(selectedName) {
-    var dd = document.getElementById('srNamaSelect');
-    if (!dd) return;
-    var list = getStaffOptions_();
-    var target = String(selectedName || '').trim();
-    var matched = false;
-    var opts = '<option value="">-- Pilih Karyawan --</option>' +
-      '<option value="__MANUAL__">✎ Input / Edit Nama Manual...</option>' +
-      list.map(function(s) {
-        var isSel = target && s.nama.toLowerCase() === target.toLowerCase();
-        if (isSel) matched = true;
-        var extra = s.jabatan || s.divisi || '';
-        return '<option value="' + escapeHtml(s.nama) + '" data-jab="' + escapeHtml(s.jabatan || s.divisi || '') + '"' + (isSel ? ' selected' : '') + '>' + escapeHtml(s.nama) + (extra ? (' — ' + escapeHtml(extra)) : '') + '</option>';
-      }).join('');
-    dd.innerHTML = opts;
-    if (target && !matched) {
-      dd.value = '__MANUAL__';
-    }
-    var inp = document.getElementById('srNama');
-    if (inp) {
-      var showManual = (dd.value === '__MANUAL__') || Boolean(target && !matched);
-      inp.classList.toggle('hidden', !showManual);
-    }
-  }
-
-  function onSrStaffSelectChange_() {
-    var dd = document.getElementById('srNamaSelect');
-    var inp = document.getElementById('srNama');
-    var jab = document.getElementById('srJabatan');
-    if (!dd || !inp) return;
-    var val = dd.value;
-    if (val === '__MANUAL__') {
-      inp.classList.remove('hidden');
-      inp.focus();
-      return;
-    }
-    if (!val) {
-      inp.value = '';
-      inp.classList.add('hidden');
-      return;
-    }
-    inp.value = val;
-    inp.classList.add('hidden');
-    var opt = dd.options[dd.selectedIndex];
-    var autoJab = opt ? (opt.getAttribute('data-jab') || '') : '';
-    if (jab && autoJab && !jab.value.trim()) jab.value = autoJab;
-    else if (jab && autoJab) jab.value = autoJab;
-  }
-
   function readForm_() {
     var kat = (document.getElementById('pblKategori')?.value || 'PBL');
     return {
@@ -21437,6 +21355,87 @@ async function submitAdminResetPassword(e) {
     });
   }
 
+  function getStaffOptions_() {
+    var seen = {};
+    var out = [];
+    var addOne = function(nama, jab, div) {
+      var n = String(nama || '').trim();
+      if (!n) return;
+      var k = n.toLowerCase();
+      if (seen[k]) {
+        if (!seen[k].jabatan && jab) seen[k].jabatan = jab;
+        if (!seen[k].divisi && div) seen[k].divisi = div;
+        return;
+      }
+      var rec = { nama: n, jabatan: String(jab || '').trim(), divisi: String(div || '').trim() };
+      seen[k] = rec;
+      out.push(rec);
+    };
+    if (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai)) {
+      RAW_DATA.pegawai.forEach(function(p) {
+        addOne(p.nama || p.Nama, p.jabatan || p.Jabatan || p.posisi || p.role, p.divisi || p.departemen || p.dept);
+      });
+    }
+    var sel = document.getElementById('letterStaffSelect');
+    if (sel && sel.options) {
+      for (var i = 0; i < sel.options.length; i++) {
+        var opt = sel.options[i];
+        var v = String(opt.value || '').trim();
+        if (v && v !== '__NEW_STAFF__') addOne(v, '', '');
+      }
+    }
+    out.sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id'); });
+    return out;
+  }
+
+  function refreshSrStaffDropdown_(selectedName) {
+    var dd = document.getElementById('srNamaSelect');
+    if (!dd) return;
+    var list = getStaffOptions_();
+    var target = String(selectedName || '').trim();
+    var matched = false;
+    var opts = '<option value="">-- Pilih Karyawan --</option>' +
+      '<option value="__MANUAL__">✎ Input / Edit Nama Manual...</option>' +
+      list.map(function(s) {
+        var isSel = target && s.nama.toLowerCase() === target.toLowerCase();
+        if (isSel) matched = true;
+        var extra = s.jabatan || s.divisi || '';
+        return '<option value="' + escapeHtml(s.nama) + '" data-jab="' + escapeHtml(s.jabatan || s.divisi || '') + '"' + (isSel ? ' selected' : '') + '>' + escapeHtml(s.nama) + (extra ? (' — ' + escapeHtml(extra)) : '') + '</option>';
+      }).join('');
+    dd.innerHTML = opts;
+    if (target && !matched) {
+      dd.value = '__MANUAL__';
+    }
+    var inp = document.getElementById('srNama');
+    if (inp) {
+      var showManual = (dd.value === '__MANUAL__') || Boolean(target && !matched);
+      inp.classList.toggle('hidden', !showManual);
+    }
+  }
+
+  function onSrStaffSelectChange_() {
+    var dd = document.getElementById('srNamaSelect');
+    var inp = document.getElementById('srNama');
+    var jab = document.getElementById('srJabatan');
+    if (!dd || !inp) return;
+    var val = dd.value;
+    if (val === '__MANUAL__') {
+      inp.classList.remove('hidden');
+      inp.focus();
+      return;
+    }
+    if (!val) {
+      inp.value = '';
+      inp.classList.add('hidden');
+      return;
+    }
+    inp.value = val;
+    inp.classList.add('hidden');
+    var opt = dd.options[dd.selectedIndex];
+    var autoJab = opt ? (opt.getAttribute('data-jab') || '') : '';
+    if (jab && autoJab) jab.value = autoJab;
+  }
+
   function readForm_() {
     return {
       nomor: (document.getElementById('srNomor')?.value || '').trim(),
@@ -21800,7 +21799,7 @@ async function submitAdminResetPassword(e) {
         wrap.className = 'mb-4';
         el.insertBefore(wrap, el.firstChild);
       }
-      if (typeof window.__mountSrWorkflow_ === 'function') window.__mountSrWorkflow_();
+      try { if (typeof window.__mountSrWorkflow_ === 'function') window.__mountSrWorkflow_(); } catch (_srErr) { console.error('SR workflow mount error:', _srErr); }
     };
     renderEvaluasi._srWrapped = true;
   }
