@@ -21291,30 +21291,36 @@ async function submitAdminResetPassword(e) {
       : '<div style="border:1.5px dashed #f59e0b;background:#fffbeb;border-radius:10px;padding:10px 14px;max-width:320px;font-size:11px;color:#92400e;"><strong>BELUM DITERBITKAN</strong><br>Tanda tangan, stempel, &amp; QR Code muncul setelah di-ACC pada tahap Review.</div>';
 
     return (
-      '<div class="sr-sheet" style="position:relative;width:100%;max-width:794px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 18px 45px rgba(15,23,42,.18);color:#0f172a;font-family:Arial,Helvetica,sans-serif;">' +
+      '<div style="position:relative;max-width:794px;margin:0 auto;background:#ffffff;color:#1e293b;border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 4px 18px rgba(15,23,42,.08);overflow:hidden;font-family:\'Times New Roman\',Georgia,serif;font-size:12pt;line-height:1.65;">' +
         wmHtml +
-        '<div style="position:relative;z-index:1;padding:24px 36px 14px;border-bottom:3px double #0f3d3e;display:flex;align-items:center;justify-content:space-between;gap:16px;">' +
-          '<img src="' + logoUrl + '" onerror="this.style.display=\'none\'" alt="Logo" style="height:60px;object-fit:contain;">' +
-          '<div style="text-align:right;line-height:1.35;">' +
-            '<div style="font-size:15pt;font-weight:800;color:#0f3d3e;">YAYASAN LTI BANDUNG</div>' +
-            '<div style="font-size:10pt;color:#475569;">Divisi SDM / HRD &amp; Administrasi Resmi</div>' +
+        '<div style="position:relative;z-index:1;padding:30px 38px 34px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px double #0f3d3e;padding-bottom:12px;margin-bottom:14px;">' +
+            '<img src="' + logoUrl + '" onerror="this.style.display=\'none\'" alt="Logo Yayasan LTI" style="height:46px;max-width:165px;object-fit:contain;">' +
+            '<div style="text-align:right;font-family:Arial,sans-serif;font-size:9.5pt;color:#475569;line-height:1.38;">' +
+              '<div style="font-size:11pt;font-weight:800;color:#0f172a;">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH</div>' +
+              '<div>Divisi Sumber Daya Manusia (HRD)</div>' +
+              '<div>Bandung, Jawa Barat</div>' +
+            '</div>' +
           '</div>' +
-        '</div>' +
-        '<div style="position:relative;z-index:1;padding:24px 36px 34px;">' +
-          '<div style="text-align:center;margin-bottom:20px;">' +
-            '<div style="font-size:14pt;font-weight:800;text-decoration:underline;color:#0f172a;text-transform:uppercase;">' + escapeHtml(it.jenisSurat || 'SURAT RESMI') + '</div>' +
-            '<div style="font-size:11pt;font-family:monospace;color:#334155;margin-top:4px;">Nomor: ' + escapeHtml(it.nomor || '-') + '</div>' +
+          '<div style="font-family:\'Amiri\',\'Traditional Arabic\',serif;font-size:22pt;font-weight:700;text-align:center;direction:rtl;color:#0f172a;margin:8px 0 12px;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' +
+          '<div style="text-align:center;margin-bottom:18px;">' +
+            '<div style="font-family:Arial,sans-serif;font-size:13pt;font-weight:800;text-decoration:underline;text-underline-offset:4px;color:#0f172a;text-transform:uppercase;letter-spacing:.03em;">' + escapeHtml(it.jenisSurat || 'SURAT RESMI') + '</div>' +
+            '<div style="font-family:Arial,sans-serif;font-size:10.5pt;color:#475569;margin-top:4px;">Nomor: ' + escapeHtml(it.nomor || '-') + '</div>' +
           '</div>' +
-          '<div style="font-size:12pt;margin-bottom:14px;line-height:1.6;">Kepada Yth.<br><strong>' + escapeHtml(it.namaPenerima || '-') + '</strong>' + (it.jabatanPenerima ? '<br>' + escapeHtml(it.jabatanPenerima) : '') + '</div>' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12pt;margin-bottom:14px;">' +
+            '<tr><td style="padding:3px 0;width:155px;font-weight:700;color:#334155;">Nama Lengkap</td><td style="padding:3px 0;width:16px;">:</td><td style="padding:3px 0;font-weight:700;color:#0f172a;">' + escapeHtml(it.namaPenerima || '-') + '</td></tr>' +
+            (it.jabatanPenerima ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Jabatan / Divisi</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + escapeHtml(it.jabatanPenerima) + '</td></tr>' : '') +
+            '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Tanggal Surat</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + escapeHtml(fmtTgl_(it.tanggal)) + '</td></tr>' +
+          '</table>' +
           bodyParas +
           compRows +
-          '<div style="margin-top:28px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;">' +
+          '<div style="margin-top:28px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;font-family:Arial,sans-serif;">' +
             qrBlock +
-            '<div style="text-align:center;min-width:220px;font-size:12pt;">' +
+            '<div style="text-align:center;min-width:210px;font-size:11pt;line-height:1.45;">' +
               '<div>Bandung, ' + escapeHtml(fmtTgl_(it.tanggal)) + '</div>' +
+              '<div style="font-weight:600;color:#334155;margin-top:2px;">' + escapeHtml(it.ttdJabatan || 'Divisi Sumber Daya Manusia (HRD)') + '</div>' +
               ttdVisual +
-              '<div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div>' +
-              '<div style="font-size:10.5pt;color:#475569;">' + escapeHtml(it.ttdJabatan || '') + '</div>' +
+              '<div style="font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#0f172a;">' + escapeHtml(it.ttdNama || 'Manajemen Yayasan LTI') + '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
