@@ -6481,62 +6481,84 @@
       return (m[nomor] && m[nomor].html) ? m[nomor].html : '';
     } catch (_e) { return ''; }
   }
-  function openRawDraftPrint_(item) {
+  function buildExactPrintSheetHtml_(htmlBody, isEval, wmHtml) {
+    var inner = (wmHtml || '') + (htmlBody || '<p style="padding:16px 0;color:#64748b;">Isi surat belum tersimpan. Silakan buka tombol Edit di Antrean TTD terlebih dahulu.</p>');
+    if (isEval) {
+      return '<div id="printArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-sheet" style="width:210mm;max-width:100%;margin:0 auto;">' + inner + '</div>';
+    }
+    var srcArea = document.getElementById('printArea');
+    var hdrEl = srcArea ? srcArea.querySelector('.lti-header-wrap') : null;
+    var ftrEl = srcArea ? srcArea.querySelector('.lti-footer-wrap') : null;
+    var hdrHtml = hdrEl ? hdrEl.outerHTML : '';
+    var ftrHtml = ftrEl ? ftrEl.outerHTML : '';
+    return '<div id="printArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-sheet">' +
+      '<table class="print-layout-table">' +
+        '<thead><tr><td class="print-top-spacer-cell"><div class="print-top-spacer"></div></td></tr></thead>' +
+        '<tfoot><tr><td class="print-bottom-spacer-cell"><div class="print-bottom-spacer"></div></td></tr></tfoot>' +
+        '<tbody><tr><td>' +
+          hdrHtml +
+          '<div id="previewContent" class="print-body-pad flex-1">' + inner + '</div>' +
+        '</td></tr></tbody>' +
+      '</table>' +
+      ftrHtml +
+    '</div>';
+  }
+
+  function openExactPrintWindow_(item, isFinal) {
     var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
     if (!htmlBody && item.isiSurat) {
       htmlBody = '<pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;">' + esc_(item.isiSurat) + '</pre>';
     }
-    var win = window.open('', '_blank', 'width=900,height=960');
+    var win = window.open('', '_blank', 'width=940,height=980');
     if (!win) {
-      if (typeof showToast === 'function') showToast('Pop-up diblokir browser. Izinkan pop-up untuk melihat file mentah.');
+      if (typeof showToast === 'function') {
+        showToast(isFinal ? 'Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF resmi.' : 'Pop-up diblokir browser. Izinkan pop-up untuk melihat file mentah.');
+      }
       return;
     }
-    var _isEvalRaw = String(item.source || '').toLowerCase() === 'evaluasi' || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(htmlBody);
-    var title = esc_(item.nomor + ' - DRAF ' + (item.perihal || item.jenisSurat || ''));
-    var statusLabel = esc_(STATUS_LABELS[item.status] || item.status || 'DRAF');
+    var _isEval = String(item.source || '').toLowerCase() === 'evaluasi' || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(htmlBody);
+    var styles = Array.from(document.querySelectorAll('style')).map(function(s) { return s.outerHTML; }).join('\n');
+    var title = esc_(item.nomor + (isFinal ? ' - ' : ' - DRAF ') + (item.perihal || item.jenisSurat || 'SURAT RESMI'));
+    var statusLabel = esc_(isFinal
+      ? (item.status === 'TERBIT' ? 'SURAT RESMI • TERBIT' : 'SIAP TERBIT • CETAK PDF')
+      : ('FILE MENTAH • ' + (STATUS_LABELS[item.status] || item.status || 'DRAF')));
+    var badgeCss = isFinal
+      ? 'background:#dcfce7;color:#166534;border:1px solid #86efac;'
+      : 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;';
+    var btnBg = isFinal ? '#065f46' : '#f97316';
+    var wmHtml = isFinal
+      ? ''
+      : '<div style="font-size:11px;color:#b45309;font-weight:700;letter-spacing:.08em;text-align:center;border:1px dashed #f59e0b;background:#fffbeb;padding:4px 8px;margin-bottom:12px;">DRAF REVIEW SEBELUM TANDA TANGAN • ' + esc_(item.nomor) + ' (BELUM MASUK AGENDA SURAT SDM)</div>';
+    var sheetHtml = buildExactPrintSheetHtml_(htmlBody, _isEval, wmHtml);
+
     win.document.open();
     win.document.write('<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>' + title + '</title>' +
-      '<style>body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:16px;color:#0f172a}' +
-      '.bar{max-width:210mm;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;background:#fff;padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1}' +
-      '.badge{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}' +
-      '.sheet{max-width:210mm;min-height:260mm;margin:0 auto;background:#fff;padding:18mm 20mm;box-shadow:0 6px 24px rgba(15,23,42,.1);position:relative}' +
-      '.wm{font-size:11px;color:#b45309;font-weight:700;letter-spacing:.08em;text-align:center;border:1px dashed #f59e0b;background:#fffbeb;padding:4px 8px;margin-bottom:12px}' +
-      'table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px 8px;font-size:12px}' +
-      '@media print{body{background:#fff;padding:0}.bar{display:none}.sheet{box-shadow:none;padding:10mm 14mm}}</style></head><body>' +
-      '<div class="bar"><div><span class="badge">FILE MENTAH • ' + statusLabel + '</span></div>' +
-      '<div><button onclick="window.print()" style="background:#0f3d3e;color:#fff;border:0;padding:7px 14px;border-radius:8px;font-weight:600;cursor:pointer">Cetak / Simpan PDF</button></div></div>' +
-      '<div class="sheet"><div class="wm">DRAF REVIEW SEBELUM TANDA TANGAN • ' + esc_(item.nomor) + ' (BELUM MASUK AGENDA SURAT SDM)</div>' +
-      (htmlBody || '<p>Isi draf belum tersimpan. Silakan klik tombol Edit di Antrean TTD terlebih dahulu.</p>') +
-      '</div></body></html>');
+      '<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>' +
+      styles +
+      '<style>' +
+        '@page { size: A4 portrait; margin: 6mm 0mm 8mm 0mm; }' +
+        'body { background: #f1f5f9; margin: 0; padding: 56px 16px 24px 16px; display: flex; justify-content: center; }' +
+        '#printArea, .print-sheet, .print-body-pad { display: block !important; aspect-ratio: auto !important; max-height: none !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }' +
+        '#printArea { width: 210mm; max-width: 100%; background: #fff !important; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }' +
+        '.no-print-bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.96); border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 12px; box-shadow: 0 6px 20px rgba(15,23,42,0.12); z-index: 9999; white-space: nowrap; }' +
+        '@media print { body { background: #fff; padding: 0; display: block; } #printArea { box-shadow: none; width: 100% !important; max-width: 100% !important; border: none !important; border-radius: 0 !important; } .print-body-pad { padding: 0 10% 12px 10% !important; } .no-print-bar { display: none !important; } }' +
+      '</style></head><body>' +
+      '<div class="no-print-bar">' +
+        '<span style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;' + badgeCss + '">' + statusLabel + '</span>' +
+        '<button onclick="window.print()" style="background:' + btnBg + ';color:#fff;border:none;padding:7px 15px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12.5px;">Cetak / Simpan PDF</button>' +
+        '<button onclick="window.close()" style="background:#e2e8f0;color:#1e293b;border:none;padding:7px 12px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12.5px;">Tutup</button>' +
+      '</div>' +
+      sheetHtml +
+      '</body></html>');
     win.document.close();
   }
 
+  function openRawDraftPrint_(item) {
+    openExactPrintWindow_(item, false);
+  }
+
   function openFinalPdfPrint_(item) {
-    var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
-    if (!htmlBody && item.isiSurat) {
-      htmlBody = '<pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;">' + esc_(item.isiSurat) + '</pre>';
-    }
-    var win = window.open('', '_blank', 'width=900,height=960');
-    if (!win) {
-      if (typeof showToast === 'function') showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF resmi.');
-      return;
-    }
-    var title = esc_(item.nomor + ' - ' + (item.perihal || item.jenisSurat || 'SURAT RESMI'));
-    var statusLabel = esc_(item.status === 'TERBIT' ? 'SURAT RESMI • TERBIT' : 'SIAP TERBIT • CETAK PDF');
-    win.document.open();
-    win.document.write('<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>' + title + '</title>' +
-      '<style>body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:16px;color:#0f172a}' +
-      '.bar{max-width:210mm;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1}' +
-      '.badge{background:#dcfce7;color:#166534;border:1px solid #86efac;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}' +
-      '.sheet{max-width:210mm;min-height:260mm;margin:0 auto;background:#fff;padding:18mm 20mm;box-shadow:0 6px 24px rgba(15,23,42,.1);position:relative}' +
-      'table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px 8px;font-size:12px}' +
-      '@media print{body{background:#fff;padding:0}.bar{display:none}.sheet{box-shadow:none;padding:10mm 14mm}}</style></head><body>' +
-      '<div class="bar"><div><span class="badge">' + statusLabel + '</span> <span style="font-size:12px;color:#475569;margin-left:6px;">' + esc_(item.nomor) + '</span></div>' +
-      '<div><button onclick="window.print()" style="background:#065f46;color:#fff;border:0;padding:7px 14px;border-radius:8px;font-weight:600;cursor:pointer">Cetak / Simpan PDF</button></div></div>' +
-      '<div class="sheet">' +
-      (htmlBody || '<p>Isi surat belum tersimpan. Silakan cek tab Edit atau File Mentah terlebih dahulu.</p>') +
-      '</div></body></html>');
-    win.document.close();
+    openExactPrintWindow_(item, true);
   }
 
   window.enqueueAntreanTtd_ = function(rec, extra) {
