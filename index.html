@@ -20069,61 +20069,131 @@ async function submitAdminResetPassword(e) {
     return lines.join('\n');
   }
 
-  function openPrintPoster_(it) {
-    var w = window.open('', '_blank', 'width=820,height=920');
-    if (!w) {
-      if (typeof showToast === 'function') showToast('Izinkan popup browser untuk mencetak pemberitahuan.');
-      return;
-    }
+  function buildPosterInnerHtml_(it) {
     var origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
     var logoUrl = origin ? (origin + '/logo-pusat-layanan-lti.jpg') : './logo-pusat-layanan-lti.jpg';
-    var html =
-      '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + escapeHtml(it.nomor || 'Pemberitahuan Libur') + '</title>' +
-      '<style>' +
-      'body{font-family:Inter,Arial,sans-serif;background:#f1f5f9;margin:0;padding:24px;color:#0f172a;}' +
-      '.sheet{max-width:680px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 10px 30px rgba(15,23,42,.08);}' +
-      '.hdr{background:linear-gradient(135deg,#0f3d3e,#176062);color:#fff;padding:28px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;}' +
-      '.hdr img{height:54px;background:#fff;padding:6px 10px;border-radius:10px;object-fit:contain;}' +
-      '.badge{display:inline-block;background:rgba(255,255,255,.16);padding:4px 12px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}' +
-      '.body{padding:32px;}' +
-      '.no{font-size:12px;color:#475569;margin:0 0 10px;font-family:monospace;}' +
-      'h1{margin:0 0 10px;font-size:26px;color:#0f3d3e;line-height:1.25;}' +
-      '.lead{font-size:14px;color:#334155;line-height:1.6;margin:0 0 22px;}' +
-      '.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0;}' +
-      '.box{border:1px solid #cbd5e1;border-radius:12px;padding:14px;background:#f8fafc;text-align:center;}' +
-      '.box.hi{background:#ecfdf5;border-color:#10b981;}' +
-      '.box .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#64748b;margin-bottom:6px;}' +
-      '.box .val{font-size:13px;font-weight:700;color:#0f172a;line-height:1.35;}' +
-      '.note{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 16px;font-size:13px;color:#78350f;margin-top:16px;}' +
-      '.sig{margin-top:38px;display:flex;justify-content:flex-end;}' +
-      '.sig-in{text-align:center;min-width:220px;font-size:13px;}' +
-      '.sig-line{height:58px;}' +
-      '.btn-bar{text-align:center;margin:18px 0 0;}' +
-      '.btn-bar button{background:#0f3d3e;color:#fff;border:0;padding:10px 22px;border-radius:999px;font-weight:700;cursor:pointer;font-size:13px;}' +
-      '@media print{body{background:#fff;padding:0;}.sheet{box-shadow:none;border:0;border-radius:0;}.btn-bar{display:none;}}' +
-      '</style></head><body>' +
-      '<div class="sheet">' +
-        '<div class="hdr"><div><div class="badge">Pemberitahuan Resmi Internal</div><div style="font-size:13px;opacity:.9;margin-top:8px;">Yayasan LTI Bandung</div></div><img src="' + logoUrl + '" onerror="this.style.display=\'none\'" alt="Logo"></div>' +
-        '<div class="body">' +
-          '<p class="no">Nomor: ' + escapeHtml(it.nomor || '-') + '</p>' +
-          '<h1>' + escapeHtml(it.judul || 'Pemberitahuan Libur') + '</h1>' +
-          '<p class="lead">Assalamu\'alaikum warahmatullahi wabarakatuh.<br>Diberitahukan kepada <strong>' + escapeHtml(it.sasaran || 'Seluruh Staf Yayasan LTI') + '</strong> mengenai jadwal libur dengan rincian berikut:</p>' +
-          '<div class="grid">' +
-            '<div class="box"><div class="lbl">Mulai Libur</div><div class="val">' + escapeHtml(formatTglId_(it.mulai)) + '</div></div>' +
-            '<div class="box"><div class="lbl">Selesai Libur</div><div class="val">' + escapeHtml(formatTglId_(it.selesai || it.mulai)) + '</div></div>' +
-            '<div class="box hi"><div class="lbl">Masuk Kembali</div><div class="val">' + escapeHtml(formatTglId_(it.masuk)) + '</div></div>' +
+    return (
+      '<div class="pbl-sheet" style="width:100%;max-width:740px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 18px 45px rgba(15,23,42,.18);color:#0f172a;font-family:Inter,Arial,sans-serif;">' +
+        '<div style="background:linear-gradient(135deg,#0f3d3e,#176062);color:#fff;padding:28px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">' +
+          '<div>' +
+            '<div style="display:inline-block;background:rgba(255,255,255,.18);padding:5px 14px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Pemberitahuan Resmi Internal</div>' +
+            '<div style="font-size:15px;font-weight:600;opacity:.95;margin-top:8px;">Yayasan LTI Bandung</div>' +
           '</div>' +
-          (it.catatan ? '<div class="note"><strong>Catatan:</strong> ' + escapeHtml(it.catatan) + '</div>' : '') +
-          '<p class="lead" style="margin-top:20px;">Demikian pemberitahuan ini disampaikan. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.</p>' +
-          '<div class="sig"><div class="sig-in"><div>Bandung, ' + escapeHtml(formatTglId_(it.terbit || new Date().toISOString().slice(0,10))) + '</div><div class="sig-line"></div><div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div><div style="font-size:12px;color:#475569;">' + escapeHtml(it.ttdJabatan || '') + '</div></div></div>' +
+          '<img src="' + logoUrl + '" onerror="this.style.display=\'none\'" alt="Logo Yayasan LTI" style="height:58px;max-width:160px;background:#fff;padding:6px 10px;border-radius:10px;object-fit:contain;">' +
         '</div>' +
+        '<div style="padding:32px 32px 36px;">' +
+          '<p style="font-size:13px;color:#475569;margin:0 0 12px;font-family:monospace;font-weight:600;">Nomor: ' + escapeHtml(it.nomor || '-') + '</p>' +
+          '<h1 style="margin:0 0 14px;font-size:28px;color:#0f3d3e;line-height:1.25;font-weight:800;">' + escapeHtml(it.judul || 'Pemberitahuan Libur') + '</h1>' +
+          '<p style="font-size:16px;color:#1e293b;line-height:1.7;margin:0 0 24px;">Assalamu\'alaikum warahmatullahi wabarakatuh.<br>Diberitahukan kepada <strong>' + escapeHtml(it.sasaran || 'Seluruh Staf Yayasan LTI') + '</strong> mengenai jadwal libur dengan rincian berikut:</p>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:22px 0;">' +
+            '<div style="border:1px solid #cbd5e1;border-radius:12px;padding:16px;background:#f8fafc;text-align:center;">' +
+              '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#64748b;margin-bottom:6px;">Mulai Libur</div>' +
+              '<div style="font-size:15px;font-weight:700;color:#0f172a;line-height:1.4;">' + escapeHtml(formatTglId_(it.mulai)) + '</div>' +
+            '</div>' +
+            '<div style="border:1px solid #cbd5e1;border-radius:12px;padding:16px;background:#f8fafc;text-align:center;">' +
+              '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#64748b;margin-bottom:6px;">Selesai Libur</div>' +
+              '<div style="font-size:15px;font-weight:700;color:#0f172a;line-height:1.4;">' + escapeHtml(formatTglId_(it.selesai || it.mulai)) + '</div>' +
+            '</div>' +
+            '<div style="border:2px solid #10b981;border-radius:12px;padding:16px;background:#ecfdf5;text-align:center;">' +
+              '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#047857;margin-bottom:6px;">Masuk Kembali</div>' +
+              '<div style="font-size:15px;font-weight:800;color:#065f46;line-height:1.4;">' + escapeHtml(formatTglId_(it.masuk)) + '</div>' +
+            '</div>' +
+          '</div>' +
+          (it.catatan ? '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:14px 18px;font-size:15px;color:#78350f;margin-top:18px;line-height:1.6;"><strong>Catatan:</strong> ' + escapeHtml(it.catatan) + '</div>' : '') +
+          '<p style="font-size:16px;color:#1e293b;line-height:1.7;margin:24px 0 0;">Demikian pemberitahuan ini disampaikan. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.</p>' +
+          '<div style="margin-top:42px;display:flex;justify-content:flex-end;">' +
+            '<div style="text-align:center;min-width:240px;font-size:15px;color:#0f172a;">' +
+              '<div>Bandung, ' + escapeHtml(formatTglId_(it.terbit || new Date().toISOString().slice(0,10))) + '</div>' +
+              '<div style="height:64px;"></div>' +
+              '<div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div>' +
+              '<div style="font-size:13px;color:#475569;margin-top:2px;">' + escapeHtml(it.ttdJabatan || '') + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function printPosterWindow_(it) {
+    var w = window.open('', '_blank', 'width=880,height=960');
+    if (!w) {
+      if (typeof showToast === 'function') showToast('Izinkan popup browser untuk mencetak PDF.');
+      return;
+    }
+    var docHtml =
+      '<!DOCTYPE html><html lang="id"><head>' +
+      '<meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>' + escapeHtml(it.nomor || 'Pemberitahuan Libur') + '</title>' +
+      '<style>' +
+      '*{box-sizing:border-box;}' +
+      'body{font-family:Inter,Arial,sans-serif;background:#e2e8f0;margin:0;padding:24px 16px;min-height:100vh;color:#0f172a;}' +
+      '.btn-bar{text-align:center;margin:20px auto 0;max-width:740px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}' +
+      '.btn-bar button{background:#0f3d3e;color:#fff;border:0;padding:12px 24px;border-radius:999px;font-weight:700;cursor:pointer;font-size:14px;}' +
+      '.btn-bar button.sec{background:#475569;}' +
+      '@media print{body{background:#fff;padding:0;}.pbl-sheet{box-shadow:none!important;border:0!important;border-radius:0!important;max-width:100%!important;}.btn-bar{display:none!important;}}' +
+      '</style></head><body>' +
+      buildPosterInnerHtml_(it) +
+      '<div class="btn-bar">' +
+        '<button onclick="window.print()">Cetak / Simpan PDF</button>' +
+        '<button class="sec" onclick="window.close()">Tutup</button>' +
       '</div>' +
-      '<div class="btn-bar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>' +
       '</body></html>';
     w.document.open();
-    w.document.write(html);
+    w.document.write(docHtml);
     w.document.close();
   }
+
+  var _activePreviewItem = null;
+  function closePreviewModal_() {
+    var m = document.getElementById('ltiPblPreviewModal');
+    if (m) m.remove();
+    _activePreviewItem = null;
+  }
+
+  function openPrintPoster_(it) {
+    _activePreviewItem = it;
+    closePreviewModal_();
+    _activePreviewItem = it;
+
+    var modal = document.createElement('div');
+    modal.id = 'ltiPblPreviewModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.78);display:flex;flex-direction:column;backdrop-filter:blur(3px);';
+    modal.innerHTML =
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;background:#0f3d3e;color:#fff;border-bottom:1px solid rgba(255,255,255,.14);flex-shrink:0;">' +
+        '<div style="font-weight:700;font-size:14px;">Pratinjau Pemberitahuan — <span style="font-family:monospace;font-weight:600;opacity:.92;">' + escapeHtml(it.nomor || '-') + '</span></div>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+          '<button type="button" id="pblModalPrintBtn" style="background:#10b981;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">Cetak / Simpan PDF</button>' +
+          '<button type="button" id="pblModalWaBtn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;">Salin Teks WA</button>' +
+          '<button type="button" id="pblModalCloseBtn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">Tutup ×</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="pblModalBackdropScroll" style="flex:1;overflow-y:auto;padding:24px 16px 40px;">' +
+        buildPosterInnerHtml_(it) +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    document.getElementById('pblModalCloseBtn').onclick = closePreviewModal_;
+    document.getElementById('pblModalPrintBtn').onclick = function() {
+      if (_activePreviewItem) printPosterWindow_(_activePreviewItem);
+    };
+    document.getElementById('pblModalWaBtn').onclick = function() {
+      if (!_activePreviewItem) return;
+      var txt = buildWaText_(_activePreviewItem);
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function() {
+        if (typeof showToast === 'function') showToast('Teks pemberitahuan disalin!');
+      }).catch(function() { prompt('Salin teks:', txt); });
+      else prompt('Salin teks:', txt);
+    };
+    document.getElementById('pblModalBackdropScroll').addEventListener('click', function(ev) {
+      if (ev.target && ev.target.id === 'pblModalBackdropScroll') closePreviewModal_();
+    });
+  }
+
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape' && document.getElementById('ltiPblPreviewModal')) closePreviewModal_();
+  });
 
   function updateSheetBadge_() {
     var badge = document.getElementById('pblSheetStatusBadge');
