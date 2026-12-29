@@ -2285,7 +2285,7 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  pegawai: { title: 'Data Pegawai', sub: 'Biodata ringkas staf dengan perlindungan mode privasi' },
  jadwal: { title: 'Jadwal Kerja', sub: 'Matriks hari kerja & libur rutin masing-masing staf' },
  jatah: { title: 'Jatah Cuti', sub: 'Kuota, pemakaian & sisa cuti tahunan staf' },
- izincuti: { title: 'Izin & Cuti', sub: 'Referensi kategori izin & kode hak cuti normatif' },
+ izincuti: { title: 'Izin & Cuti', sub: 'Pengajuan cuti 2 tahap (Kadiv → HRD), persetujuan & referensi kode hak cuti' },
  libur: { title: 'Hari Libur', sub: 'Daftar hari libur nasional & cuti bersama' },
  kelola_user: { title: 'Kelola User & Role', sub: 'Khusus Master Akun HRD — atur role dan status aktif seluruh akun langsung ke Google Sheet' },
  riwayat_admin: { title: 'Riwayat Admin', sub: 'Audit aktivitas sistem khusus Administrator dengan akses penuh' }
@@ -8588,6 +8588,7 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  const katList = (Array.isArray(RAW_DATA.izinKat) && RAW_DATA.izinKat.length) ? RAW_DATA.izinKat : DEFAULT_IZIN_KAT;
  const kodeList = (Array.isArray(RAW_DATA.izinKode) && RAW_DATA.izinKode.length) ? RAW_DATA.izinKode : DEFAULT_IZIN_KODE;
  el.innerHTML = `
+ <div id="ltiCutiContainer" class="mb-4"></div>
  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
  <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
  <div class="px-4 py-3 border-b border-slate-200 font-semibold text-sm">Daftar Kategori & Jenis Izin (${katList.length})</div>
@@ -8609,6 +8610,7 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  </div>
  </div>
  `;
+ if (typeof window.__mountCutiModule_ === 'function') window.__mountCutiModule_();
  }
 
  function renderLibur(el) {
@@ -21127,5 +21129,695 @@ window.__openEvalReviewModal_ = function() {
   if (host) host.appendChild(clone);
 };
 </script>
+
+<!-- LTI_CUTI_MODULE_START -->
+<script>
+(function() {
+  var CACHE_KEY = 'lti_cuti_cache_v1';
+  var _items = [];
+  var _subTab = 'daftar'; // 'ajukan' | 'daftar'
+  var _filterStatus = 'ALL';
+  var _search = '';
+  var _loading = false;
+  var _syncState = 'idle'; // 'idle' | 'loading' | 'ok' | 'error'
+  var _lastError = '';
+  var _lastSyncAt = '';
+  var _initialized = false;
+  var _modalAction = null;
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getGasUrl() {
+    var u = '';
+    if (typeof state !== 'undefined' && state && state.gsheetUrl) u = String(state.gsheetUrl).trim();
+    if (!u && typeof DEFAULT_GSHEET_URL !== 'undefined') u = String(DEFAULT_GSHEET_URL).trim();
+    return u;
+  }
+
+  function isValidUrl(u) {
+    return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/i.test(String(u || '').trim());
+  }
+
+  function loadCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) _items = parsed;
+      }
+    } catch (e) {}
+  }
+
+  function saveCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(_items.slice(0, 300)));
+    } catch (e) {}
+  }
+
+  function notify(msg) {
+    if (typeof showToast === 'function') showToast(msg);
+  }
+
+  function getUser() {
+    return (typeof state !== 'undefined' && state && state.currentUser) ? state.currentUser : null;
+  }
+
+  function getUserName() {
+    var u = getUser();
+    if (!u) return 'Petugas';
+    return String(u.nama || u.name || u.displayName || u.email || 'Petugas').trim();
+  }
+
+  function isAdminRole() {
+    var u = getUser();
+    if (!u) return false;
+    if (typeof hasFullAdminAccess === 'function' && hasFullAdminAccess()) return true;
+    if (typeof isMasterHrdAccount === 'function' && isMasterHrdAccount(u)) return true;
+    return false;
+  }
+
+  function isKadivRole() {
+    var u = getUser();
+    if (!u) return false;
+    if (typeof isKadivAccessUser === 'function' && isKadivAccessUser(u)) return true;
+    return false;
+  }
+
+  function getPegawaiOptions() {
+    var map = {};
+    var add = function(nama, dept) {
+      var n = String(nama || '').trim();
+      if (!n) return;
+      var k = n.toLowerCase();
+      if (!map[k]) map[k] = { nama: n, dept: String(dept || '').trim() };
+      else if (!map[k].dept && dept) map[k].dept = String(dept).trim();
+    };
+    if (typeof RAW_DATA !== 'undefined' && RAW_DATA) {
+      (RAW_DATA.pegawai || []).forEach(function(p) { add(p.nama, p.dept || p.divisi || p.unit || ''); });
+      (RAW_DATA.jatahCuti || []).forEach(function(j) { add(j.nama, j.dept || ''); });
+      (RAW_DATA.rekap || []).slice(0, 500).forEach(function(r) { add(r.nama, r.dept || ''); });
+    }
+    var u = getUser();
+    if (u && u.nama) add(u.nama, u.dept || u.divisi || '');
+    return Object.keys(map).map(function(k) { return map[k]; })
+      .sort(function(a, b) { return a.nama.localeCompare(b.nama, 'id'); });
+  }
+
+  function getSisaCuti(nama) {
+    if (!nama || typeof RAW_DATA === 'undefined' || !RAW_DATA || !Array.isArray(RAW_DATA.jatahCuti)) return null;
+    var target = String(nama).trim().toLowerCase();
+    var matches = RAW_DATA.jatahCuti.filter(function(c) {
+      return String(c.nama || '').trim().toLowerCase() === target;
+    });
+    if (!matches.length) return null;
+    matches.sort(function(a, b) { return String(b.tahun || '').localeCompare(String(a.tahun || '')); });
+    return matches[0];
+  }
+
+  function getKodeOptions() {
+    var src = (typeof RAW_DATA !== 'undefined' && RAW_DATA && Array.isArray(RAW_DATA.izinKode) && RAW_DATA.izinKode.length)
+      ? RAW_DATA.izinKode
+      : (typeof DEFAULT_IZIN_KODE !== 'undefined' ? DEFAULT_IZIN_KODE : []);
+    var filtered = src.filter(function(k) {
+      var code = String(k.kode || '').toUpperCase().trim();
+      return code && code !== 'WFO' && code !== 'WFH' && code !== 'ALPA';
+    });
+    return filtered.length ? filtered : [
+      { kode: 'CT-A', keterangan: 'TAHUNAN A', kuota: '12 HARI' },
+      { kode: 'CT-B', keterangan: 'TAHUNAN B', kuota: '14 HARI' },
+      { kode: 'IM-A', keterangan: 'MENIKAH', kuota: '7 HARI' },
+      { kode: 'S', keterangan: 'SAKIT', kuota: '' },
+      { kode: 'L', keterangan: 'LAIN-LAIN', kuota: '' }
+    ];
+  }
+
+  function getHolidaySet() {
+    var set = {};
+    if (typeof RAW_DATA !== 'undefined' && RAW_DATA && Array.isArray(RAW_DATA.hariLibur)) {
+      RAW_DATA.hariLibur.forEach(function(h) {
+        var t = String(h.tgl || '').trim().slice(0, 10);
+        if (t) set[t] = true;
+      });
+    }
+    return set;
+  }
+
+  function calcHariKerja(mulai, selesai) {
+    if (!mulai || !selesai) return 0;
+    var d1 = new Date(mulai + 'T00:00:00');
+    var d2 = new Date(selesai + 'T00:00:00');
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime()) || d2 < d1) return 0;
+    var holidays = getHolidaySet();
+    var count = 0;
+    var cur = new Date(d1.getTime());
+    var guard = 0;
+    while (cur <= d2 && guard < 366) {
+      guard++;
+      var dow = cur.getDay(); // 0 = Minggu
+      var y = cur.getFullYear();
+      var m = String(cur.getMonth() + 1).padStart(2, '0');
+      var day = String(cur.getDate()).padStart(2, '0');
+      var iso = y + '-' + m + '-' + day;
+      if (dow !== 0 && !holidays[iso]) count++;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  }
+
+  function statusBadge(st) {
+    var s = String(st || 'Menunggu ACC Kadiv').trim();
+    if (s === 'Disetujui') return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">' + esc(s) + '</span>';
+    if (s === 'ACC Kadiv') return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 border border-sky-200">' + esc(s) + '</span>';
+    if (s.toLowerCase().indexOf('tolak') >= 0) return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">' + esc(s) + '</span>';
+    return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">' + esc(s) + '</span>';
+  }
+
+  function fetchList(silent) {
+    var url = getGasUrl();
+    if (!isValidUrl(url)) {
+      _syncState = 'error';
+      _lastError = 'URL Apps Script belum valid.';
+      render();
+      return Promise.resolve(false);
+    }
+    _loading = true;
+    _syncState = 'loading';
+    _lastError = '';
+    if (!silent) render();
+    var sep = url.indexOf('?') >= 0 ? '&' : '?';
+    return fetch(url + sep + 'action=cuti_list&_t=' + Date.now(), { method: 'GET', redirect: 'follow' })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        _loading = false;
+        if (res && res.ok) {
+          _items = Array.isArray(res.items) ? res.items : [];
+          _syncState = 'ok';
+          _lastSyncAt = res.updatedAt || new Date().toLocaleTimeString('id-ID');
+          saveCache();
+          if (!silent) notify('Data pengajuan cuti diperbarui (' + _items.length + ').');
+        } else {
+          _syncState = 'error';
+          _lastError = (res && res.error) ? res.error : 'Respon server tidak sesuai.';
+          if (!silent) notify('Gagal memuat pengajuan cuti: ' + _lastError);
+        }
+        render();
+        return !!(res && res.ok);
+      })
+      .catch(function(err) {
+        _loading = false;
+        _syncState = 'error';
+        _lastError = err && err.message ? err.message : String(err);
+        if (!silent) notify('Koneksi ke server cuti gagal.');
+        render();
+        return false;
+      });
+  }
+
+  function postAction(payload) {
+    var url = getGasUrl();
+    if (!isValidUrl(url)) {
+      return Promise.reject(new Error('URL Apps Script tidak valid.'));
+    }
+    return fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(function(r) { return r.json(); });
+  }
+
+  function openNoteModal(opts) {
+    _modalAction = opts;
+    var old = document.getElementById('ltiCutiActionModal');
+    if (old) old.remove();
+    var modal = document.createElement('div');
+    modal.id = 'ltiCutiActionModal';
+    modal.className = 'fixed inset-0 z-[9998] bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4';
+    var isReject = String(opts.status || '').toLowerCase().indexOf('tolak') >= 0;
+    modal.innerHTML =
+      '<div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">' +
+        '<div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">' +
+          '<div class="text-sm font-bold text-slate-800">' + esc(opts.title || 'Konfirmasi Tindakan') + '</div>' +
+          '<button type="button" id="ltiCutiModalClose" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>' +
+        '</div>' +
+        '<div class="p-4 space-y-3">' +
+          '<div class="text-xs text-slate-600">' + esc(opts.subtitle || '') + '</div>' +
+          '<div>' +
+            '<label class="block text-xs font-semibold text-slate-700 mb-1">Catatan ' + (isReject ? '(disarankan diisi alasan)' : '(opsional)') + '</label>' +
+            '<textarea id="ltiCutiModalNote" rows="3" placeholder="Tulis catatan persetujuan atau alasan penolakan..." class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>' +
+          '</div>' +
+          '<div class="flex items-center justify-end gap-2 pt-1">' +
+            '<button type="button" id="ltiCutiModalCancel" class="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>' +
+            '<button type="button" id="ltiCutiModalConfirm" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white ' + (isReject ? 'bg-rose-600 hover:bg-rose-700' : 'bg-teal-700 hover:bg-teal-800') + '">' + esc(opts.confirmLabel || 'Simpan') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function(e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('ltiCutiModalClose').onclick = function() { modal.remove(); };
+    document.getElementById('ltiCutiModalCancel').onclick = function() { modal.remove(); };
+    document.getElementById('ltiCutiModalConfirm').onclick = function() {
+      var note = String((document.getElementById('ltiCutiModalNote') || {}).value || '').trim();
+      var btn = document.getElementById('ltiCutiModalConfirm');
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+      postAction({
+        action: 'cuti_update',
+        id: _modalAction.id,
+        status: _modalAction.status,
+        actor: getUserName(),
+        catatan: note
+      }).then(function(res) {
+        modal.remove();
+        if (res && res.ok) {
+          if (Array.isArray(res.items)) {
+            _items = res.items;
+            saveCache();
+          }
+          var extra = '';
+          if (_modalAction.status === 'Disetujui' && res.syncIzinCuti) {
+            extra = res.syncIzinCuti.synced ? ' & disinkronkan ke sheet IzinCuti.' : ' (belum masuk IzinCuti: ' + (res.syncIzinCuti.reason || '-') + ').';
+          }
+          notify('Status diperbarui menjadi "' + _modalAction.status + '"' + extra);
+          render();
+        } else {
+          notify('Gagal memperbarui status: ' + ((res && res.error) || 'unknown'));
+        }
+      }).catch(function(err) {
+        modal.remove();
+        notify('Gagal mengirim ke server: ' + (err && err.message ? err.message : err));
+      });
+    };
+  }
+
+  function handleDelete(id, nama) {
+    if (!confirm('Hapus pengajuan cuti ' + (nama || id) + '?')) return;
+    postAction({ action: 'cuti_delete', id: id })
+      .then(function(res) {
+        if (res && res.ok) {
+          if (Array.isArray(res.items)) {
+            _items = res.items;
+            saveCache();
+          } else {
+            _items = _items.filter(function(x) { return x.id !== id; });
+            saveCache();
+          }
+          notify('Pengajuan cuti dihapus.');
+          render();
+        } else {
+          notify('Gagal menghapus: ' + ((res && res.error) || 'unknown'));
+        }
+      })
+      .catch(function(err) {
+        notify('Gagal menghapus: ' + (err && err.message ? err.message : err));
+      });
+  }
+
+  function handleSubmitForm(e) {
+    e.preventDefault();
+    var nama = String((document.getElementById('cutiNama') || {}).value || '').trim();
+    var dept = String((document.getElementById('cutiDept') || {}).value || '').trim();
+    var kodeSel = document.getElementById('cutiKode');
+    var kode = kodeSel ? String(kodeSel.value || '').trim() : '';
+    var jenisLabel = kodeSel && kodeSel.options[kodeSel.selectedIndex] ? String(kodeSel.options[kodeSel.selectedIndex].getAttribute('data-label') || kode) : kode;
+    var mulai = String((document.getElementById('cutiMulai') || {}).value || '').trim();
+    var selesai = String((document.getElementById('cutiSelesai') || {}).value || '').trim();
+    var hariKerja = Number((document.getElementById('cutiHariKerja') || {}).value || 0);
+    var pengganti = String((document.getElementById('cutiPengganti') || {}).value || '').trim();
+    var alasan = String((document.getElementById('cutiAlasan') || {}).value || '').trim();
+    var catatan = String((document.getElementById('cutiCatatan') || {}).value || '').trim();
+
+    if (!nama || !mulai || !selesai) {
+      notify('Nama, tanggal mulai, dan tanggal selesai wajib diisi.');
+      return;
+    }
+    if (selesai < mulai) {
+      notify('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+      return;
+    }
+    if (!alasan) {
+      notify('Alasan pengajuan cuti wajib diisi.');
+      return;
+    }
+    if (!hariKerja || hariKerja < 0) hariKerja = calcHariKerja(mulai, selesai);
+
+    var btn = document.getElementById('cutiSubmitBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }
+
+    postAction({
+      action: 'cuti_save',
+      data: {
+        diajukanOleh: getUserName(),
+        nama: nama,
+        dept: dept,
+        kode: kode,
+        jenisLabel: jenisLabel,
+        mulai: mulai,
+        selesai: selesai,
+        hariKerja: hariKerja,
+        pengganti: pengganti,
+        alasan: alasan,
+        catatan: catatan
+      }
+    }).then(function(res) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Kirim Pengajuan Cuti'; }
+      if (res && res.ok) {
+        if (Array.isArray(res.items)) {
+          _items = res.items;
+          saveCache();
+        }
+        _subTab = 'daftar';
+        notify('Pengajuan cuti berhasil dikirim (ID: ' + (res.id || '-') + ').');
+        render();
+      } else {
+        notify('Gagal mengirim pengajuan: ' + ((res && res.error) || 'unknown'));
+      }
+    }).catch(function(err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Kirim Pengajuan Cuti'; }
+      notify('Gagal mengirim ke server: ' + (err && err.message ? err.message : err));
+    });
+  }
+
+  function render() {
+    var host = document.getElementById('ltiCutiContainer');
+    if (!host) return;
+
+    var admin = isAdminRole();
+    var kadiv = isKadivRole();
+    var curName = getUserName().toLowerCase();
+
+    var cntTotal = _items.length;
+    var cntWaitKadiv = 0, cntAccKadiv = 0, cntApproved = 0, cntRejected = 0;
+    _items.forEach(function(it) {
+      var st = String(it.status || 'Menunggu ACC Kadiv');
+      if (st === 'Disetujui') cntApproved++;
+      else if (st === 'ACC Kadiv') cntAccKadiv++;
+      else if (st.toLowerCase().indexOf('tolak') >= 0) cntRejected++;
+      else cntWaitKadiv++;
+    });
+
+    var syncBadge = '';
+    if (_syncState === 'loading') syncBadge = '<span class="px-2 py-0.5 rounded-full text-[11px] bg-sky-50 text-sky-700 border border-sky-200">Menyinkronkan...</span>';
+    else if (_syncState === 'ok') syncBadge = '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200">Terhubung' + (_lastSyncAt ? ' \u2022 ' + esc(_lastSyncAt.slice(-8)) : '') + '</span>';
+    else if (_syncState === 'error') syncBadge = '<span class="px-2 py-0.5 rounded-full text-[11px] bg-rose-50 text-rose-700 border border-rose-200" title="' + esc(_lastError) + '">Koneksi gagal (cache)</span>';
+
+    var roleLabel = admin ? 'HRD / Admin' : (kadiv ? 'Kepala Divisi' : 'Staf');
+
+    var headerHtml =
+      '<div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">' +
+        '<div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<div class="font-bold text-sm text-slate-800">Pengajuan Cuti 2 Tahap (Kadiv &rarr; HRD)</div>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Peran: ' + esc(roleLabel) + '</span>' +
+            syncBadge +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            '<button type="button" id="cutiTabDaftar" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ' + (_subTab === 'daftar' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200') + '">Daftar &amp; Approval (' + cntTotal + ')</button>' +
+            '<button type="button" id="cutiTabAjukan" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ' + (_subTab === 'ajukan' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200') + '">+ Ajukan Cuti</button>' +
+            '<button type="button" id="cutiRefreshBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700" title="Muat ulang dari Google Sheet">' + (_loading ? '...' : 'Muat Ulang') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200/70 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">' +
+          '<div class="bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5"><div class="text-[10px] text-slate-500 uppercase">Total</div><div class="text-sm font-bold text-slate-800">' + cntTotal + '</div></div>' +
+          '<div class="bg-amber-50/70 rounded-lg border border-amber-200/80 px-2.5 py-1.5"><div class="text-[10px] text-amber-700 uppercase">Menunggu Kadiv</div><div class="text-sm font-bold text-amber-800">' + cntWaitKadiv + '</div></div>' +
+          '<div class="bg-sky-50/70 rounded-lg border border-sky-200/80 px-2.5 py-1.5"><div class="text-[10px] text-sky-700 uppercase">ACC Kadiv</div><div class="text-sm font-bold text-sky-800">' + cntAccKadiv + '</div></div>' +
+          '<div class="bg-emerald-50/70 rounded-lg border border-emerald-200/80 px-2.5 py-1.5"><div class="text-[10px] text-emerald-700 uppercase">Disetujui HRD</div><div class="text-sm font-bold text-emerald-800">' + cntApproved + '</div></div>' +
+          '<div class="bg-rose-50/70 rounded-lg border border-rose-200/80 px-2.5 py-1.5"><div class="text-[10px] text-rose-700 uppercase">Ditolak</div><div class="text-sm font-bold text-rose-800">' + cntRejected + '</div></div>' +
+        '</div>';
+
+    var bodyHtml = '';
+    if (_subTab === 'ajukan') {
+      var pegList = getPegawaiOptions();
+      var kodeList = getKodeOptions();
+      var u = getUser();
+      var defNama = (u && u.nama) ? String(u.nama).trim() : '';
+      var defDept = (u && (u.dept || u.divisi)) ? String(u.dept || u.divisi).trim() : '';
+      if (!defDept && defNama) {
+        var foundPeg = pegList.find(function(p) { return p.nama.toLowerCase() === defNama.toLowerCase(); });
+        if (foundPeg) defDept = foundPeg.dept;
+      }
+      var todayIso = new Date().toISOString().slice(0, 10);
+      var datalistHtml = pegList.map(function(p) { return '<option value="' + esc(p.nama) + '">' + (p.dept ? esc(p.dept) : '') + '</option>'; }).join('');
+      var kodeOptsHtml = kodeList.map(function(k) {
+        var lbl = (k.kode ? k.kode : '') + (k.keterangan ? ' - ' + k.keterangan : '') + (k.kuota ? ' (' + k.kuota + ')' : '');
+        return '<option value="' + esc(k.kode) + '" data-label="' + esc(k.keterangan || k.kode) + '">' + esc(lbl) + '</option>';
+      }).join('');
+
+      bodyHtml =
+        '<form id="cutiForm" class="p-4 space-y-3">' +
+          '<datalist id="cutiPegawaiDatalist">' + datalistHtml + '</datalist>' +
+          '<div class="grid grid-cols-1 md:grid-cols-3 gap-3">' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pegawai *</label>' +
+              '<input id="cutiNama" list="cutiPegawaiDatalist" required value="' + esc(defNama) + '" placeholder="Pilih atau ketik nama..." class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+              '<div id="cutiSisaInfo" class="mt-1 text-[11px] text-slate-500"></div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Divisi / Departemen</label>' +
+              '<input id="cutiDept" type="text" value="' + esc(defDept) + '" placeholder="Otomatis / isi manual" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Jenis / Kode Cuti *</label>' +
+              '<select id="cutiKode" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">' + kodeOptsHtml + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai *</label>' +
+              '<input id="cutiMulai" type="date" required value="' + todayIso + '" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Selesai *</label>' +
+              '<input id="cutiSelesai" type="date" required value="' + todayIso + '" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Hari Kerja</label>' +
+              '<input id="cutiHariKerja" type="number" min="0" step="0.5" value="' + calcHariKerja(todayIso, todayIso) + '" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+              '<div class="mt-0.5 text-[10px] text-slate-400">Otomatis lewati Minggu &amp; libur nasional</div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Pengganti / Backup</label>' +
+              '<input id="cutiPengganti" list="cutiPegawaiDatalist" placeholder="Nama staf pengganti" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Alasan Pengajuan *</label>' +
+              '<textarea id="cutiAlasan" required rows="2" placeholder="Jelaskan alasan cuti / izin..." class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>' +
+              '<textarea id="cutiCatatan" rows="2" placeholder="Serah terima tugas, kontak darurat, dll." class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+            '<div class="text-[11px] text-slate-500">Alur: <strong>Diajukan</strong> &rarr; <strong>ACC Kadiv</strong> &rarr; <strong>Disetujui HRD</strong> (otomatis masuk sheet <code>IzinCuti</code>).</div>' +
+            '<button type="submit" id="cutiSubmitBtn" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition">Kirim Pengajuan Cuti</button>' +
+          '</div>' +
+        '</form>';
+    } else {
+      var q = _search.toLowerCase().trim();
+      var rows = _items.filter(function(it) {
+        var st = String(it.status || 'Menunggu ACC Kadiv');
+        if (_filterStatus === 'TOLAK') {
+          if (st.toLowerCase().indexOf('tolak') < 0) return false;
+        } else if (_filterStatus !== 'ALL' && st !== _filterStatus) {
+          return false;
+        }
+        if (q) {
+          var hay = [it.id, it.nama, it.dept, it.kode, it.jenisLabel, it.alasan, it.pengganti].join(' ').toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+
+      var filterBtns = [
+        { k: 'ALL', lbl: 'Semua' },
+        { k: 'Menunggu ACC Kadiv', lbl: 'Menunggu Kadiv' },
+        { k: 'ACC Kadiv', lbl: 'ACC Kadiv' },
+        { k: 'Disetujui', lbl: 'Disetujui' },
+        { k: 'TOLAK', lbl: 'Ditolak' }
+      ].map(function(f) {
+        var active = _filterStatus === f.k;
+        return '<button type="button" data-cuti-filter="' + esc(f.k) + '" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ' + (active ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">' + esc(f.lbl) + '</button>';
+      }).join('');
+
+      var tableRows = rows.map(function(it) {
+        var st = String(it.status || 'Menunggu ACC Kadiv');
+        var isOwner = curName && (String(it.nama || '').toLowerCase() === curName || String(it.diajukanOleh || '').toLowerCase() === curName);
+        var actions = [];
+        if (st === 'Menunggu ACC Kadiv' && (kadiv || admin)) {
+          actions.push('<button type="button" data-cuti-act="acc_kadiv" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-sky-600 hover:bg-sky-700 text-white">ACC Kadiv</button>');
+          actions.push('<button type="button" data-cuti-act="tolak_kadiv" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Tolak</button>');
+        }
+        if (st === 'ACC Kadiv' && admin) {
+          actions.push('<button type="button" data-cuti-act="acc_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Setujui HRD</button>');
+          actions.push('<button type="button" data-cuti-act="tolak_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Tolak</button>');
+        } else if (st === 'Menunggu ACC Kadiv' && admin) {
+          actions.push('<button type="button" data-cuti-act="acc_hrd" data-id="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200" title="Setujui langsung oleh HRD">Setujui HRD</button>');
+        }
+        if (admin || (isOwner && st === 'Menunggu ACC Kadiv')) {
+          actions.push('<button type="button" data-cuti-del="' + esc(it.id) + '" data-nama="' + esc(it.nama) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50">Hapus</button>');
+        }
+
+        var timeline =
+          '<div class="text-[10px] text-slate-500 space-y-0.5">' +
+            (it.kadivOleh ? '<div><span class="font-semibold text-sky-700">Kadiv:</span> ' + esc(it.kadivOleh) + (it.kadivAt ? ' (' + esc(String(it.kadivAt).slice(0, 16)) + ')' : '') + '</div>' : '<div>Kadiv: &ndash;</div>') +
+            (it.hrdOleh ? '<div><span class="font-semibold text-emerald-700">HRD:</span> ' + esc(it.hrdOleh) + (it.hrdAt ? ' (' + esc(String(it.hrdAt).slice(0, 16)) + ')' : '') + '</div>' : '<div>HRD: &ndash;</div>') +
+            (String(it.syncedIzin || '').toUpperCase() === 'YA' ? '<div class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">IzinCuti: YA</div>' : '') +
+          '</div>';
+
+        return '<tr class="hover:bg-slate-50/80 align-top">' +
+          '<td class="px-3 py-2.5">' +
+            '<div class="font-semibold text-slate-800">' + esc(it.nama) + '</div>' +
+            '<div class="text-[11px] text-slate-500">' + esc(it.dept || '-') + ' &bull; <span class="font-mono text-[10px]">' + esc(it.id) + '</span></div>' +
+          '</td>' +
+          '<td class="px-3 py-2.5">' +
+            '<span class="inline-block font-mono font-semibold text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">' + esc(it.kode) + '</span>' +
+            '<div class="text-[11px] text-slate-600 mt-0.5">' + esc(it.jenisLabel || '') + '</div>' +
+          '</td>' +
+          '<td class="px-3 py-2.5 whitespace-nowrap">' +
+            '<div class="text-xs font-medium text-slate-800">' + esc(it.mulai) + ' s/d ' + esc(it.selesai) + '</div>' +
+            '<div class="text-[11px] text-slate-500">' + esc(it.hariKerja) + ' hari kerja' + (it.pengganti ? ' &bull; Pengganti: ' + esc(it.pengganti) : '') + '</div>' +
+          '</td>' +
+          '<td class="px-3 py-2.5 max-w-[240px]">' +
+            '<div class="text-xs text-slate-700 break-words">' + esc(it.alasan || '-') + '</div>' +
+            (it.catatan ? '<div class="text-[11px] italic text-slate-500 mt-0.5">Catatan: ' + esc(it.catatan) + '</div>' : '') +
+          '</td>' +
+          '<td class="px-3 py-2.5 space-y-1">' + statusBadge(st) + timeline + '</td>' +
+          '<td class="px-3 py-2.5 text-right whitespace-nowrap"><div class="flex flex-wrap justify-end gap-1">' + (actions.join('') || '<span class="text-[11px] text-slate-400">&ndash;</span>') + '</div></td>' +
+        '</tr>';
+      }).join('');
+
+      bodyHtml =
+        '<div class="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' + filterBtns + '</div>' +
+          '<input id="cutiSearchInput" type="text" value="' + esc(_search) + '" placeholder="Cari nama, divisi, ID..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+        '</div>' +
+        '<div class="overflow-x-auto max-h-[460px]">' +
+          '<table class="w-full text-xs text-left">' +
+            '<thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">' +
+              '<tr>' +
+                '<th class="px-3 py-2">Pegawai</th>' +
+                '<th class="px-3 py-2">Jenis / Kode</th>' +
+                '<th class="px-3 py-2">Tanggal</th>' +
+                '<th class="px-3 py-2">Alasan &amp; Catatan</th>' +
+                '<th class="px-3 py-2">Status &amp; Tahap</th>' +
+                '<th class="px-3 py-2 text-right">Aksi</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-slate-100">' +
+              (tableRows || '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">' + (_loading ? 'Memuat data dari Google Sheet...' : 'Belum ada data pengajuan cuti yang cocok.') + '</td></tr>') +
+            '</tbody>' +
+          '</table>' +
+        '</div>';
+    }
+
+    host.innerHTML = headerHtml + bodyHtml + '</div>';
+
+    // Wire events
+    var tabD = document.getElementById('cutiTabDaftar');
+    var tabA = document.getElementById('cutiTabAjukan');
+    var refBtn = document.getElementById('cutiRefreshBtn');
+    if (tabD) tabD.onclick = function() { _subTab = 'daftar'; render(); };
+    if (tabA) tabA.onclick = function() { _subTab = 'ajukan'; render(); };
+    if (refBtn) refBtn.onclick = function() { fetchList(false); };
+
+    if (_subTab === 'ajukan') {
+      var form = document.getElementById('cutiForm');
+      if (form) form.addEventListener('submit', handleSubmitForm);
+      var namaEl = document.getElementById('cutiNama');
+      var deptEl = document.getElementById('cutiDept');
+      var sisaEl = document.getElementById('cutiSisaInfo');
+      var pegListRef = getPegawaiOptions();
+      var updateSisa = function() {
+        var val = String(namaEl ? namaEl.value : '').trim();
+        var match = pegListRef.find(function(p) { return p.nama.toLowerCase() === val.toLowerCase(); });
+        if (match && match.dept && deptEl && !deptEl.value.trim()) deptEl.value = match.dept;
+        var j = getSisaCuti(val);
+        if (sisaEl) {
+          if (j) sisaEl.innerHTML = 'Sisa cuti ' + esc(j.tahun) + ': <strong class="' + (j.sisa > 0 ? 'text-emerald-700' : 'text-rose-600') + '">' + esc(j.sisa) + ' hari</strong> (Hak ' + esc(j.hak) + ', Diambil ' + esc(j.diambil) + ')';
+          else sisaEl.textContent = '';
+        }
+      };
+      if (namaEl) {
+        namaEl.addEventListener('input', updateSisa);
+        namaEl.addEventListener('change', updateSisa);
+        updateSisa();
+      }
+      var mEl = document.getElementById('cutiMulai');
+      var sEl = document.getElementById('cutiSelesai');
+      var hEl = document.getElementById('cutiHariKerja');
+      var recalc = function() {
+        if (mEl && sEl && hEl && mEl.value && sEl.value) {
+          if (sEl.value < mEl.value) sEl.value = mEl.value;
+          hEl.value = calcHariKerja(mEl.value, sEl.value);
+        }
+      };
+      if (mEl) mEl.addEventListener('change', recalc);
+      if (sEl) sEl.addEventListener('change', recalc);
+    } else {
+      var sInput = document.getElementById('cutiSearchInput');
+      if (sInput) {
+        sInput.addEventListener('input', function(ev) {
+          _search = ev.target.value;
+          var pos = ev.target.selectionStart || _search.length;
+          render();
+          var el2 = document.getElementById('cutiSearchInput');
+          if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (e2) {} }
+        });
+      }
+      host.querySelectorAll('[data-cuti-filter]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          _filterStatus = btn.getAttribute('data-cuti-filter') || 'ALL';
+          render();
+        });
+      });
+      host.querySelectorAll('[data-cuti-act]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var act = btn.getAttribute('data-cuti-act');
+          var id = btn.getAttribute('data-id');
+          var rec = _items.find(function(x) { return x.id === id; });
+          var labelName = rec ? (rec.nama + ' (' + rec.kode + ', ' + rec.mulai + ' s/d ' + rec.selesai + ')') : id;
+          if (act === 'acc_kadiv') {
+            openNoteModal({ id: id, status: 'ACC Kadiv', title: 'ACC Tahap 1 — Kepala Divisi', subtitle: labelName, confirmLabel: 'ACC Kadiv' });
+          } else if (act === 'tolak_kadiv') {
+            openNoteModal({ id: id, status: 'Ditolak Kadiv', title: 'Tolak Pengajuan (Kadiv)', subtitle: labelName, confirmLabel: 'Tolak Pengajuan' });
+          } else if (act === 'acc_hrd') {
+            openNoteModal({ id: id, status: 'Disetujui', title: 'Persetujuan Final — HRD', subtitle: labelName + ' — Otomatis dicatat ke sheet IzinCuti.', confirmLabel: 'Setujui HRD' });
+          } else if (act === 'tolak_hrd') {
+            openNoteModal({ id: id, status: 'Ditolak HRD', title: 'Tolak Pengajuan (HRD)', subtitle: labelName, confirmLabel: 'Tolak Pengajuan' });
+          }
+        });
+      });
+      host.querySelectorAll('[data-cuti-del]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          handleDelete(btn.getAttribute('data-cuti-del'), btn.getAttribute('data-nama'));
+        });
+      });
+    }
+  }
+
+  window.__mountCutiModule_ = function() {
+    if (!_initialized) {
+      _initialized = true;
+      loadCache();
+      render();
+      fetchList(true);
+    } else {
+      render();
+    }
+  };
+})();
+</script>
+<!-- LTI_CUTI_MODULE_END -->
+
 </body>
 </html>
