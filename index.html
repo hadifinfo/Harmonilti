@@ -21075,5 +21075,648 @@ async function submitAdminResetPassword(e) {
 </script>
 <!-- LTI_PBL_MODULE_END -->
 
+<!-- LTI_SR_WORKFLOW_START -->
+<script>
+(function() {
+  var STORE_KEY = 'lti_sr_workflow_v1';
+  var CFG_KEY = 'lti_sr_config_v1';
+  var SR_FOLDER_ID = '1pgS4SepoysrOfJx3zLdzE_BvnUc5niYa';
+  var SR_FOLDER_URL = 'https://drive.google.com/drive/folders/1pgS4SepoysrOfJx3zLdzE_BvnUc5niYa';
+  var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
+  var _items = [];
+  var _subTab = 'buat';
+  var _fbBound = false;
+  var _pendingUploadId = null;
+  var _activePreview = null;
+
+  function loadLocal_() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_e) { return []; }
+  }
+  function saveLocal_(arr) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(arr || [])); } catch (_e) {}
+  }
+  function loadCfg_() {
+    try {
+      var raw = localStorage.getItem(CFG_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_e) { return {}; }
+  }
+  function saveCfg_(obj) {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(obj || {})); } catch (_e) {}
+  }
+  function getGasUrl_() {
+    try {
+      return String(localStorage.getItem('lti_pbl_sheet_url_v1') || '').trim() || DEFAULT_GAS_URL;
+    } catch (_e) { return DEFAULT_GAS_URL; }
+  }
+  function getReviewerName_() {
+    try {
+      var raw = localStorage.getItem('lti_auth_user');
+      if (raw) {
+        var u = JSON.parse(raw);
+        if (u && (u.nama || u.name || u.email)) return String(u.nama || u.name || u.email);
+      }
+    } catch (_e) {}
+    return 'Admin HRD';
+  }
+  function nowStr_() {
+    var d = new Date();
+    var p = function(n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+      p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function fmtTgl_(iso) {
+    if (!iso) return '-';
+    try {
+      var p = String(iso).slice(0, 10).split('-');
+      if (p.length !== 3) return iso;
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        .toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (_e) { return iso; }
+  }
+  function safeUrl_(u) {
+    var s = String(u || '').trim();
+    return /^https?:\/\//i.test(s) ? s : '';
+  }
+  function verifyCode_(it) {
+    var raw = String(it.nomor || '') + '|' + String(it.namaPenerima || '') + '|' + String(it.nominal || '') + '|SR-LTI';
+    var h = 2166136261;
+    for (var i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return 'LTI-SR-' + ((h >>> 0).toString(16).toUpperCase().padStart(8, '0')).slice(0, 6);
+  }
+  function verifyCardUrl_(it) {
+    return getGasUrl_() + '?action=verify&code=' + encodeURIComponent(verifyCode_(it));
+  }
+  function syncVerifyRecord_(it) {
+    var cfg = loadCfg_();
+    var aset = (cfg.ttdUrl && cfg.stampUrl) ? 'TTD & STAMP' : (cfg.stampUrl ? 'STAMP' : (cfg.ttdUrl ? 'TTD' : 'ELEKTRONIK'));
+    var payload = JSON.stringify({
+      action: 'save_sr_verify',
+      item: {
+        verifyCode: verifyCode_(it),
+        nomor: it.nomor || '',
+        perihal: (it.jenisSurat || 'Surat Resmi') + (it.namaPenerima ? (' - ' + it.namaPenerima) : ''),
+        namaPenerima: it.namaPenerima || '',
+        asetResmi: aset,
+        disetujuiOleh: it.disetujuiOleh || 'HRD',
+        waktuTerbit: it.waktuTerbit || it.waktuSimpan || nowStr_(),
+        status: it.status || 'Diterbitkan',
+        pdfLink: safeUrl_(it.pdfLink),
+        id: it.id || ''
+      }
+    });
+    return fetch(getGasUrl_(), {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: payload
+    }).catch(function() {});
+  }
+  function saveFb_(rec) {
+    if (typeof ensureFirebaseChatDb_ !== 'function') return Promise.resolve();
+    return ensureFirebaseChatDb_().then(function(db) {
+      if (db) return db.ref('lti_chat/surat_resmi_workflow/' + rec.id).set(rec);
+    }).catch(function() {});
+  }
+  function removeFb_(id) {
+    if (typeof ensureFirebaseChatDb_ !== 'function') return Promise.resolve();
+    return ensureFirebaseChatDb_().then(function(db) {
+      if (db) return db.ref('lti_chat/surat_resmi_workflow/' + id).remove();
+    }).catch(function() {});
+  }
+  function saveCfgFb_(cfg) {
+    if (typeof ensureFirebaseChatDb_ !== 'function') return Promise.resolve();
+    return ensureFirebaseChatDb_().then(function(db) {
+      if (db) return db.ref('lti_chat/surat_resmi_config').set(cfg);
+    }).catch(function() {});
+  }
+  function syncFirebase_() {
+    if (_fbBound) return;
+    if (typeof getFirebaseChatConfig_ !== 'function' || !getFirebaseChatConfig_()) return;
+    if (typeof ensureFirebaseChatDb_ !== 'function') return;
+    ensureFirebaseChatDb_().then(function(db) {
+      if (!db || _fbBound) return;
+      _fbBound = true;
+      db.ref('lti_chat/surat_resmi_config').on('value', function(snap) {
+        var c = snap.val();
+        if (c && typeof c === 'object') { saveCfg_(c); }
+      }, function() {});
+      db.ref('lti_chat/surat_resmi_workflow').on('value', function(snap) {
+        var val = snap.val();
+        if (val && typeof val === 'object') {
+          _items = Object.keys(val).map(function(k) { return Object.assign({ id: k }, val[k]); })
+            .sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+          saveLocal_(_items);
+          renderAll_();
+        }
+      }, function() {});
+    }).catch(function() {});
+  }
+
+  function statusBadge_(st) {
+    var s = String(st || 'Draft');
+    if (s === 'Menunggu Review') return '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">Menunggu Review</span>';
+    if (s === 'Siap Terbit') return '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-semibold">Siap Terbit</span>';
+    if (s === 'Diterbitkan') return '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">Diterbitkan</span>';
+    if (s === 'Diarsipkan') return '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold">Diarsipkan</span>';
+    return '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold">Draft</span>';
+  }
+
+  function buildPosterHtml_(it) {
+    var origin = (window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+    var logoUrl = origin ? (origin + '/logo-pusat-layanan-lti.jpg') : './logo-pusat-layanan-lti.jpg';
+    var status = String(it.status || 'Draft');
+    var isApproved = (status === 'Siap Terbit' || status === 'Diterbitkan' || status === 'Diarsipkan');
+    var cfg = loadCfg_();
+    var wmText = (status === 'Draft') ? 'DRAFT' : (status === 'Menunggu Review' ? 'MENUNGGU REVIEW' : (status === 'Siap Terbit' ? 'SIAP TERBIT' : ''));
+    var wmHtml = wmText
+      ? '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;"><div style="transform:rotate(-24deg);font-size:44px;font-weight:900;letter-spacing:.14em;color:rgba(100,116,139,.13);border:4px solid rgba(100,116,139,.16);padding:10px 26px;border-radius:14px;white-space:nowrap;">' + escapeHtml(wmText) + '</div></div>'
+      : '';
+
+    var bodyParas = String(it.isiSurat || '').split(/\n+/).filter(Boolean).map(function(p) {
+      return '<p style="margin:0 0 12px;font-size:12pt;line-height:1.65;text-align:justify;">' + escapeHtml(p) + '</p>';
+    }).join('');
+
+    var compRows = '';
+    if (it.nominal || it.tunjangan || it.durasi) {
+      compRows =
+        '<table style="width:100%;border-collapse:collapse;margin:16px 0 18px;font-size:11.5pt;">' +
+          (it.nominal ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;width:38%;font-weight:700;">Nominal Gaji / Nilai Kontrak</td><td style="border:1px solid #cbd5e1;padding:8px 12px;font-weight:700;color:#0f3d3e;">' + escapeHtml(it.nominal) + '</td></tr>' : '') +
+          (it.tunjangan ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;font-weight:700;">Tunjangan / Fasilitas</td><td style="border:1px solid #cbd5e1;padding:8px 12px;">' + escapeHtml(it.tunjangan) + '</td></tr>' : '') +
+          (it.durasi ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;font-weight:700;">Durasi / Masa Berlaku</td><td style="border:1px solid #cbd5e1;padding:8px 12px;">' + escapeHtml(it.durasi) + '</td></tr>' : '') +
+        '</table>';
+    }
+
+    var vCode = verifyCode_(it);
+    var verifyUrl = verifyCardUrl_(it);
+    var qrPayload = isApproved ? verifyUrl : ('YAYASAN LTI BANDUNG\nSurat Resmi: ' + (it.nomor || '-') + '\nPenerima: ' + (it.namaPenerima || '-') + '\nStatus: ' + status + '\nKode: ' + vCode);
+    var qrImg = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=' + encodeURIComponent(qrPayload);
+
+    var ttdVisual = '';
+    if (isApproved) {
+      var stampEl = cfg.stampUrl
+        ? '<img src="' + cfg.stampUrl + '" alt="Stempel" style="position:absolute;left:-26px;top:-6px;width:88px;height:88px;object-fit:contain;opacity:.88;pointer-events:none;">'
+        : '';
+      var sigEl = cfg.ttdUrl
+        ? '<img src="' + cfg.ttdUrl + '" alt="Tanda Tangan" style="height:68px;max-width:170px;object-fit:contain;display:block;margin:0 auto;">'
+        : '<div style="height:62px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#64748b;font-style:italic;">(Tanda Tangan &amp; Stempel Terotorisasi)</div>';
+      ttdVisual = '<div style="position:relative;display:inline-block;min-width:150px;min-height:68px;margin:8px auto 4px;">' + stampEl + sigEl + '</div>';
+    } else {
+      ttdVisual = '<div style="height:62px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#b45309;font-style:italic;">Menunggu ACC Review</div>';
+    }
+
+    var qrBlock = isApproved
+      ? (
+        '<div style="display:flex;align-items:center;gap:10px;border:1.5px solid #6ee7b7;background:#ecfdf5;border-radius:10px;padding:8px 12px;max-width:340px;font-size:10.5pt;color:#0f172a;">' +
+          '<div style="text-align:center;flex-shrink:0;">' +
+            '<a href="' + escapeHtml(verifyUrl) + '" target="_blank" rel="noopener noreferrer">' +
+            '<img src="' + qrImg + '" alt="QR" onerror="this.style.display=\'none\'" style="width:72px;height:72px;background:#fff;padding:2px;border-radius:6px;border:1px solid #6ee7b7;display:block;">' +
+            '</a>' +
+            '<div style="font-size:8.5px;font-weight:700;color:#065f46;margin-top:2px;">Scan: verifikasi</div>' +
+          '</div>' +
+          '<div style="font-size:10.5px;line-height:1.45;">' +
+            '<div style="font-weight:800;color:#065f46;">&#10003; TERVALIDASI ELEKTRONIK</div>' +
+            '<div>ACC: <strong>' + escapeHtml(it.disetujuiOleh || 'HRD') + '</strong></div>' +
+            '<div>' + escapeHtml(it.waktuTerbit || it.waktuSimpan || '') + '</div>' +
+            '<div style="font-family:monospace;color:#475569;">' + escapeHtml(vCode) + '</div>' +
+          '</div>' +
+        '</div>'
+      )
+      : '<div style="border:1.5px dashed #f59e0b;background:#fffbeb;border-radius:10px;padding:10px 14px;max-width:320px;font-size:11px;color:#92400e;"><strong>BELUM DITERBITKAN</strong><br>Tanda tangan, stempel, &amp; QR Code muncul setelah di-ACC pada tahap Review.</div>';
+
+    return (
+      '<div class="sr-sheet" style="position:relative;width:100%;max-width:794px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 18px 45px rgba(15,23,42,.18);color:#0f172a;font-family:Arial,Helvetica,sans-serif;">' +
+        wmHtml +
+        '<div style="position:relative;z-index:1;padding:24px 36px 14px;border-bottom:3px double #0f3d3e;display:flex;align-items:center;justify-content:space-between;gap:16px;">' +
+          '<img src="' + logoUrl + '" onerror="this.style.display=\'none\'" alt="Logo" style="height:60px;object-fit:contain;">' +
+          '<div style="text-align:right;line-height:1.35;">' +
+            '<div style="font-size:15pt;font-weight:800;color:#0f3d3e;">YAYASAN LTI BANDUNG</div>' +
+            '<div style="font-size:10pt;color:#475569;">Divisi SDM / HRD &amp; Administrasi Resmi</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="position:relative;z-index:1;padding:24px 36px 34px;">' +
+          '<div style="text-align:center;margin-bottom:20px;">' +
+            '<div style="font-size:14pt;font-weight:800;text-decoration:underline;color:#0f172a;text-transform:uppercase;">' + escapeHtml(it.jenisSurat || 'SURAT RESMI') + '</div>' +
+            '<div style="font-size:11pt;font-family:monospace;color:#334155;margin-top:4px;">Nomor: ' + escapeHtml(it.nomor || '-') + '</div>' +
+          '</div>' +
+          '<div style="font-size:12pt;margin-bottom:14px;line-height:1.6;">Kepada Yth.<br><strong>' + escapeHtml(it.namaPenerima || '-') + '</strong>' + (it.jabatanPenerima ? '<br>' + escapeHtml(it.jabatanPenerima) : '') + '</div>' +
+          bodyParas +
+          compRows +
+          '<div style="margin-top:28px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;">' +
+            qrBlock +
+            '<div style="text-align:center;min-width:220px;font-size:12pt;">' +
+              '<div>Bandung, ' + escapeHtml(fmtTgl_(it.tanggal)) + '</div>' +
+              ttdVisual +
+              '<div style="font-weight:700;text-decoration:underline;">' + escapeHtml(it.ttdNama || 'HRD Yayasan LTI') + '</div>' +
+              '<div style="font-size:10.5pt;color:#475569;">' + escapeHtml(it.ttdJabatan || '') + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function closeModal_() {
+    var m = document.getElementById('ltiSrPreviewModal');
+    if (m) m.remove();
+    _activePreview = null;
+  }
+
+  function openPreview_(it) {
+    closeModal_();
+    _activePreview = it;
+    var modal = document.createElement('div');
+    modal.id = 'ltiSrPreviewModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.8);display:flex;flex-direction:column;backdrop-filter:blur(3px);';
+    modal.innerHTML =
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;background:#0f3d3e;color:#fff;flex-shrink:0;">' +
+        '<div style="font-weight:700;font-size:14px;">Pratinjau Surat Resmi (12pt) — <span style="font-family:monospace;">' + escapeHtml(it.nomor || '-') + '</span></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          '<button type="button" id="srModalPrintBtn" style="background:#10b981;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">Cetak / Simpan PDF</button>' +
+          '<button type="button" id="srModalCloseBtn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">Tutup ×</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="srModalScroll" style="flex:1;overflow-y:auto;padding:24px 16px 40px;">' + buildPosterHtml_(it) + '</div>';
+    document.body.appendChild(modal);
+    document.getElementById('srModalCloseBtn').onclick = closeModal_;
+    document.getElementById('srModalPrintBtn').onclick = function() {
+      var w = window.open('', '_blank', 'width=880,height=960');
+      if (!w) { if (typeof showToast === 'function') showToast('Izinkan popup browser untuk mencetak PDF.'); return; }
+      w.document.open();
+      w.document.write('<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escapeHtml(it.nomor || 'Surat Resmi') + '</title><style>*{box-sizing:border-box;}body{background:#e2e8f0;margin:0;padding:20px;}@media print{body{background:#fff;padding:0;}.sr-sheet{box-shadow:none!important;border:0!important;border-radius:0!important;max-width:100%!important;}.btn-bar{display:none!important;}}.btn-bar{text-align:center;margin-top:16px;}.btn-bar button{background:#0f3d3e;color:#fff;border:0;padding:10px 22px;border-radius:999px;font-weight:700;cursor:pointer;}</style></head><body>' + buildPosterHtml_(it) + '<div class="btn-bar"><button onclick="window.print()">Cetak / Simpan PDF</button></div></body></html>');
+      w.document.close();
+    };
+    document.getElementById('srModalScroll').addEventListener('click', function(ev) {
+      if (ev.target && ev.target.id === 'srModalScroll') closeModal_();
+    });
+  }
+
+  function readForm_() {
+    return {
+      nomor: (document.getElementById('srNomor')?.value || '').trim(),
+      tanggal: document.getElementById('srTanggal')?.value || new Date().toISOString().slice(0, 10),
+      jenisSurat: (document.getElementById('srJenis')?.value || 'Kontrak Kerja / PKWT').trim(),
+      namaPenerima: (document.getElementById('srNama')?.value || '').trim(),
+      jabatanPenerima: (document.getElementById('srJabatan')?.value || '').trim(),
+      nominal: (document.getElementById('srNominal')?.value || '').trim(),
+      tunjangan: (document.getElementById('srTunjangan')?.value || '').trim(),
+      durasi: (document.getElementById('srDurasi')?.value || '').trim(),
+      isiSurat: (document.getElementById('srIsi')?.value || '').trim(),
+      ttdNama: (document.getElementById('srTtdNama')?.value || 'HRD Yayasan LTI').trim(),
+      ttdJabatan: (document.getElementById('srTtdJabatan')?.value || 'Bagian HRD & Administrasi').trim(),
+      pdfLink: (document.getElementById('srPdfLink')?.value || '').trim()
+    };
+  }
+
+  function fillForm_(it) {
+    var setV = function(id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
+    setV('srNomor', it.nomor);
+    setV('srTanggal', it.tanggal || new Date().toISOString().slice(0, 10));
+    setV('srJenis', it.jenisSurat || 'Kontrak Kerja / PKWT');
+    setV('srNama', it.namaPenerima);
+    setV('srJabatan', it.jabatanPenerima);
+    setV('srNominal', it.nominal);
+    setV('srTunjangan', it.tunjangan);
+    setV('srDurasi', it.durasi);
+    setV('srIsi', it.isiSurat);
+    setV('srTtdNama', it.ttdNama || 'HRD Yayasan LTI');
+    setV('srTtdJabatan', it.ttdJabatan || 'Bagian HRD & Administrasi');
+    setV('srPdfLink', it.pdfLink);
+  }
+
+  function renderAll_() {
+    var drafts = _items.filter(function(x) { return x.status === 'Draft'; });
+    var reviews = _items.filter(function(x) { return x.status === 'Menunggu Review'; });
+    var ready = _items.filter(function(x) { return x.status === 'Siap Terbit'; });
+    var pub = _items.filter(function(x) { return x.status === 'Diterbitkan' || x.status === 'Diarsipkan'; });
+
+    var br = document.getElementById('srBadgeRev');
+    var bp = document.getElementById('srBadgeReady');
+    var bt = document.getElementById('srBadgeTotal');
+    if (br) br.textContent = reviews.length;
+    if (bp) bp.textContent = ready.length;
+    if (bt) bt.textContent = _items.length;
+
+    ['buat','review','terbit'].forEach(function(k) {
+      var btn = document.getElementById('srSubBtn_' + k);
+      var pane = document.getElementById('srSubPane_' + k);
+      if (btn) btn.className = (k === _subTab)
+        ? 'px-3.5 py-2 text-xs font-bold border-b-2 border-[#0f3d3e] text-[#0f3d3e] bg-white flex items-center gap-1.5'
+        : 'px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5';
+      if (pane) pane.classList.toggle('hidden', k !== _subTab);
+    });
+
+    var db = document.getElementById('srDraftBody');
+    if (db) {
+      db.innerHTML = drafts.length ? drafts.map(function(it) {
+        var id = escapeHtml(it.id);
+        return '<tr class="hover:bg-slate-50"><td class="px-3 py-2 font-mono text-[11px] font-semibold text-teal-800 whitespace-nowrap">' + escapeHtml(it.nomor || '-') + '</td>' +
+          '<td class="px-3 py-2"><div class="font-semibold text-slate-800">' + escapeHtml(it.namaPenerima || '-') + ' • ' + escapeHtml(it.jenisSurat || '') + '</div><div class="text-[11px] text-slate-500">' + (it.nominal ? ('Nominal: <strong>' + escapeHtml(it.nominal) + '</strong>') : '') + '</div></td>' +
+          '<td class="px-3 py-2 text-right whitespace-nowrap space-x-1">' +
+            '<button type="button" onclick="window.__srEdit_(\'' + id + '\')" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-[11px] font-semibold">Edit Lengkap</button>' +
+            '<button type="button" onclick="window.__srStatus_(\'' + id + '\',\'Menunggu Review\')" class="px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">Kirim Review</button>' +
+            '<button type="button" onclick="window.__srDel_(\'' + id + '\')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">Hapus</button>' +
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="3" class="px-4 py-4 text-center text-slate-400 text-xs">Belum ada draft surat resmi.</td></tr>';
+    }
+
+    var rb = document.getElementById('srReviewBody');
+    if (rb) {
+      rb.innerHTML = reviews.length ? reviews.map(function(it) {
+        var id = escapeHtml(it.id);
+        return '<tr class="hover:bg-amber-50/40"><td class="px-3 py-2.5 font-mono text-[11px] font-semibold text-teal-800 whitespace-nowrap">' + escapeHtml(it.nomor || '-') + '</td>' +
+          '<td class="px-3 py-2.5"><div class="font-semibold text-slate-800">' + escapeHtml(it.namaPenerima || '-') + ' — ' + escapeHtml(it.jenisSurat || '') + '</div><div class="text-[11px] text-slate-600">' + (it.nominal ? ('Gaji/Nilai: <strong class="text-emerald-800">' + escapeHtml(it.nominal) + '</strong>') : '') + (it.tunjangan ? (' • Tunjangan: ' + escapeHtml(it.tunjangan)) : '') + (it.durasi ? (' • ' + escapeHtml(it.durasi)) : '') + '</div></td>' +
+          '<td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">' +
+            '<button type="button" onclick="window.__srEdit_(\'' + id + '\')" class="px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-bold">Edit Lengkap</button>' +
+            '<button type="button" onclick="window.__srPreviewId_(\'' + id + '\')" class="px-2 py-1 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold">Pratinjau</button>' +
+            '<button type="button" onclick="window.__srAcc_(\'' + id + '\')" class="px-2.5 py-1 rounded bg-[#0f3d3e] hover:bg-teal-800 text-white text-[11px] font-bold">ACC → Penerbitan</button>' +
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="3" class="px-4 py-6 text-center text-slate-400 text-xs">Tidak ada surat resmi yang menunggu review.</td></tr>';
+    }
+
+    var rl = document.getElementById('srReadyList');
+    if (rl) {
+      rl.innerHTML = ready.length ? ready.map(function(it) {
+        var id = escapeHtml(it.id);
+        return '<div class="border border-slate-200 rounded-xl p-3 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">' +
+          '<div><div class="font-mono text-[11px] font-bold text-teal-800">' + escapeHtml(it.nomor) + '</div><div class="font-bold text-sm text-slate-800">' + escapeHtml(it.namaPenerima) + ' — ' + escapeHtml(it.jenisSurat) + '</div><div class="text-[11px] text-slate-600">' + (it.nominal ? ('Nominal: <strong>' + escapeHtml(it.nominal) + '</strong> • ') : '') + 'ACC oleh: ' + escapeHtml(it.disetujuiOleh || 'HRD') + '</div></div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            '<button type="button" onclick="window.__srPublish_(\'' + id + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Terbitkan Sekarang</button>' +
+            '<button type="button" onclick="window.__srPreviewId_(\'' + id + '\')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold">Pratinjau / PDF</button>' +
+            '<button type="button" onclick="window.__srUploadPdf_(\'' + id + '\')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold">' + (safeUrl_(it.pdfLink) ? 'Ganti PDF' : 'Upload PDF') + '</button>' +
+          '</div></div>';
+      }).join('') : '<div class="py-5 text-center text-slate-400 text-xs">Belum ada surat resmi yang di-ACC untuk diterbitkan.</div>';
+    }
+
+    var pb = document.getElementById('srPubBody');
+    if (pb) {
+      pb.innerHTML = pub.length ? pub.map(function(it) {
+        var id = escapeHtml(it.id);
+        var pdf = safeUrl_(it.pdfLink);
+        return '<tr class="hover:bg-slate-50"><td class="px-3 py-2 font-mono text-[11px] font-semibold text-teal-800 whitespace-nowrap">' + escapeHtml(it.nomor || '-') + '</td>' +
+          '<td class="px-3 py-2"><div class="font-semibold text-slate-800">' + escapeHtml(it.namaPenerima || '-') + ' — ' + escapeHtml(it.jenisSurat || '') + '</div><div class="text-[11px] text-slate-500">' + (it.nominal ? escapeHtml(it.nominal) + ' • ' : '') + (pdf ? '<a href="' + escapeHtml(pdf) + '" target="_blank" rel="noopener noreferrer" class="text-teal-700 underline">Buka PDF</a>' : 'PDF belum diunggah') + '</div></td>' +
+          '<td class="px-3 py-2 whitespace-nowrap">' + statusBadge_(it.status) + '</td>' +
+          '<td class="px-3 py-2 text-right whitespace-nowrap space-x-1">' +
+            '<button type="button" onclick="window.__srPreviewId_(\'' + id + '\')" class="px-2 py-1 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold">Pratinjau / PDF</button>' +
+            '<button type="button" onclick="window.__srUploadPdf_(\'' + id + '\')" class="px-2 py-1 rounded bg-violet-50 text-violet-800 border border-violet-200 text-[11px] font-semibold">' + (pdf ? 'Ganti PDF' : 'Upload PDF') + '</button>' +
+            '<button type="button" onclick="window.__srDel_(\'' + id + '\')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">Hapus</button>' +
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400 text-xs">Belum ada surat resmi diterbitkan.</td></tr>';
+    }
+  }
+
+  function compressImg_(file, maxW) {
+    return new Promise(function(resolve, reject) {
+      var r = new FileReader();
+      r.onload = function() {
+        var img = new Image();
+        img.onload = function() {
+          var scale = Math.min(1, maxW / img.width);
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/png'));
+        };
+        img.onerror = reject;
+        img.src = r.result;
+      };
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  function bindPdfInput_() {
+    var inp = document.getElementById('srPdfFileInput');
+    if (!inp || inp.dataset.bound) return;
+    inp.dataset.bound = '1';
+    inp.addEventListener('change', async function() {
+      var file = inp.files && inp.files[0];
+      var id = _pendingUploadId;
+      inp.value = '';
+      if (!file || !id) return;
+      var it = _items.find(function(x) { return x.id === id; });
+      if (!it) return;
+      if (typeof showToast === 'function') showToast('Mengunggah PDF Surat Resmi ke Google Drive...');
+      try {
+        var b64 = await new Promise(function(resolve, reject) {
+          var r = new FileReader();
+          r.onload = function() { resolve(String(r.result || '')); };
+          r.onerror = reject;
+          r.readAsDataURL(file);
+        });
+        var fileName = (it.nomor || 'Surat_Resmi').replace(/[\/\\:*?"<>|]+/g, '_') + ' - ' + (it.namaPenerima || 'Dokumen').replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
+        var res = await fetch(getGasUrl_(), {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'upload_pdf',
+            folderId: SR_FOLDER_ID,
+            verifyCode: verifyCode_(it),
+            id: it.id,
+            nomor: it.nomor,
+            judul: it.jenisSurat + ' - ' + it.namaPenerima,
+            namaPenerima: it.namaPenerima || '',
+            disetujuiOleh: it.disetujuiOleh || 'HRD',
+            waktuTerbit: it.waktuTerbit || nowStr_(),
+            status: it.status || 'Diterbitkan',
+            asetResmi: (loadCfg_().ttdUrl && loadCfg_().stampUrl) ? 'TTD & STAMP' : (loadCfg_().stampUrl ? 'STAMP' : (loadCfg_().ttdUrl ? 'TTD' : 'ELEKTRONIK')),
+            fileName: fileName,
+            mimeType: 'application/pdf',
+            base64: b64
+          })
+        });
+        var data = JSON.parse(await res.text());
+        if (!data || !data.ok || !data.pdfLink) throw new Error((data && data.error) || 'Upload gagal');
+        it.pdfLink = data.pdfLink;
+        it.waktuSimpan = nowStr_();
+        saveLocal_(_items);
+        renderAll_();
+        await saveFb_(it);
+        if (typeof showToast === 'function') showToast('PDF Surat Resmi tersimpan di Drive & QR Code aktif!');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('Upload gagal: ' + (err && err.message ? err.message : err) + ' — pastikan Code.gs v112 sudah di-Deploy (Versi baru).');
+      }
+    });
+  }
+
+  window.__mountSrWorkflow_ = function() {
+    var host = document.getElementById('ltiSrWorkflowContainer');
+    if (!host) return;
+    _items = loadLocal_();
+    var today = new Date().toISOString().slice(0, 10);
+    var cfg = loadCfg_();
+    host.innerHTML =
+      '<div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">' +
+        '<div class="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-[#0f3d3e] to-[#1e3a5f] text-white flex flex-wrap items-center justify-between gap-2">' +
+          '<div>' +
+            '<div class="font-bold text-sm">Alur Ringkas Surat Resmi (Evaluasi &amp; Kontrak)</div>' +
+            '<div class="text-[11px] text-teal-100/90">Buat → Review Edit Penuh (Nominal Gaji &amp; Isi) → Terbit (TTD + Stempel + QR Arsip PDF)</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<a href="' + SR_FOLDER_URL + '" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-semibold">Folder Arsip PDF</a>' +
+            '<button type="button" onclick="window.__srToggleCfg_()" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-semibold">Atur TTD &amp; Stempel</button>' +
+            '<span class="px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-semibold">Total: <span id="srBadgeTotal">0</span></span>' +
+          '</div>' +
+        '</div>' +
+        '<div id="srCfgBox" class="hidden px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs flex flex-wrap items-center gap-4">' +
+          '<label class="flex items-center gap-2 font-semibold text-slate-700">TTD (PNG): <input type="file" id="srTtdFile" accept="image/*" class="text-[11px]"> ' + (cfg.ttdUrl ? '<span class="text-emerald-700">✓ Tersimpan</span>' : '') + '</label>' +
+          '<label class="flex items-center gap-2 font-semibold text-slate-700">Stempel (PNG): <input type="file" id="srStampFile" accept="image/*" class="text-[11px]"> ' + (cfg.stampUrl ? '<span class="text-emerald-700">✓ Tersimpan</span>' : '') + '</label>' +
+          '<span class="text-[11px] text-slate-500">Hanya tampil setelah status ACC (Siap Terbit / Diterbitkan).</span>' +
+        '</div>' +
+        '<div class="bg-slate-50 border-b border-slate-200 flex items-center overflow-x-auto px-2">' +
+          '<button id="srSubBtn_buat" type="button" onclick="window.__srTab_(\'buat\')">1. Buat / Draft</button>' +
+          '<button id="srSubBtn_review" type="button" onclick="window.__srTab_(\'review\')">2. Review Edit Penuh <span id="srBadgeRev" class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">0</span></button>' +
+          '<button id="srSubBtn_terbit" type="button" onclick="window.__srTab_(\'terbit\')">3. Penerbitan &amp; Arsip <span id="srBadgeReady" class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">0</span></button>' +
+        '</div>' +
+        '<input id="srPdfFileInput" type="file" accept="application/pdf" class="hidden">' +
+        '<div id="srSubPane_buat" class="p-4 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="text-[11px] text-slate-500">Isi langsung di sini atau tarik dari form generator evaluasi di bawah:</span>' +
+            '<button type="button" onclick="window.__srPullFromEvalForm_()" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold">Tarik Isian dari Form Bawah</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Nomor Surat (Indeks Utama)</label><input id="srNomor" type="text" placeholder="Contoh: 110/PKS-HR.LTI/XII/2026" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Tanggal Surat</label><input id="srTanggal" type="date" value="' + today + '" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Jenis Surat</label><select id="srJenis" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"><option>Kontrak Kerja / PKWT</option><option>Perjanjian Kerja (PKS)</option><option>Surat Peringatan (SP)</option><option>Surat Pembinaan</option><option>Surat Teguran</option><option>Surat Penghargaan</option><option>Surat Keputusan / Keterangan</option></select></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Nama Karyawan / Penerima</label><input id="srNama" type="text" placeholder="Nama lengkap penerima" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Jabatan / Posisi</label><input id="srJabatan" type="text" placeholder="Jabatan / divisi" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Durasi / Masa Berlaku</label><input id="srDurasi" type="text" placeholder="Contoh: 12 Bulan (Jan–Des 2027)" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+            '<div><label class="block font-semibold text-emerald-800 mb-1">Nominal Gaji / Nilai Kontrak</label><input id="srNominal" type="text" placeholder="Contoh: Rp 4.500.000 / bulan" class="w-full px-3 py-2 rounded-lg border border-emerald-400 bg-emerald-50/40 font-semibold"></div>' +
+            '<div><label class="block font-semibold text-emerald-800 mb-1">Tunjangan / Fasilitas</label><input id="srTunjangan" type="text" placeholder="Contoh: Tunjangan transport & makan" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30"></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Link PDF Drive (Opsional)</label><input id="srPdfLink" type="url" placeholder="Otomatis terisi saat Upload PDF" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+            '<div class="md:col-span-3"><label class="block font-semibold text-slate-600 mb-1">Isi Surat / Klausul Lengkap (Bisa Diedit Bebas)</label><textarea id="srIsi" rows="4" placeholder="Tulis isi surat atau tarik otomatis dari form evaluasi di bawah..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea></div>' +
+            '<div><label class="block font-semibold text-slate-600 mb-1">Penanda Tangan</label><input id="srTtdNama" type="text" value="HRD Yayasan LTI" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+            '<div class="md:col-span-2"><label class="block font-semibold text-slate-600 mb-1">Jabatan Penanda Tangan</label><input id="srTtdJabatan" type="text" value="Bagian HRD &amp; Administrasi" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" onclick="window.__srSave_(\'Menunggu Review\')" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">Kirim ke Review</button>' +
+            '<button type="button" onclick="window.__srSave_(\'Draft\')" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">Simpan Draft</button>' +
+            '<button type="button" onclick="window.__srPreviewNow_()" class="px-3.5 py-2 rounded-lg bg-teal-50 text-teal-900 border border-teal-200 text-xs font-semibold">Pratinjau / PDF</button>' +
+          '</div>' +
+          '<div class="border border-slate-200 rounded-lg overflow-x-auto"><table class="w-full text-xs text-left"><tbody id="srDraftBody" class="divide-y divide-slate-100"></tbody></table></div>' +
+        '</div>' +
+        '<div id="srSubPane_review" class="hidden overflow-x-auto">' +
+          '<div class="px-4 py-2 bg-amber-50/70 border-b border-amber-200 text-[11px] text-amber-900">Klik <strong>Edit Lengkap</strong> untuk mengubah <strong>nominal gaji, tunjangan, durasi, maupun isi surat</strong> sebelum klik <strong>ACC → Penerbitan</strong>.</div>' +
+          '<table class="w-full text-xs text-left"><thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold"><tr><th class="px-3 py-2">Nomor</th><th class="px-3 py-2">Penerima &amp; Nominal</th><th class="px-3 py-2 text-right">Aksi</th></tr></thead><tbody id="srReviewBody" class="divide-y divide-slate-100"></tbody></table>' +
+        '</div>' +
+        '<div id="srSubPane_terbit" class="hidden p-4 space-y-4">' +
+          '<div><div class="text-xs font-bold text-slate-700 mb-2">Siap Terbit (TTD + Stempel + QR Terbuka)</div><div id="srReadyList" class="space-y-2"></div></div>' +
+          '<div class="border border-slate-200 rounded-lg overflow-x-auto"><div class="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700">Arsip Diterbitkan / Diarsipkan</div><table class="w-full text-xs text-left"><tbody id="srPubBody" class="divide-y divide-slate-100"></tbody></table></div>' +
+        '</div>' +
+      '</div>';
+
+    var ttdInp = document.getElementById('srTtdFile');
+    var stpInp = document.getElementById('srStampFile');
+    if (ttdInp) ttdInp.addEventListener('change', async function() {
+      if (!ttdInp.files[0]) return;
+      var c = loadCfg_(); c.ttdUrl = await compressImg_(ttdInp.files[0], 320); saveCfg_(c); await saveCfgFb_(c);
+      if (typeof showToast === 'function') showToast('Tanda tangan resmi tersimpan!');
+    });
+    if (stpInp) stpInp.addEventListener('change', async function() {
+      if (!stpInp.files[0]) return;
+      var c = loadCfg_(); c.stampUrl = await compressImg_(stpInp.files[0], 260); saveCfg_(c); await saveCfgFb_(c);
+      if (typeof showToast === 'function') showToast('Stempel resmi tersimpan!');
+    });
+
+    bindPdfInput_();
+    renderAll_();
+    syncFirebase_();
+  };
+
+  window.__srTab_ = function(t) { _subTab = t; renderAll_(); };
+  window.__srToggleCfg_ = function() { var b = document.getElementById('srCfgBox'); if (b) b.classList.toggle('hidden'); };
+  window.__srPullFromEvalForm_ = function() {
+    var g = function(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    fillForm_({
+      nomor: g('letterNumberInput'),
+      tanggal: g('letterDateInput') || new Date().toISOString().slice(0, 10),
+      jenisSurat: 'Kontrak Kerja / PKWT',
+      namaPenerima: g('contractPartnerInput'),
+      jabatanPenerima: g('contractPartnerRoleInput'),
+      nominal: g('contractValueInput'),
+      durasi: g('contractDurationCustomInput') || g('contractDurationSelect'),
+      isiSurat: g('contractCustomBodyInput') || g('contractScopeInput'),
+      ttdNama: 'HRD Yayasan LTI',
+      ttdJabatan: 'Bagian HRD & Administrasi'
+    });
+    if (typeof showToast === 'function') showToast('Isian ditarik dari form Evaluasi di bawah! Silakan review & edit.');
+  };
+  window.__srSave_ = async function(status) {
+    var it = readForm_();
+    if (!it.namaPenerima) { if (typeof showToast === 'function') showToast('Isi nama karyawan / penerima terlebih dahulu.'); return; }
+    var ex = it.nomor ? _items.find(function(x) { return x.nomor === it.nomor; }) : null;
+    var rec = Object.assign({
+      id: ex ? ex.id : ('sr_' + Date.now()),
+      createdAt: ex ? ex.createdAt : Date.now(),
+      disetujuiOleh: ex ? (ex.disetujuiOleh || '') : '',
+      waktuTerbit: ex ? (ex.waktuTerbit || '') : ''
+    }, it, { status: status || 'Menunggu Review', waktuSimpan: nowStr_() });
+    var idx = _items.findIndex(function(x) { return x.id === rec.id; });
+    if (idx !== -1) _items[idx] = rec; else _items.unshift(rec);
+    saveLocal_(_items);
+    if (rec.status === 'Menunggu Review') _subTab = 'review';
+    renderAll_();
+    await saveFb_(rec);
+    if (typeof showToast === 'function') showToast('Surat ' + (rec.nomor || rec.namaPenerima) + ' → ' + rec.status);
+  };
+  window.__srEdit_ = function(id) {
+    var it = _items.find(function(x) { return x.id === id; });
+    if (!it) return;
+    _subTab = 'buat'; renderAll_(); fillForm_(it);
+    var host = document.getElementById('ltiSrWorkflowContainer');
+    if (host) host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  window.__srStatus_ = async function(id, st) {
+    var it = _items.find(function(x) { return x.id === id; });
+    if (!it) return;
+    it.status = st; it.waktuSimpan = nowStr_();
+    saveLocal_(_items); renderAll_(); await saveFb_(it);
+  };
+  window.__srAcc_ = async function(id) {
+    var it = _items.find(function(x) { return x.id === id; });
+    if (!it) return;
+    it.status = 'Siap Terbit'; it.disetujuiOleh = getReviewerName_(); it.waktuSimpan = nowStr_();
+    saveLocal_(_items); _subTab = 'terbit'; renderAll_(); await saveFb_(it); syncVerifyRecord_(it);
+    if (typeof showToast === 'function') showToast('Di-ACC! Tanda tangan, stempel & QR kini terbuka.');
+  };
+  window.__srPublish_ = async function(id) {
+    var it = _items.find(function(x) { return x.id === id; });
+    if (!it) return;
+    it.status = 'Diterbitkan'; it.waktuTerbit = nowStr_();
+    saveLocal_(_items); renderAll_(); await saveFb_(it); syncVerifyRecord_(it);
+    if (typeof showToast === 'function') showToast('Surat resmi diterbitkan & kartu verifikasi aktif!');
+  };
+  window.__srPreviewNow_ = function() { openPreview_(Object.assign({ status: 'Draft' }, readForm_())); };
+  window.__srPreviewId_ = function(id) { var it = _items.find(function(x) { return x.id === id; }); if (it) openPreview_(it); };
+  window.__srUploadPdf_ = function(id) { _pendingUploadId = id; bindPdfInput_(); var i = document.getElementById('srPdfFileInput'); if (i) i.click(); };
+  window.__srDel_ = async function(id) {
+    if (!confirm('Hapus surat resmi ini dari alur kerja?')) return;
+    _items = _items.filter(function(x) { return x.id !== id; });
+    saveLocal_(_items); renderAll_(); await removeFb_(id);
+  };
+
+  if (typeof renderEvaluasi === 'function' && !renderEvaluasi._srWrapped) {
+    var _origEval = renderEvaluasi;
+    renderEvaluasi = function(el) {
+      _origEval(el);
+      if (el && !document.getElementById('ltiSrWorkflowContainer')) {
+        var wrap = document.createElement('div');
+        wrap.id = 'ltiSrWorkflowContainer';
+        wrap.className = 'mb-4';
+        el.insertBefore(wrap, el.firstChild);
+      }
+      if (typeof window.__mountSrWorkflow_ === 'function') window.__mountSrWorkflow_();
+    };
+    renderEvaluasi._srWrapped = true;
+  }
+})();
+</script>
+<!-- LTI_SR_WORKFLOW_END -->
 </body>
 </html>
