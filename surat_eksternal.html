@@ -1897,9 +1897,8 @@
               <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${r.pembuat ? escapeHtml(r.pembuat) : '<span class="text-rose-400 italic">kosong</span>'}</td>
               <td class="py-3 px-4 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1">
-                  <button data-upload-pdf="${r.id}" type="button" title="Upload PDF bertanda tangan (2 pihak)" class="p-1.5 rounded-lg text-sky-700 hover:bg-sky-50 transition">
-                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                  </button>
+                  ${r.linkSurat ? `<a href="${escapeHtml(r.linkSurat)}" target="_blank" rel="noopener noreferrer" title="Buka PDF di Drive" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">Buka PDF</a>` : ''}
+                  <button data-upload-pdf="${r.id}" type="button" title="${r.linkSurat ? 'Ganti file PDF di Drive' : 'Upload PDF ke Drive'}" class="px-2 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold whitespace-nowrap transition">${r.linkSurat ? 'Ganti PDF' : 'Upload PDF'}</button>
                   <button data-draft="${r.id}" type="button" title="Buka di Generator Draf" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition">
                     <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                   </button>
