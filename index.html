@@ -7148,6 +7148,13 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
    () => {
     const next = loadSuratRecords().filter(r => r.id !== id);
     saveSuratRecords(next);
+    try {
+     const _nLow = String(rec.nomor || '').trim().toLowerCase();
+     if (_nLow && typeof loadSuratBodyCache_ === 'function' && typeof SURAT_BODY_CACHE_KEY !== 'undefined') {
+      const _cache = loadSuratBodyCache_() || {};
+      if (_cache[_nLow]) { delete _cache[_nLow]; localStorage.setItem(SURAT_BODY_CACHE_KEY, JSON.stringify(_cache)); }
+     }
+    } catch (_ec) {}
     if (isValidGasUrl(state.gasSuratUrl)) {
      postToGAS({ action: 'delete', id }, { silent: true });
     }
@@ -9703,6 +9710,146 @@ function applyCustomSuratOverride_(key, defObj) {
   } catch (e) {}
   return getEksternalKopHtml_();
  }
+ window.__removeFromAgendaSdm_ = function(nomor, reasonLabel) {
+  try {
+   const nomorRaw = String(nomor || '').trim();
+   const nomorLow = nomorRaw.toLowerCase();
+   if (!nomorLow || typeof loadSuratRecords !== 'function' || typeof saveSuratRecords !== 'function') return 0;
+   const allRecs = loadSuratRecords() || [];
+   const matched = allRecs.filter(r => r && String(r.nomor || '').trim().toLowerCase() === nomorLow);
+   if (matched.length > 0) {
+    const next = allRecs.filter(r => !r || String(r.nomor || '').trim().toLowerCase() !== nomorLow);
+    saveSuratRecords(next);
+    matched.forEach(m => {
+     if (typeof isValidGasUrl === 'function' && isValidGasUrl(state.gasSuratUrl) && m.id && typeof postToGAS === 'function') {
+      postToGAS({ action: 'delete', id: m.id }, { silent: true });
+     }
+    });
+   }
+   try {
+    if (typeof loadSuratBodyCache_ === 'function' && typeof SURAT_BODY_CACHE_KEY !== 'undefined') {
+     const cache = loadSuratBodyCache_() || {};
+     if (cache[nomorLow]) {
+      delete cache[nomorLow];
+      localStorage.setItem(SURAT_BODY_CACHE_KEY, JSON.stringify(cache));
+     }
+    }
+   } catch (_ec) {}
+   if (matched.length > 0) {
+    if (typeof logAdminActivity === 'function') {
+     logAdminActivity('Surat', 'Hapus otomatis Agenda SDM', `Surat No. ${nomorRaw} ikut terhapus (${reasonLabel || 'jalur asal'}).`);
+    }
+    if (typeof showToast === 'function') {
+     showToast(`Agenda Surat SDM: ${nomorRaw} ikut terhapus.`);
+    }
+   }
+   return matched.length;
+  } catch (e) {
+   return 0;
+  }
+ };
+
+ window.__pushToAgendaSdm_ = function(meta) {
+  try {
+   if (!meta || typeof loadSuratRecords !== 'function' || typeof saveSuratRecords !== 'function') return null;
+   const nomor = String(meta.nomor || '').trim();
+   if (!nomor) return null;
+   const records = loadSuratRecords() || [];
+   const nLow = nomor.toLowerCase();
+   const existsIdx = records.findIndex(r => String(r && r.nomor || '').trim().toLowerCase() === nLow);
+   const todayIso = new Date().toISOString().slice(0, 10);
+   const tgl = String(meta.tanggalSurat || todayIso).slice(0, 10);
+   const isiSuratTxt = String(meta.isiSurat || '').trim();
+   const isiSuratHtmlStr = String(meta.isiSuratHtml || '').trim();
+   const srcTag = String(meta.source || 'pbl').trim();
+   const sumberVal = String(meta.sumber || (srcTag === 'evaluasi' || srcTag === 'pembinaan' ? 'evaluasi' : 'eksternal')).trim();
+   if (isiSuratTxt || isiSuratHtmlStr) {
+    saveSuratBodyCache_(nomor, { isiSurat: isiSuratTxt, isiSuratHtml: isiSuratHtmlStr, source: srcTag });
+   }
+   const issuer = (typeof getCurrentSuratIssuer === 'function') ? getCurrentSuratIssuer() : { name: 'HRD LTI', role: 'Administrator HRD' };
+   const noteParts = [];
+   if (meta.keterangan) noteParts.push(String(meta.keterangan));
+   if (meta.pdfLink) noteParts.push('PDF: ' + String(meta.pdfLink));
+   const savedItem = existsIdx >= 0
+    ? Object.assign({}, records[existsIdx], {
+       jenis: 'Keluar',
+       nomor,
+       tanggalSurat: tgl,
+       pihak: String(meta.pihak || records[existsIdx].pihak || 'Seluruh Staf Yayasan LTI').trim(),
+       perihal: String(meta.perihal || records[existsIdx].perihal || 'Surat Resmi Yayasan LTI').trim(),
+       sifat: String(meta.sifat || records[existsIdx].sifat || 'Resmi').trim(),
+       source: srcTag,
+       sumber: sumberVal,
+       status: 'Terkirim',
+       keterangan: noteParts.join(' | ') || records[existsIdx].keterangan || '',
+       linkSurat: String(meta.pdfLink || records[existsIdx].linkSurat || '').trim(),
+       isiSurat: isiSuratTxt || records[existsIdx].isiSurat || '',
+       isiSuratHtml: isiSuratHtmlStr || records[existsIdx].isiSuratHtml || ''
+      })
+    : {
+       id: 'srt-' + srcTag + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+       jenis: 'Keluar',
+       nomor,
+       tanggalSurat: tgl,
+       tanggalTerima: tgl,
+       pihak: String(meta.pihak || 'Seluruh Staf Yayasan LTI').trim(),
+       perihal: String(meta.perihal || 'Surat Resmi Yayasan LTI').trim(),
+       sifat: String(meta.sifat || 'Resmi').trim(),
+       disposisi: 'Divisi Sumber Daya Manusia (HRD)',
+       status: 'Terkirim',
+       keterangan: noteParts.join(' | '),
+       source: srcTag,
+       sumber: sumberVal,
+       linkSurat: String(meta.pdfLink || '').trim(),
+       isiSurat: isiSuratTxt,
+       isiSuratHtml: isiSuratHtmlStr,
+       dikeluarkanOleh: issuer.name,
+       dikeluarkanOlehRole: issuer.role
+      };
+   if (existsIdx >= 0) records[existsIdx] = savedItem;
+   else records.unshift(savedItem);
+   saveSuratRecords(records);
+   if (typeof isValidGasUrl === 'function' && isValidGasUrl(state.gasSuratUrl) && typeof postToGAS === 'function') {
+    postToGAS({ action: 'upsert', record: savedItem }, { silent: true });
+   }
+   return savedItem;
+  } catch (e) {
+   return null;
+  }
+ };
+
+ function _buildPblAgendaHtml_(it) {
+  const isEvent = String(it.kategori || '').toUpperCase() === 'PBA';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rows = [];
+  if (isEvent) {
+   if (it.mulai) rows.push(['Tanggal Acara', it.mulai + (it.selesai && it.selesai !== it.mulai ? ' s.d. ' + it.selesai : '')]);
+   if (it.waktuAcara) rows.push(['Waktu', it.waktuAcara]);
+   if (it.lokasiAcara) rows.push(['Lokasi / Dresscode', it.lokasiAcara]);
+  } else {
+   if (it.mulai) rows.push(['Mulai Libur', it.mulai]);
+   if (it.selesai) rows.push(['Selesai Libur', it.selesai]);
+   if (it.masuk) rows.push(['Kembali Masuk', it.masuk]);
+  }
+  const tableHtml = rows.map(r => '<tr><td style="padding:5px 8px;font-weight:600;width:155px;vertical-align:top;">' + esc(r[0]) + '</td><td style="padding:5px 4px;width:12px;vertical-align:top;">:</td><td style="padding:5px 8px;vertical-align:top;">' + esc(r[1]) + '</td></tr>').join('');
+  return '<div style="font-size:12pt;line-height:1.6;color:#0f172a;padding:0 18mm;">'
+   + '<div style="text-align:center;margin-bottom:14px;">'
+   + '<div style="font-weight:800;font-size:13.5pt;text-decoration:underline;letter-spacing:0.4px;">' + esc(isEvent ? 'PEMBERITAHUAN ACARA INTERNAL' : 'PEMBERITAHUAN LIBUR YAYASAN LTI') + '</div>'
+   + '<div style="font-size:10.5pt;color:#475569;margin-top:3px;">Nomor: ' + esc(it.nomor || '-') + '</div>'
+   + '</div>'
+   + '<p style="margin:0 0 10px;"><em>Assalamu\'alaikum warahmatullahi wabarakatuh,</em></p>'
+   + '<p style="margin:0 0 10px;text-align:justify;">Dengan hormat, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menyampaikan pemberitahuan kepada <strong>' + esc(it.sasaran || 'Seluruh Staf Yayasan LTI') + '</strong> perihal <strong>' + esc(it.judul || '-') + '</strong> dengan rincian sebagai berikut:</p>'
+   + (tableHtml ? '<table style="width:100%;border-collapse:collapse;margin:8px 0 12px 0;font-size:11.5pt;">' + tableHtml + '</table>' : '')
+   + (it.catatan ? '<p style="margin:0 0 10px;text-align:justify;"><strong>Catatan:</strong> ' + esc(it.catatan) + '</p>' : '')
+   + '<p style="margin:14px 0 10px;text-align:justify;">Demikian pemberitahuan ini kami sampaikan untuk diperhatikan dan dilaksanakan bersama. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.</p>'
+   + '<p style="margin:0 0 18px;"><em>Wassalamu\'alaikum warahmatullahi wabarakatuh.</em></p>'
+   + '<div style="margin-top:16px;text-align:right;font-size:11pt;">'
+   + '<div>Bandung, ' + esc(String(it.waktuTerbit || new Date().toISOString()).slice(0, 10)) + '</div>'
+   + '<div style="font-weight:700;margin-top:2px;">Manajemen / HRD Yayasan LTI</div>'
+   + (it.disetujuiOleh ? '<div style="margin-top:18px;font-weight:700;text-decoration:underline;">' + esc(it.disetujuiOleh) + '</div>' : '')
+   + '</div></div>';
+ }
+
  function printIndeksSuratExact_(rec) {
   const cached = getSuratBodyCache_(rec.nomor) || {};
   const htmlBody = String(rec.isiSuratHtml || cached.isiSuratHtml || '').trim();
@@ -9722,10 +9869,11 @@ function applyCustomSuratOverride_(key, defObj) {
   const evalLogo = (typeof LTI_LOGO_URI === 'string' && LTI_LOGO_URI.startsWith('data:image'))
    ? `<img src="${LTI_LOGO_URI}" alt="Logo Yayasan LTI" style="height:44px;width:auto;max-width:165px;object-fit:contain;display:block;" />`
    : '';
-  const headerBlock = isEvalPmb
+  const bodyHasOwnKop = /data-has-kop=["']1["']|lti-header-wrap|id=["']officialLetterPaper["']/i.test(htmlBody);
+  const headerBlock = bodyHasOwnKop ? '' : (isEvalPmb
    ? `<div class="lti-header-wrap lti-header-eval" style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #0f3d3e;padding:18px 22mm 12px 22mm;margin-bottom:14px;line-height:1.35;"><div>${evalLogo}</div><div style="text-align:right;font-size:12px;color:#475569;line-height:1.35;"><div style="font-weight:700;color:#0f172a;">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH</div><div>Divisi Sumber Daya Manusia (HRD)</div><div>Bandung, Jawa Barat</div></div></div>`
-   : kop.headerHtml;
-  const footerBlock = isEvalPmb ? '' : kop.footerHtml;
+   : kop.headerHtml);
+  const footerBlock = (bodyHasOwnKop || isEvalPmb) ? '' : kop.footerHtml;
   const innerContent = htmlBody
    ? htmlBody
    : `<div style="white-space:pre-wrap;font-size:11.5px;line-height:1.6;">${escapeHtml(textBody)}</div>`;
@@ -14864,6 +15012,11 @@ function applyCustomSuratOverride_(key, defObj) {
   }
   if (ev.data.type === 'LTI_SYNC_DELETE_SURAT_AGENDA') {
    try {
+    if (typeof window.__removeFromAgendaSdm_ === 'function' && ev.data.nomor) {
+     window.__removeFromAgendaSdm_(ev.data.nomor, 'dihapus dari Surat Eksternal');
+     if (typeof render === 'function' && state.tab === 'surat') render();
+     return;
+    }
     const nomorDel = String(ev.data.nomor || '').trim().toLowerCase();
     if (nomorDel) {
      const allRecs = loadSuratRecords();
@@ -20945,8 +21098,24 @@ async function submitAdminResetPassword(e) {
     var it = _items.find(function(x) { return x.id === id; });
     if (!it) return;
     it.status = newStatus; it.waktuSimpan = formatDateTimeNow_();
+    if (newStatus === 'Diterbitkan' && !it.waktuTerbit) it.waktuTerbit = formatDateTimeNow_();
     saveLocal_(_items); renderAllViews_();
     await saveFirebaseRec_(it); await pushToSheet_({ action: 'save', item: it });
+    if (newStatus === 'Diterbitkan' && typeof window.__pushToAgendaSdm_ === 'function') {
+      window.__pushToAgendaSdm_({
+        nomor: it.nomor,
+        tanggalSurat: String(it.waktuTerbit || it.mulai || new Date().toISOString()).slice(0, 10),
+        pihak: it.sasaran || 'Seluruh Staf Yayasan LTI',
+        perihal: it.judul || (it.kategori === 'PBA' ? 'Pemberitahuan Acara Internal' : 'Pemberitahuan Libur Yayasan LTI'),
+        sifat: 'Pemberitahuan',
+        source: 'pbl',
+        sumber: 'eksternal',
+        pdfLink: it.pdfLink || '',
+        keterangan: 'Kode: ' + (it.kategori || 'PBL') + (it.catatan ? ' | ' + it.catatan : ''),
+        isiSurat: (it.judul || '') + '\n' + (it.mulai || '') + (it.selesai ? ' s.d. ' + it.selesai : '') + (it.catatan ? '\n' + it.catatan : ''),
+        isiSuratHtml: _buildPblAgendaHtml_(it)
+      });
+    }
     if (typeof showToast === 'function') showToast(it.nomor + ' dipindah ke ' + newStatus);
   };
 
@@ -20966,7 +21135,22 @@ async function submitAdminResetPassword(e) {
     it.status = 'Diterbitkan'; it.modeTerbit = 'Manual'; it.waktuTerbit = formatDateTimeNow_();
     saveLocal_(_items); renderAllViews_();
     await saveFirebaseRec_(it); await pushToSheet_({ action: 'save', item: it });
-    if (typeof showToast === 'function') showToast(it.nomor + ' resmi diterbitkan!');
+    if (typeof window.__pushToAgendaSdm_ === 'function') {
+      window.__pushToAgendaSdm_({
+        nomor: it.nomor,
+        tanggalSurat: String(it.waktuTerbit || it.mulai || new Date().toISOString()).slice(0, 10),
+        pihak: it.sasaran || 'Seluruh Staf Yayasan LTI',
+        perihal: it.judul || (it.kategori === 'PBA' ? 'Pemberitahuan Acara Internal' : 'Pemberitahuan Libur Yayasan LTI'),
+        sifat: 'Pemberitahuan',
+        source: 'pbl',
+        sumber: 'eksternal',
+        pdfLink: it.pdfLink || '',
+        keterangan: 'Kode: ' + (it.kategori || 'PBL') + (it.catatan ? ' | ' + it.catatan : ''),
+        isiSurat: (it.judul || '') + '\n' + (it.mulai || '') + (it.selesai ? ' s.d. ' + it.selesai : '') + (it.catatan ? '\n' + it.catatan : ''),
+        isiSuratHtml: _buildPblAgendaHtml_(it)
+      });
+    }
+    if (typeof showToast === 'function') showToast(it.nomor + ' resmi diterbitkan & masuk ke Agenda Surat SDM!');
   };
 
   window.__pblScheduleAuto_ = async function(id) {
@@ -21111,7 +21295,12 @@ async function submitAdminResetPassword(e) {
     _items = _items.filter(function(x) { return x.id !== id; });
     saveLocal_(_items); renderAllViews_();
     await removeFirebaseRec_(id);
-    if (target && target.nomor) await pushToSheet_({ action: 'delete', nomor: target.nomor });
+    if (target && target.nomor) {
+      await pushToSheet_({ action: 'delete', nomor: target.nomor });
+      if (typeof window.__removeFromAgendaSdm_ === 'function') {
+        window.__removeFromAgendaSdm_(target.nomor, 'dihapus dari Pemberitahuan Libur/Acara');
+      }
+    }
     if (typeof showToast === 'function') showToast('Arsip dihapus.');
   };
 })();
@@ -21469,6 +21658,30 @@ window.__openEvalReviewModal_ = function() {
       if (idxExist >= 0) localPbl[idxExist] = entry;
       else localPbl.unshift(entry);
       localStorage.setItem(PBL_STORE_KEY, JSON.stringify(localPbl.slice(0, 300)));
+      if (typeof window.__pushToAgendaSdm_ === 'function') {
+        var cutiHtmlBody = '';
+        try {
+          if (typeof buildSuratCutiHtml === 'function') {
+            var _lg = (typeof LTI_LOGO_URI === 'string' && LTI_LOGO_URI.startsWith('data:image')) ? LTI_LOGO_URI : '';
+            var _pf = (typeof LTI_PARAF_URI === 'string' && LTI_PARAF_URI.startsWith('data:image')) ? LTI_PARAF_URI : '';
+            var _st = (typeof LTI_STAMP_URI === 'string' && LTI_STAMP_URI.startsWith('data:image')) ? LTI_STAMP_URI : '';
+            cutiHtmlBody = '<div data-has-kop="1">' + buildSuratCutiHtml(rec, nomor, _lg, _pf, _st) + '</div>';
+          }
+        } catch (_eC) {}
+        window.__pushToAgendaSdm_({
+          nomor: nomor,
+          tanggalSurat: String(rec.mulai || new Date().toISOString()).slice(0, 10),
+          pihak: (rec.nama || '') + (rec.dept ? ' (' + rec.dept + ')' : ''),
+          perihal: 'Surat Izin Cuti - ' + (rec.nama || ''),
+          sifat: 'Resmi',
+          source: 'cuti',
+          sumber: 'eksternal',
+          pdfLink: linkVal,
+          keterangan: 'Kode: ' + (rec.kode || '-') + ' | ' + (rec.alasan || ''),
+          isiSurat: 'Surat Izin Cuti atas nama ' + (rec.nama || '') + ' (' + (rec.mulai || '') + ' s.d. ' + (rec.selesai || '') + ') - ' + (rec.alasan || ''),
+          isiSuratHtml: cutiHtmlBody
+        });
+      }
     } catch (e) {}
 
     var pblUrl = getPblGasUrl();
@@ -22271,9 +22484,13 @@ window.__openEvalReviewModal_ = function() {
 
   function handleDelete(id, nama) {
     if (!confirm('Hapus pengajuan cuti ' + (nama || id) + '?')) return;
+    var targetCuti = (_items || []).find(function(x) { return x && x.id === id; });
     postAction({ action: 'cuti_delete', id: id })
       .then(function(res) {
         if (res && res.ok) {
+          if (targetCuti && targetCuti.noSurat && typeof window.__removeFromAgendaSdm_ === 'function') {
+            window.__removeFromAgendaSdm_(targetCuti.noSurat, 'dihapus dari Pengajuan Cuti');
+          }
           if (Array.isArray(res.items)) {
             _items = res.items;
             saveCache();
