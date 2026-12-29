@@ -21299,6 +21299,35 @@ window.__openEvalReviewModal_ = function() {
     return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">' + esc(s) + '</span>';
   }
 
+  function parseGasResponse(resp) {
+    return resp.text().then(function(raw) {
+      var trimmed = String(raw || '').trim();
+      var json = null;
+      try { json = JSON.parse(trimmed); } catch (e) {}
+      if (json) {
+        if (!resp.ok && json.ok !== true) {
+          return { ok: false, error: json.error || ('HTTP ' + resp.status) };
+        }
+        return json;
+      }
+      if (/<!doctype html|<html/i.test(trimmed)) {
+        if (/accounts\.google\.com|ServiceLogin|signin/i.test(trimmed)) {
+          return { ok: false, error: 'Akses Web App meminta login Google. Pastikan Deploy → Who has access: Anyone.' };
+        }
+        return { ok: false, error: 'Server membalas HTML, bukan JSON (HTTP ' + resp.status + '). Pastikan Deploy sebagai Web App versi terbaru.' };
+      }
+      return { ok: false, error: 'Respons server bukan JSON valid (HTTP ' + resp.status + ').' };
+    });
+  }
+
+  function friendlyFetchError(err) {
+    var m = err && err.message ? String(err.message) : String(err || 'unknown');
+    if ((err && err.name === 'TypeError') || /failed to fetch|networkerror|load failed/i.test(m)) {
+      return 'Gagal menjangkau server Apps Script (CORS / belum di-Deploy "Anyone" / koneksi terputus).';
+    }
+    return m;
+  }
+
   function fetchList(silent) {
     var url = getGasUrl();
     if (!isValidUrl(url)) {
@@ -21312,8 +21341,12 @@ window.__openEvalReviewModal_ = function() {
     _lastError = '';
     if (!silent) render();
     var sep = url.indexOf('?') >= 0 ? '&' : '?';
-    return fetch(url + sep + 'action=cuti_list&_t=' + Date.now(), { method: 'GET', redirect: 'follow' })
-      .then(function(r) { return r.json(); })
+    return fetch(url + sep + 'action=cuti_list&_t=' + Date.now(), {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store'
+    })
+      .then(parseGasResponse)
       .then(function(res) {
         _loading = false;
         if (res && res.ok) {
@@ -21324,7 +21357,11 @@ window.__openEvalReviewModal_ = function() {
           if (!silent) notify('Data pengajuan cuti diperbarui (' + _items.length + ').');
         } else {
           _syncState = 'error';
-          _lastError = (res && res.error) ? res.error : 'Respon server tidak sesuai.';
+          var errMsg = (res && res.error) ? String(res.error) : 'Respon server tidak sesuai.';
+          if (/aksi tidak dikenali.*cuti_list/i.test(errMsg)) {
+            errMsg = 'Aksi cuti_list belum aktif di Web App. Tempel Code Absensi Cuti V146 ke Apps Script lalu Deploy → Manage deployments → Edit → New version.';
+          }
+          _lastError = errMsg;
           if (!silent) notify('Gagal memuat pengajuan cuti: ' + _lastError);
         }
         render();
@@ -21333,8 +21370,8 @@ window.__openEvalReviewModal_ = function() {
       .catch(function(err) {
         _loading = false;
         _syncState = 'error';
-        _lastError = err && err.message ? err.message : String(err);
-        if (!silent) notify('Koneksi ke server cuti gagal.');
+        _lastError = friendlyFetchError(err);
+        if (!silent) notify('Koneksi ke server cuti gagal: ' + _lastError);
         render();
         return false;
       });
@@ -21348,9 +21385,14 @@ window.__openEvalReviewModal_ = function() {
     return fetch(url, {
       method: 'POST',
       redirect: 'follow',
+      cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
-    }).then(function(r) { return r.json(); });
+    })
+      .then(parseGasResponse)
+      .catch(function(err) {
+        throw new Error(friendlyFetchError(err));
+      });
   }
 
   function openNoteModal(opts) {
@@ -21550,7 +21592,16 @@ window.__openEvalReviewModal_ = function() {
           '<div class="bg-sky-50/70 rounded-lg border border-sky-200/80 px-2.5 py-1.5"><div class="text-[10px] text-sky-700 uppercase">ACC Kadiv</div><div class="text-sm font-bold text-sky-800">' + cntAccKadiv + '</div></div>' +
           '<div class="bg-emerald-50/70 rounded-lg border border-emerald-200/80 px-2.5 py-1.5"><div class="text-[10px] text-emerald-700 uppercase">Disetujui HRD</div><div class="text-sm font-bold text-emerald-800">' + cntApproved + '</div></div>' +
           '<div class="bg-rose-50/70 rounded-lg border border-rose-200/80 px-2.5 py-1.5"><div class="text-[10px] text-rose-700 uppercase">Ditolak</div><div class="text-sm font-bold text-rose-800">' + cntRejected + '</div></div>' +
-        '</div>';
+        '</div>' +
+        (_syncState === 'error'
+          ? '<div class="px-4 py-2.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">' +
+              '<div><strong>Koneksi gagal:</strong> ' + esc(_lastError || 'Tidak dapat terhubung ke server Apps Script.') + '</div>' +
+              '<div class="flex items-center gap-2 shrink-0">' +
+                '<a href="' + esc(getGasUrl() + (getGasUrl().indexOf('?') >= 0 ? '&' : '?') + 'action=cuti_list') + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md bg-white border border-rose-300 text-rose-700 font-semibold hover:bg-rose-100">Tes URL di Tab Baru</a>' +
+                '<button type="button" id="cutiRetryBtn" class="px-2.5 py-1 rounded-md bg-rose-600 text-white font-semibold hover:bg-rose-700">Coba Lagi</button>' +
+              '</div>' +
+            '</div>'
+          : '');
 
     var bodyHtml = '';
     if (_subTab === 'ajukan') {
@@ -21729,6 +21780,8 @@ window.__openEvalReviewModal_ = function() {
     if (tabD) tabD.onclick = function() { _subTab = 'daftar'; render(); };
     if (tabA) tabA.onclick = function() { _subTab = 'ajukan'; render(); };
     if (refBtn) refBtn.onclick = function() { fetchList(false); };
+    var retryBtn = document.getElementById('cutiRetryBtn');
+    if (retryBtn) retryBtn.onclick = function() { fetchList(false); };
 
     if (_subTab === 'ajukan') {
       var form = document.getElementById('cutiForm');
