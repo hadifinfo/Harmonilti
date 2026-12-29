@@ -107,15 +107,7 @@
  pointer-events: none;
  user-select: none;
  }
- canvas {
- position: relative;
- z-index: 2;
- width: 100%;
- height: 100%;
- display: block;
- touch-action: none;
- cursor: crosshair;
- }
+ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
  .consent {
  display: flex;
  align-items: flex-start;
@@ -286,6 +278,7 @@
  var perihal = (params.get('perihal') || '').trim();
  var jenis = (params.get('jenis') || '').trim();
  var refTok = (params.get('ref') || '').trim();
+ var apiUrl = (params.get('api') || DEFAULT_SIG_API_URL).trim();
  var expParam = Number(params.get('exp') || 0);
  function lockTtdPage_(titleMsg) {
    var subBtn = document.getElementById('btnSubmitSig') || document.getElementById('btnSave') || document.querySelector('button[type="submit"]');
@@ -311,7 +304,7 @@
    } catch (_e) {}
  })();
 
- var apiUrl = (params.get('api') || DEFAULT_SIG_API_URL).trim();
+
 
  document.getElementById('metaNomor').textContent = nomor || 'Belum ditentukan';
  document.getElementById('metaNama').textContent = nama || 'Karyawan Yayasan LTI';
@@ -328,58 +321,100 @@
  var lastBlob = null;
  var lastFileName = 'TTD_surat.png';
 
- function resizeCanvas() {
- var rect = padBox.getBoundingClientRect();
- var dpr = Math.max(window.devicePixelRatio || 1, 2);
- canvas.width = Math.max(1, Math.floor(rect.width * dpr));
- canvas.height = Math.max(1, Math.floor(rect.height * dpr));
- ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ function applyInkStyle_() {
  ctx.lineCap = 'round';
  ctx.lineJoin = 'round';
  ctx.strokeStyle = '#0f172a';
- ctx.lineWidth = 2.6;
+ ctx.fillStyle = '#0f172a';
+ ctx.lineWidth = 2.8;
  }
- resizeCanvas();
+
+ var _lastW = 0, _lastH = 0;
+ function resizeCanvas(preserveInk) {
+ var rect = padBox.getBoundingClientRect();
+ var w = Math.max(260, Math.floor(rect.width || padBox.clientWidth || 320));
+ var h = Math.max(180, Math.floor(rect.height || padBox.clientHeight || 230));
+ if (preserveInk && _lastW === w && _lastH === h) {
+ applyInkStyle_();
+ return;
+ }
+ var snap = null;
+ if (preserveInk && hasInk && canvas.width > 0 && canvas.height > 0) {
+ try { snap = canvas.toDataURL('image/png'); } catch (_e) {}
+ }
+ var dpr = Math.max(window.devicePixelRatio || 1, 2);
+ canvas.width = Math.max(1, Math.floor(w * dpr));
+ canvas.height = Math.max(1, Math.floor(h * dpr));
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ applyInkStyle_();
+ _lastW = w;
+ _lastH = h;
+ if (snap) {
+ var img = new Image();
+ img.onload = function() { try { ctx.drawImage(img, 0, 0, w, h); } catch (_e) {} };
+ img.src = snap;
+ }
+ }
+ resizeCanvas(false);
+ setTimeout(function() { resizeCanvas(true); }, 120);
+ window.addEventListener('resize', function() { resizeCanvas(true); });
 
  function getPos(ev) {
  var rect = canvas.getBoundingClientRect();
- var cx = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
- var cy = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
+ var src = (ev.touches && ev.touches.length) ? ev.touches[0]
+ : ((ev.changedTouches && ev.changedTouches.length) ? ev.changedTouches[0] : ev);
+ var cx = (typeof src.clientX === 'number') ? src.clientX : 0;
+ var cy = (typeof src.clientY === 'number') ? src.clientY : 0;
  return { x: cx - rect.left, y: cy - rect.top };
  }
 
+ var _lastPt = null;
  function startDraw(ev) {
- ev.preventDefault();
+ if (ev.cancelable) ev.preventDefault();
  drawing = true;
+ try { if (ev.pointerId != null && canvas.setPointerCapture) canvas.setPointerCapture(ev.pointerId); } catch (_e) {}
+ applyInkStyle_();
  var p = getPos(ev);
+ _lastPt = p;
+ ctx.beginPath();
+ ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
+ ctx.fill();
  ctx.beginPath();
  ctx.moveTo(p.x, p.y);
  hasInk = true;
- placeholder.style.display = 'none';
+ if (placeholder) placeholder.style.display = 'none';
  padBox.classList.add('has-ink');
  }
  function moveDraw(ev) {
  if (!drawing) return;
- ev.preventDefault();
+ if (ev.cancelable) ev.preventDefault();
+ applyInkStyle_();
  var p = getPos(ev);
+ if (_lastPt) {
+ ctx.beginPath();
+ ctx.moveTo(_lastPt.x, _lastPt.y);
  ctx.lineTo(p.x, p.y);
  ctx.stroke();
+ }
+ _lastPt = p;
  }
  function endDraw() {
  if (!drawing) return;
  drawing = false;
- ctx.closePath();
+ _lastPt = null;
+ try { ctx.closePath(); } catch (_e) {}
  }
 
  if (window.PointerEvent) {
- canvas.addEventListener('pointerdown', startDraw);
- canvas.addEventListener('pointermove', moveDraw);
+ canvas.addEventListener('pointerdown', startDraw, { passive: false });
+ canvas.addEventListener('pointermove', moveDraw, { passive: false });
  window.addEventListener('pointerup', endDraw);
  window.addEventListener('pointercancel', endDraw);
  } else {
  canvas.addEventListener('touchstart', startDraw, { passive: false });
  canvas.addEventListener('touchmove', moveDraw, { passive: false });
  window.addEventListener('touchend', endDraw);
+ window.addEventListener('touchcancel', endDraw);
  canvas.addEventListener('mousedown', startDraw);
  window.addEventListener('mousemove', moveDraw);
  window.addEventListener('mouseup', endDraw);
