@@ -6596,14 +6596,82 @@
     if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(savedEntry);
   };
 
+  var PUB_KEEP_MS = 7 * 86400000;
+  function isExpiredPublished_(item) {
+    if (!item || item.status !== 'TERBIT') return false;
+    var pubTs = Number(item.publishedAt || item.updatedAt || 0);
+    if (!pubTs) return false;
+    return (Date.now() - pubTs) > PUB_KEEP_MS;
+  }
+  function remainPublishDaysText_(item) {
+    var pubTs = Number((item && (item.publishedAt || item.updatedAt)) || Date.now());
+    var diffMs = (pubTs + PUB_KEEP_MS) - Date.now();
+    if (diffMs <= 0) return '<span class="text-slate-400">Kedaluwarsa</span>';
+    var days = Math.ceil(diffMs / 86400000);
+    return '<span class="text-emerald-700 font-medium">Terbit • sisa ' + days + ' hari upload PDF</span>';
+  }
+  function hasRealImgSrc_(img) {
+    if (!img) return false;
+    var s = String(img.getAttribute('src') || '').trim();
+    return s.length > 20 && (/^data:image\//i.test(s) || /^https?:\/\//i.test(s));
+  }
+  function checkSignCompleteness_(item) {
+    var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
+    if (!htmlBody) {
+      return { ok: false, hasTtd1: false, hasStamp: false, hasTtd2: false, needsTtd2: true, missing: ['Isi surat/TTD belum tersimpan'] };
+    }
+    var doc = null;
+    try { doc = new DOMParser().parseFromString(htmlBody, 'text/html'); } catch (_e) {}
+    var hasTtd1 = false;
+    var hasStamp = false;
+    var hasTtd2 = false;
+    var needsTtd2 = /se-emp-sig-space|Pihak\s+Kedua/i.test(htmlBody);
+    if (doc) {
+      var imgs = doc.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        var img = imgs[i];
+        var cls = String(img.getAttribute('class') || '');
+        var alt = String(img.getAttribute('alt') || '');
+        if (!hasRealImgSrc_(img)) continue;
+        if (/se-sig-ttd/i.test(cls) || /tanda tangan resmi|ttd pimpinan/i.test(alt)) hasTtd1 = true;
+        if (/se-sig-stamp/i.test(cls) || /stempel/i.test(alt)) hasStamp = true;
+        if (/se-emp-sig-img/i.test(cls) || /tanda tangan karyawan|tanda tangan pihak/i.test(alt)) hasTtd2 = true;
+      }
+      // Single-party Evaluasi Staf / Pembinaan letters may embed stamp/ttd without se-sig-* class
+      if (!needsTtd2 && !hasTtd1 && !hasStamp) {
+        if (/id=["']officialLetterPaper["']/i.test(htmlBody)) {
+          for (var j = 0; j < imgs.length; j++) {
+            var eImg = imgs[j];
+            var eAlt = String(eImg.getAttribute('alt') || '');
+            if (!hasRealImgSrc_(eImg)) continue;
+            if (/stempel|stamp/i.test(eAlt)) hasStamp = true;
+            if (/ttd|tanda tangan/i.test(eAlt)) hasTtd1 = true;
+          }
+        }
+      }
+    }
+    var missing = [];
+    if (!hasTtd1) missing.push('TTD Pimpinan');
+    if (!hasStamp) missing.push('Stempel');
+    if (needsTtd2 && !hasTtd2) missing.push('TTD Pihak 2');
+    return {
+      ok: missing.length === 0,
+      hasTtd1: hasTtd1,
+      hasStamp: hasStamp,
+      hasTtd2: hasTtd2,
+      needsTtd2: needsTtd2,
+      missing: missing
+    };
+  }
+
   window.renderAntreanTtd_ = function() {
-    var list = loadQueue_();
+    var list = loadQueue_().filter(function(item) { return !isExpiredPublished_(item); });
     updateBadge_(list);
     var body = document.getElementById('antreanBody');
     var empty = document.getElementById('antreanEmpty');
     if (!body) return;
     var filtered = list.filter(function(item) {
-      if (activeFilter === 'ACTIVE') return item.status !== 'TERBIT';
+      if (activeFilter === 'ACTIVE') return true;
       return item.status === activeFilter;
     });
     if (!filtered.length) {
@@ -6625,17 +6693,23 @@
         ? '<a href="' + esc_(_pdfUrl) + '" target="_blank" rel="noopener noreferrer" title="Buka PDF di Drive" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">Buka PDF</a>'
         : '';
       var _pdfUpBtn = '<button type="button" data-act="uploadpdf" data-nomor="' + esc_(item.nomor) + '" title="' + (_pdfUrl ? 'Ganti file PDF di Drive' : 'Upload PDF ke Drive') + '" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold whitespace-nowrap">' + (_pdfUrl ? 'Ganti PDF' : 'Upload PDF') + '</button>';
+      var _sigCheck = isPublished ? { ok: true, missing: [] } : checkSignCompleteness_(item);
       var _canPrintFinal = (item.status === 'SIAP_TERBIT' || item.status === 'TERBIT');
       var _printPdfBtn = _canPrintFinal
         ? '<button type="button" data-act="printpdf" data-nomor="' + esc_(item.nomor) + '" title="Cetak / Simpan PDF resmi tanpa watermark draf" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap">Cetak PDF</button>'
         : '';
       var publishBtn = isPublished
         ? '<span class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Masuk Agenda ✓</span>'
-        : '<button type="button" data-act="publish" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">Terbitkan ke Agenda</button>';
+        : (_sigCheck.ok
+            ? '<button type="button" data-act="publish" data-nomor="' + esc_(item.nomor) + '" title="Semua tanda tangan & stempel lengkap — siap diterbitkan ke Agenda" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">Terbitkan ke Agenda</button>'
+            : '<button type="button" disabled title="Belum lengkap: ' + esc_(_sigCheck.missing.join(', ')) + '" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 text-[11px] font-semibold whitespace-nowrap cursor-not-allowed">Terbitkan ke Agenda</button>');
+      var _sigMissingHint = (!isPublished && !_sigCheck.ok)
+        ? '<div class="text-[10px] text-rose-600 mt-0.5">Kurang: ' + esc_(_sigCheck.missing.join(', ')) + '</div>'
+        : '';
       return '<tr class="hover:bg-slate-50/80">' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + (item.source === 'evaluasi' ? ' <span class="inline-flex items-center px-1.5 py-0.5 ml-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">Evaluasi Staf</span>' : '') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-medium text-slate-800">' + esc_(item.perihal || '-') + '</div><div class="text-[11px] text-slate-500">Pihak: ' + esc_(item.pihak || '-') + '</div></td>' +
-        '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? '<span class="text-emerald-700">Terbit final</span>' : remainDaysText_(item.createdAt)) + '</div></td>' +
+        '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? remainPublishDaysText_(item) : remainDaysText_(item.createdAt)) + '</div>' + _sigMissingHint + '</td>' +
         '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium">' + opts + '</select></td>' +
         '<td class="px-3.5 py-2.5 align-top text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">' +
           _printPdfBtn +
@@ -6711,6 +6785,15 @@
         showToast('Fungsi Edit belum siap, silakan muat ulang halaman.');
       }
     } else if (act === 'publish') {
+      var _pubSig = checkSignCompleteness_(item);
+      if (!_pubSig.ok) {
+        if (typeof showToast === 'function') {
+          showToast('Belum bisa diterbitkan ke Agenda. Lengkapi dulu: ' + _pubSig.missing.join(', '), 'error');
+        } else {
+          alert('Belum bisa diterbitkan ke Agenda. Lengkapi dulu: ' + _pubSig.missing.join(', '));
+        }
+        return;
+      }
       var htmlLatest = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
       var recPub = (item.source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records))
         ? (records.find(function(r) { return String(r.nomor || '').trim() === nomor; }) || item)
