@@ -21149,7 +21149,7 @@ async function submitAdminResetPassword(e) {
     return 'LTI-SR-' + ((h >>> 0).toString(16).toUpperCase().padStart(8, '0')).slice(0, 6);
   }
   function verifyCardUrl_(it) {
-    return getGasUrl_() + '?action=verify&code=' + encodeURIComponent(verifyCode_(it));
+    return 'https://insanlti.web.id/verify.html?code=' + encodeURIComponent(verifyCode_(it));
   }
   function syncVerifyRecord_(it) {
     var cfg = loadCfg_();

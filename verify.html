@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verifikasi Dokumen — Yayasan LTI</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 28px 14px 36px;
+    }
+    .brand {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      color: #0f3d3e;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, .09);
+      border: 1px solid #e2e8f0;
+    }
+    .hdr {
+      background: linear-gradient(135deg, #047857, #059669);
+      color: #fff;
+      padding: 24px 20px 20px;
+    }
+    .hdr.invalid {
+      background: linear-gradient(135deg, #b91c1c, #dc2626);
+    }
+    .hdr.loading {
+      background: linear-gradient(135deg, #0f3d3e, #1e3a5f);
+    }
+    .hdr h1 {
+      margin: 0 0 6px;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: .2px;
+    }
+    .hdr p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      opacity: .94;
+    }
+    .rows { padding: 8px 20px 6px; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 13px 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13.5px;
+    }
+    .row:last-child { border-bottom: none; }
+    .lbl { color: #64748b; flex-shrink: 0; min-width: 120px; }
+    .val { color: #0f172a; font-weight: 600; text-align: right; word-break: break-word; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    .ok { color: #047857; font-weight: 800; }
+    .cta { padding: 6px 20px 20px; }
+    .btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #0f766e;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: 0;
+    }
+    .btn:active { opacity: .9; }
+    .note {
+      font-size: 11.5px;
+      color: #64748b;
+      text-align: center;
+      margin-top: 9px;
+      line-height: 1.45;
+    }
+    .empty-box {
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 12px;
+      color: #64748b;
+      text-align: center;
+    }
+    .msg {
+      padding: 20px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #334155;
+    }
+    .ftr {
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      padding: 14px 20px;
+      font-size: 11.5px;
+      color: #64748b;
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">Yayasan LTI Bandung &bull; insanlti.web.id</div>
+    <div id="card" class="card">
+      <div class="hdr loading">
+        <h1>MEMERIKSA DOKUMEN...</h1>
+        <p>Menghubungi server verifikasi resmi Yayasan LTI.</p>
+      </div>
+      <div class="msg">Mohon tunggu sebentar.</div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var GAS_URL = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
+      var card = document.getElementById('card');
+      var params = new URLSearchParams(window.location.search || '');
+      var code = (params.get('code') || params.get('verify') || '').trim();
+
+      function esc(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      }
+
+      function showInvalid(title, msg) {
+        card.innerHTML =
+          '<div class="hdr invalid"><h1>' + esc(title) + '</h1><p>' + esc(msg) + '</p></div>' +
+          '<div class="msg">Kode yang dipindai: <strong class="mono">' + esc(code || '-') + '</strong><p style="font-size:12px;color:#64748b;margin-top:12px;">Jika menurut Anda ini kekeliruan, silakan hubungi Bagian HRD &amp; Administrasi Yayasan LTI.</p></div>' +
+          '<div class="ftr">Sistem Verifikasi Keaslian Dokumen Yayasan LTI</div>';
+      }
+
+      function showValid(d) {
+        var pdfUrl = /^https?:\/\//i.test(String(d.pdfLink || '').trim()) ? String(d.pdfLink).trim() : '';
+        var waktu = d.waktu ? (d.waktu + (d.waktu.indexOf('WIB') === -1 ? ' WIB' : '')) : '-';
+        var statusTxt = d.status === 'Diarsipkan' ? 'TERARSIP & VALID' : 'COCOK';
+        var cta = pdfUrl
+          ? '<a class="btn" href="' + esc(pdfUrl) + '" target="_blank" rel="noopener noreferrer">Buka Surat (PDF)</a>' +
+            '<div class="note">Akses isi file PDF dibatasi. Hanya akun Google yang terdaftar (HRD, Pimpinan, atau penerima terkait) yang dapat membukanya.</div>'
+          : '<div class="empty-box">Arsip PDF belum diunggah ke server.</div>';
+
+        card.innerHTML =
+          '<div class="hdr"><h1>DOKUMEN ASLI &amp; VALID</h1><p>Terverifikasi terdaftar resmi di server Yayasan LTI dan tanda tangan digital cocok.</p></div>' +
+          '<div class="rows">' +
+            '<div class="row"><span class="lbl">Kode Verifikasi</span><span class="val mono">' + esc(d.code) + '</span></div>' +
+            '<div class="row"><span class="lbl">Nomor Surat</span><span class="val">' + esc(d.nomor || '-') + '</span></div>' +
+            '<div class="row"><span class="lbl">Perihal</span><span class="val">' + esc(d.perihal || '-') + '</span></div>' +
+            '<div class="row"><span class="lbl">Penerima</span><span class="val">' + esc(d.penerima || '-') + '</span></div>' +
+            '<div class="row"><span class="lbl">Aset Resmi</span><span class="val">' + esc(d.asetResmi || 'TTD & STAMP') + '</span></div>' +
+            '<div class="row"><span class="lbl">Dikeluarkan Oleh</span><span class="val">' + esc(d.oleh || 'HRD') + '</span></div>' +
+            '<div class="row"><span class="lbl">Waktu Terbit</span><span class="val">' + esc(waktu) + '</span></div>' +
+            '<div class="row"><span class="lbl">Status</span><span class="val ok">' + esc(statusTxt) + '</span></div>' +
+          '</div>' +
+          '<div class="cta">' + cta + '</div>' +
+          '<div class="ftr">Sistem Verifikasi Keaslian Dokumen Yayasan LTI<br>Pastikan isi dokumen tercetak cocok dengan data di atas.</div>';
+      }
+
+      if (!code) {
+        showInvalid('KODE KOSONG', 'QR Code tidak menyertakan kode verifikasi.');
+        return;
+      }
+
+      fetch(GAS_URL + '?action=verify_json&code=' + encodeURIComponent(code), { redirect: 'follow' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.ok && data.found && data.doc) {
+            showValid(data.doc);
+          } else {
+            showInvalid('DOKUMEN TIDAK DITEMUKAN', 'Kode verifikasi tidak terdaftar di server Yayasan LTI.');
+          }
+        })
+        .catch(function() {
+          showInvalid('GAGAL MEMERIKSA', 'Koneksi ke server verifikasi terganggu. Silakan coba lagi.');
+        });
+    })();
+  </script>
+</body>
+</html>
