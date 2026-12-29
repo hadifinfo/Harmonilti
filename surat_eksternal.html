@@ -6633,7 +6633,7 @@
         var cls = String(img.getAttribute('class') || '');
         var alt = String(img.getAttribute('alt') || '');
         if (!hasRealImgSrc_(img)) continue;
-        if (/se-sig-ttd/i.test(cls) || /tanda tangan resmi|ttd pimpinan/i.test(alt)) hasTtd1 = true;
+        if (/se-sig-ttd|se-sig-paraf/i.test(cls) || /tanda tangan resmi|ttd pimpinan|paraf/i.test(alt)) hasTtd1 = true;
         if (/se-sig-stamp/i.test(cls) || /stempel/i.test(alt)) hasStamp = true;
         if (/se-emp-sig-img/i.test(cls) || /tanda tangan karyawan|tanda tangan pihak/i.test(alt)) hasTtd2 = true;
       }
@@ -6645,13 +6645,13 @@
             var eAlt = String(eImg.getAttribute('alt') || '');
             if (!hasRealImgSrc_(eImg)) continue;
             if (/stempel|stamp/i.test(eAlt)) hasStamp = true;
-            if (/ttd|tanda tangan/i.test(eAlt)) hasTtd1 = true;
+            if (/ttd|tanda tangan|paraf/i.test(eAlt)) hasTtd1 = true;
           }
         }
       }
     }
     var missing = [];
-    if (!hasTtd1) missing.push('TTD Pimpinan');
+    if (!hasTtd1) missing.push('TTD/Paraf Pimpinan');
     if (!hasStamp) missing.push('Stempel');
     if (needsTtd2 && !hasTtd2) missing.push('TTD Pihak 2');
     return {
