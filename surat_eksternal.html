@@ -6511,6 +6511,34 @@
     win.document.close();
   }
 
+  function openFinalPdfPrint_(item) {
+    var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
+    if (!htmlBody && item.isiSurat) {
+      htmlBody = '<pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;">' + esc_(item.isiSurat) + '</pre>';
+    }
+    var win = window.open('', '_blank', 'width=900,height=960');
+    if (!win) {
+      if (typeof showToast === 'function') showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF resmi.');
+      return;
+    }
+    var title = esc_(item.nomor + ' - ' + (item.perihal || item.jenisSurat || 'SURAT RESMI'));
+    var statusLabel = esc_(item.status === 'TERBIT' ? 'SURAT RESMI • TERBIT' : 'SIAP TERBIT • CETAK PDF');
+    win.document.open();
+    win.document.write('<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><title>' + title + '</title>' +
+      '<style>body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:16px;color:#0f172a}' +
+      '.bar{max-width:210mm;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1}' +
+      '.badge{background:#dcfce7;color:#166534;border:1px solid #86efac;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}' +
+      '.sheet{max-width:210mm;min-height:260mm;margin:0 auto;background:#fff;padding:18mm 20mm;box-shadow:0 6px 24px rgba(15,23,42,.1);position:relative}' +
+      'table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px 8px;font-size:12px}' +
+      '@media print{body{background:#fff;padding:0}.bar{display:none}.sheet{box-shadow:none;padding:10mm 14mm}}</style></head><body>' +
+      '<div class="bar"><div><span class="badge">' + statusLabel + '</span> <span style="font-size:12px;color:#475569;margin-left:6px;">' + esc_(item.nomor) + '</span></div>' +
+      '<div><button onclick="window.print()" style="background:#065f46;color:#fff;border:0;padding:7px 14px;border-radius:8px;font-weight:600;cursor:pointer">Cetak / Simpan PDF</button></div></div>' +
+      '<div class="sheet">' +
+      (htmlBody || '<p>Isi surat belum tersimpan. Silakan cek tab Edit atau File Mentah terlebih dahulu.</p>') +
+      '</div></body></html>');
+    win.document.close();
+  }
+
   window.enqueueAntreanTtd_ = function(rec, extra) {
     if (!rec || !rec.nomor) return;
     var list = loadQueue_();
@@ -6575,6 +6603,10 @@
         ? '<a href="' + esc_(_pdfUrl) + '" target="_blank" rel="noopener noreferrer" title="Buka PDF di Drive" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">Buka PDF</a>'
         : '';
       var _pdfUpBtn = '<button type="button" data-act="uploadpdf" data-nomor="' + esc_(item.nomor) + '" title="' + (_pdfUrl ? 'Ganti file PDF di Drive' : 'Upload PDF ke Drive') + '" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold whitespace-nowrap">' + (_pdfUrl ? 'Ganti PDF' : 'Upload PDF') + '</button>';
+      var _canPrintFinal = (item.status === 'SIAP_TERBIT' || item.status === 'TERBIT');
+      var _printPdfBtn = _canPrintFinal
+        ? '<button type="button" data-act="printpdf" data-nomor="' + esc_(item.nomor) + '" title="Cetak / Simpan PDF resmi tanpa watermark draf" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap">Cetak PDF</button>'
+        : '';
       var publishBtn = isPublished
         ? '<span class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Masuk Agenda ✓</span>'
         : '<button type="button" data-act="publish" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">Terbitkan ke Agenda</button>';
@@ -6584,6 +6616,7 @@
         '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? '<span class="text-emerald-700">Terbit final</span>' : remainDaysText_(item.createdAt)) + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium">' + opts + '</select></td>' +
         '<td class="px-3.5 py-2.5 align-top text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">' +
+          _printPdfBtn +
           '<button type="button" data-act="raw" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold">File Mentah</button>' +
           _pdfOpenBtn +
           _pdfUpBtn +
@@ -6615,6 +6648,8 @@
     var item = list[idx];
     if (act === 'raw') {
       openRawDraftPrint_(item);
+    } else if (act === 'printpdf') {
+      openFinalPdfPrint_(item);
     } else if (act === 'uploadpdf') {
       var recForPdf = (typeof records !== 'undefined' && Array.isArray(records))
         ? records.find(function(r) { return String(r.nomor || '').trim() === nomor; })
@@ -6672,7 +6707,8 @@
       saveQueue_(list);
       if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(list[idx]);
       window.renderAntreanTtd_();
-      if (typeof showToast === 'function') showToast('Surat ' + nomor + ' resmi diterbitkan & dikirim ke Agenda Surat SDM!');
+      openFinalPdfPrint_(list[idx]);
+      if (typeof showToast === 'function') showToast('Surat ' + nomor + ' terbit! Silakan simpan PDF di jendela cetak (bisa dicetak ulang di tab Sudah Terbit).');
     } else if (act === 'remove') {
       if (!confirm('Hapus ' + nomor + ' dari daftar Antrean TTD? (Nomor di Indeks tidak ikut terhapus)')) return;
       list.splice(idx, 1);
