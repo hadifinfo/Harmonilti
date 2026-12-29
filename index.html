@@ -6004,6 +6004,9 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
   <button type="button" id="btnSendLetterWA"></button>
   <button type="button" id="btnCopyLetterText"></button>
  </div>
+ <button type="button" id="btnReviewLetterOnly" onclick="window.__openEvalReviewModal_()" class="w-full py-2.5 px-4 rounded-xl bg-[#0f3d3e] hover:bg-teal-800 active:bg-teal-900 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
+  <i data-lucide="eye" class="w-4 h-4 shrink-0"></i><span>Review</span>
+ </button>
  <button type="button" id="btnSyncEvalToSurat" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 border border-emerald-400/40 transition flex items-center justify-center gap-2 whitespace-nowrap">
   <i data-lucide="file-signature" class="w-4 h-4 shrink-0"></i><span>Simpan ke Antrean TTD</span>
  </button>
@@ -6015,19 +6018,26 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  </div>
 
  <div id="officialLetterPaper" class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-sm flex flex-col">
- <div class="h-2.5 w-full" style="background: linear-gradient(90deg, #181818 0%, #181818 72%, #e87818 72%, #e87818 100%);"></div>
- <div class="p-6 space-y-4 flex-1">
- <div class="rounded-lg bg-gradient-to-r from-stone-50 via-white to-orange-50/70 px-4 py-3 border-b-2 border-[#e87818] flex flex-col sm:flex-row items-center justify-between gap-3">
- <img src="${LTI_LOGO_URI}" alt="Logo Yayasan Lembaga Tarbiyah Islamiyah" class="h-14 w-auto max-w-full object-contain" />
- <div class="text-center sm:text-right">
- <div class="font-bold text-sm tracking-wide text-[#181818]">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH (LTI)</div>
- <div class="text-xs font-semibold text-[#e87818]">Divisi Sumber Daya Manusia (HRD)</div>
- <div class="text-[11px] text-slate-600">Jalan Pahlawan no. 64, Bandung, Indonesia, Jawa Barat</div>
+ <div class="flex h-1.5 w-full"><div class="flex-1 bg-[#0f3d3e]"></div><div class="w-28 bg-[#e87818]"></div></div>
+ <div class="p-6 sm:px-8 space-y-4 flex-1">
+ <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-3">
+  <div class="shrink-0 sm:pr-4 sm:border-r border-slate-200 flex items-center justify-center sm:justify-start">
+   <img src="${LTI_LOGO_URI}" alt="Logo Resmi Yayasan LTI" class="h-12 sm:h-[54px] w-auto max-w-[155px] object-contain" />
+  </div>
+  <div class="flex-1 min-w-0 text-center sm:text-left">
+   <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#e87818] mb-0.5">Divisi Sumber Daya Manusia (HRD)</div>
+   <div class="text-[14.5px] sm:text-[15.5px] font-extrabold tracking-wide text-[#0f3d3e] leading-tight">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH</div>
+   <div class="text-[10.5px] text-slate-600 leading-snug mt-1">Graha LTI, Jl. Pahlawan No. 64, Neglasari, Kec. Cibeunying Kaler<br />Kota Bandung, Jawa Barat &bull; Indonesia</div>
+  </div>
+  <div class="shrink-0 text-center sm:text-right self-center sm:self-start">
+   <div class="inline-block px-2 py-1 rounded border border-slate-300 bg-slate-50 text-[#0f3d3e] text-[9px] font-bold uppercase tracking-[0.08em]">Dokumen Internal</div>
+   <div class="text-[9.5px] text-slate-500 mt-0.5">Bersifat Rahasia</div>
+  </div>
  </div>
- </div>
- <div class="text-center pt-1">
- <div class="font-bold underline text-slate-900">${escapeHtml(letterTitle)}</div>
- <div class="text-xs text-slate-600 mt-0.5">Nomor: <span id="previewLetterNumber" class="font-mono font-medium">${escapeHtml(currentLetterNo)}</span></div>
+ <div class="flex items-center h-[3px]"><div class="w-24 h-[3px] bg-[#e87818]"></div><div class="flex-1 h-[1.5px] bg-[#0f3d3e]"></div></div>
+ <div class="text-center pt-2">
+  <div class="inline-block font-extrabold uppercase tracking-[0.06em] text-slate-900 border-b-2 border-[#e87818] pb-0.5">${escapeHtml(letterTitle)}</div>
+  <div class="text-xs text-slate-600 mt-1.5">Nomor: <span id="previewLetterNumber" class="font-mono font-medium">${escapeHtml(currentLetterNo)}</span></div>
  </div>
  ${(() => {
   const isAgreement = activeLetter === 'KONTRAK' || activeLetter === 'KERJASAMA' || activeLetter === 'PENGANGKATAN';
@@ -13272,19 +13282,26 @@ function applyCustomSuratOverride_(key, defObj) {
    </div>
 
    <div id="inboxOfficialLetterPaper" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-sm flex flex-col">
-    <div class="h-2.5 w-full" style="background: linear-gradient(90deg, #181818 0%, #181818 72%, #e87818 72%, #e87818 100%);"></div>
-    <div class="p-5 sm:p-6 space-y-4 flex-1">
-     <div class="rounded-lg bg-gradient-to-r from-stone-50 via-white to-orange-50/70 px-4 py-3 border-b-2 border-[#e87818] flex flex-col sm:flex-row items-center justify-between gap-3">
-      <img src="${LTI_LOGO_URI}" alt="Logo Yayasan Lembaga Tarbiyah Islamiyah" class="h-14 w-auto max-w-full object-contain" />
-      <div class="text-center sm:text-right">
-       <div class="font-bold text-sm tracking-wide text-[#181818]">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH (LTI)</div>
-       <div class="text-xs font-semibold text-[#e87818]">Divisi Sumber Daya Manusia (HRD)</div>
-       <div class="text-[11px] text-slate-600">Jalan Pahlawan no. 64, Bandung, Indonesia, Jawa Barat</div>
+    <div class="flex h-1.5 w-full"><div class="flex-1 bg-[#0f3d3e]"></div><div class="w-28 bg-[#e87818]"></div></div>
+    <div class="p-5 sm:px-8 space-y-4 flex-1">
+     <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-3">
+      <div class="shrink-0 sm:pr-4 sm:border-r border-slate-200 flex items-center justify-center sm:justify-start">
+       <img src="${LTI_LOGO_URI}" alt="Logo Resmi Yayasan LTI" class="h-12 sm:h-[54px] w-auto max-w-[155px] object-contain" />
+      </div>
+      <div class="flex-1 min-w-0 text-center sm:text-left">
+       <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#e87818] mb-0.5">Divisi Sumber Daya Manusia (HRD)</div>
+       <div class="text-[14.5px] sm:text-[15.5px] font-extrabold tracking-wide text-[#0f3d3e] leading-tight">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH</div>
+       <div class="text-[10.5px] text-slate-600 leading-snug mt-1">Graha LTI, Jl. Pahlawan No. 64, Neglasari, Kec. Cibeunying Kaler<br />Kota Bandung, Jawa Barat &bull; Indonesia</div>
+      </div>
+      <div class="shrink-0 text-center sm:text-right self-center sm:self-start">
+       <div class="inline-block px-2 py-1 rounded border border-slate-300 bg-slate-50 text-[#0f3d3e] text-[9px] font-bold uppercase tracking-[0.08em]">Dokumen Internal</div>
+       <div class="text-[9.5px] text-slate-500 mt-0.5">Bersifat Rahasia</div>
       </div>
      </div>
-     <div class="text-center pt-1">
-      <div class="font-bold underline text-slate-900">${escapeHtml(letterTitle)}</div>
-      <div class="text-xs text-slate-600 mt-0.5">Nomor: <span class="font-mono font-medium">${escapeHtml(rec.nomorSurat || '-')}</span></div>
+     <div class="flex items-center h-[3px]"><div class="w-24 h-[3px] bg-[#e87818]"></div><div class="flex-1 h-[1.5px] bg-[#0f3d3e]"></div></div>
+     <div class="text-center pt-2">
+      <div class="inline-block font-extrabold uppercase tracking-[0.06em] text-slate-900 border-b-2 border-[#e87818] pb-0.5">${escapeHtml(letterTitle)}</div>
+      <div class="text-xs text-slate-600 mt-1.5">Nomor: <span class="font-mono font-medium">${escapeHtml(rec.nomorSurat || '-')}</span></div>
      </div>
      ${letterBodyHtml}
     </div>
@@ -21074,5 +21091,41 @@ async function submitAdminResetPassword(e) {
 })();
 </script>
 <!-- LTI_PBL_MODULE_END -->
+
+<script>
+window.__openEvalReviewModal_ = function() {
+  var paper = document.getElementById('officialLetterPaper');
+  if (!paper) return;
+  var oldM = document.getElementById('ltiEvalReviewModal');
+  if (oldM) oldM.remove();
+  var modal = document.createElement('div');
+  modal.id = 'ltiEvalReviewModal';
+  modal.className = 'fixed inset-0 z-[9999] bg-slate-900/70 backdrop-blur-[2px] flex flex-col';
+  modal.innerHTML =
+    '<div class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3 shrink-0 shadow-sm">' +
+      '<div class="min-w-0">' +
+        '<div class="text-sm font-bold text-[#0f3d3e] truncate">Review Surat Pembinaan / Evaluasi</div>' +
+        '<div class="text-[11px] text-slate-500">Periksa isi, nomor surat, dan kop sebelum dikirim ke Antrean TTD.</div>' +
+      '</div>' +
+      '<div class="flex items-center gap-2 shrink-0">' +
+        '<button type="button" onclick="var b=document.getElementById(\'btnSyncEvalToSurat\'); var m=document.getElementById(\'ltiEvalReviewModal\'); if(m)m.remove(); if(b)b.click();" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Simpan ke Antrean TTD</button>' +
+        '<button type="button" onclick="var m=document.getElementById(\'ltiEvalReviewModal\'); if(m)m.remove();" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold">Tutup</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="flex-1 overflow-y-auto p-4 sm:p-8 flex justify-center">' +
+      '<div id="ltiEvalReviewPaperHost" class="w-full max-w-[820px]"></div>' +
+    '</div>';
+  modal.addEventListener('click', function(ev) {
+    if (ev.target === modal) modal.remove();
+  });
+  document.body.appendChild(modal);
+  var clone = paper.cloneNode(true);
+  clone.id = 'officialLetterPaperReviewClone';
+  clone.classList.remove('lg:col-span-2');
+  clone.classList.add('shadow-xl');
+  var host = document.getElementById('ltiEvalReviewPaperHost');
+  if (host) host.appendChild(clone);
+};
+</script>
 </body>
 </html>
