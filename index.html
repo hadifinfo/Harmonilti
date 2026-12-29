@@ -21251,6 +21251,11 @@ async function submitAdminResetPassword(e) {
       intro: 'Dengan hormat, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menyampaikan apresiasi dan penghargaan setinggi-tingginya atas dedikasi serta capaian kinerja terbaik kepada:',
       body: "Semoga Allah Subhanahu wa Ta'ala senantiasa memberkahi setiap langkah, melimpahkan kesehatan, serta membalas seluruh amal kebaikan Saudara/i dengan sebaik-baik balasan. Aamiin ya Rabbal 'alamin.\n\nDemikian surat penghargaan ini kami sampaikan agar dapat terus menjadi motivasi dan teladan bagi seluruh keluarga besar Yayasan LTI."
     },
+    'Kontrak Kerja / PKWT / PKS': {
+      title: 'AKAD PERJANJIAN KERJA WAKTU TERTENTU (PKWT)',
+      intro: 'Pada hari ini, bertempat di Lembaga Tarbiyyah Islamiyyah Bandung, kami yang bertanda tangan di bawah ini sepakat mengikatkan diri dalam perjanjian kerja dengan ketentuan sebagai berikut:',
+      body: "PASAL 1 — RUANG LINGKUP PEKERJAAN DAN KEWAJIBAN KARYAWAN\n1. Melaksanakan tugas sesuai jabatan dan arahan manajemen Lembaga Tarbiyyah Islamiyyah.\n2. Mematuhi peraturan, tata tertib, dan kebijakan Pihak Kesatu.\n3. Bekerja dengan amanah, teliti, profesional, dan sesuai target.\n4. Bersikap responsif, ramah, sopan, dan beradab kepada atasan, rekan kerja, dan donatur.\n5. Menjaga kerahasiaan dan keamanan data donatur, transaksi, dokumen, dan informasi internal.\n6. Menjaga hubungan kerja serta nama baik dan kewibawaan Lembaga Tarbiyyah Islamiyyah.\n\nPASAL 2 — UPAH DAN PEMBAYARAN\n1. Upah diberikan berdasarkan target yang berhasil dipenuhi Pihak Kedua.\n2. Pihak Kedua berhak atas gaji per bulan dan gaji tambahan jika melampaui target kerja yang ditetapkan.\n3. Besaran gaji per bulan adalah {{NOMINAL}}.{{RINCIAN_KOMP}}\n4. Pembayaran gaji dilakukan pada awal bulan berikutnya, yaitu di tanggal 1 (satu) atau 2 (dua).\n\nPASAL 3 — MASA AKAD\n1. Akad ini berlaku sejak tanggal dibuat ({{TANGGAL}}) sampai dengan {{DURASI}} ke depan, dan dapat diperpanjang sesuai kesepakatan dengan mempertimbangkan evaluasi per bulan.\n2. Perpanjangan periode akad tertuang pada dokumen lain yang menjadi bagian tidak terpisahkan.\n3. Setelah periode akad berakhir, perjanjian kerja dinyatakan berakhir dan kedua belah pihak tidak lagi memiliki kewajiban apapun satu sama lain."
+    },
     'Kontrak Kerja / PKWT': {
       title: 'SURAT PERJANJIAN KONTRAK KERJA (PKWT)',
       intro: 'Dengan hormat, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menetapkan perjanjian kontrak kerja (PKWT) dengan rincian hak dan kewajiban kepada:',
@@ -21296,14 +21301,35 @@ async function submitAdminResetPassword(e) {
 
     var tpl = getSrTpl_(it.jenisSurat);
     var effectiveBody = String(it.isiSurat || '').trim() || tpl.body || '';
+    var _isKontrakDoc = /kontrak|pkwt|pks/i.test(String(it.jenisSurat || ''));
+    var _hasPasalInline = false;
+    if (_isKontrakDoc) {
+      var _rincian = [];
+      if (it.tunjangan) _rincian.push(' Tunjangan / Fasilitas: ' + it.tunjangan + '.');
+      if (it.lembur) _rincian.push(' Lembur: ' + it.lembur + '.');
+      if (it.performa) _rincian.push(' Performa / Insentif: ' + it.performa + '.');
+      if (effectiveBody.indexOf('{{NOMINAL}}') !== -1 || effectiveBody.indexOf('{{DURASI}}') !== -1 || effectiveBody.indexOf('{{RINCIAN_KOMP}}') !== -1) {
+        _hasPasalInline = true;
+        effectiveBody = effectiveBody
+          .replace(/\{\{NOMINAL\}\}/g, it.nominal || '-')
+          .replace(/\{\{TUNJANGAN\}\}/g, it.tunjangan || '-')
+          .replace(/\{\{LEMBUR\}\}/g, it.lembur || '-')
+          .replace(/\{\{PERFORMA\}\}/g, it.performa || '-')
+          .replace(/\{\{DURASI\}\}/g, it.durasi || '-')
+          .replace(/\{\{TANGGAL\}\}/g, fmtTgl_(it.tanggal) || '-')
+          .replace(/\{\{RINCIAN_KOMP\}\}/g, _rincian.join(''));
+      }
+    }
     var bodyParas = effectiveBody.split(/\n+/).filter(Boolean).map(function(p) {
-      return '<p style="margin:0 0 12px;font-size:12pt;line-height:1.65;text-align:justify;">' + escapeHtml(p) + '</p>';
+      var _isPasalHdr = /^PASAL\s+\d+/i.test(p.trim());
+      return _isPasalHdr
+        ? '<p style="margin:14px 0 6px;font-size:11.5pt;font-weight:800;color:#0f172a;text-align:center;">' + escapeHtml(p) + '</p>'
+        : '<p style="margin:0 0 8px;font-size:11.5pt;line-height:1.58;text-align:justify;">' + escapeHtml(p) + '</p>';
     }).join('');
     var introPara = '<p style="margin:0 0 12px;font-size:12pt;line-height:1.65;text-align:justify;">' + escapeHtml(tpl.intro) + '</p>';
 
     var compRows = '';
-    var _isKontrakDoc = /kontrak|pkwt|pks/i.test(String(it.jenisSurat || ''));
-    if (_isKontrakDoc && (it.nominal || it.tunjangan || it.lembur || it.performa || it.durasi)) {
+    if (_isKontrakDoc && !_hasPasalInline && (it.nominal || it.tunjangan || it.lembur || it.performa || it.durasi)) {
       compRows =
         '<table style="width:100%;border-collapse:collapse;margin:16px 0 18px;font-size:11.5pt;">' +
           (it.nominal ? '<tr><td style="border:1px solid #cbd5e1;padding:8px 12px;background:#f8fafc;width:38%;font-weight:700;">Nominal Gaji / Nilai Kontrak</td><td style="border:1px solid #cbd5e1;padding:8px 12px;font-weight:700;color:#0f3d3e;">' + escapeHtml(it.nominal) + '</td></tr>' : '') +
@@ -21377,7 +21403,7 @@ async function submitAdminResetPassword(e) {
             '<tr><td style="padding:3px 0;width:150px;color:#475569;">Nama</td><td style="padding:3px 0;width:14px;">:</td><td style="padding:3px 0;font-weight:700;color:#0f172a;">' + escapeHtml(it.namaPenerima || '-') + '</td></tr>' +
             (it.nip ? '<tr><td style="padding:3px 0;color:#475569;">NIP</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;font-family:monospace;color:#334155;">' + escapeHtml(it.nip) + '</td></tr>' : '') +
             (it.jabatanPenerima ? '<tr><td style="padding:3px 0;color:#475569;">Jabatan / Unit</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + escapeHtml(it.jabatanPenerima) + '</td></tr>' : '') +
-            '<tr><td style="padding:3px 0;color:#475569;">Periode Evaluasi</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + escapeHtml(periodeText) + '</td></tr>' +
+            '<tr><td style="padding:3px 0;color:#475569;">' + (_isKontrakDoc ? 'Durasi / Masa Berlaku' : 'Periode Evaluasi') + '</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + escapeHtml(_isKontrakDoc ? (it.durasi || periodeText) : periodeText) + '</td></tr>' +
           '</table>' +
           evalBoxHtml +
           bodyParas +
