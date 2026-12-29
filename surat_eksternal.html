@@ -1597,6 +1597,22 @@
       return missing;
     }
 
+    window.__seGetNextIndeksNomor_ = function(jenisLabel, isoDate) {
+      var noUrut = getEffectiveNextNoUrut_();
+      var j = String(jenisLabel || '').toLowerCase();
+      var kode = 'EXT';
+      var div = 'YYS';
+      if (j.indexOf('permohonan') !== -1) { kode = 'PMH'; div = 'YYS'; }
+      else if (j.indexOf('undangan') !== -1) { kode = 'UND'; div = 'SEK'; }
+      else if (j.indexOf('keterangan') !== -1) { kode = 'KET'; div = 'HR'; }
+      else if (j.indexOf('rekomendasi') !== -1) { kode = 'REK'; div = 'HR'; }
+      else if (j.indexOf('pengantar') !== -1) { kode = 'PNG'; div = 'SEK'; }
+      else if (j.indexOf('mou') !== -1 || j.indexOf('kerja sama') !== -1) { kode = 'MOU'; div = 'YYS'; }
+      var d = isoDate ? new Date(isoDate + 'T00:00:00') : new Date();
+      if (isNaN(d.getTime())) d = new Date();
+      var bln = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][d.getMonth()] || 'I';
+      return noUrut + '/' + kode + '-' + div + '.LTI/' + bln + '/' + d.getFullYear();
+    };
     function getEffectiveNextNoUrut_() {
       const ov = String(window.__seOverrideNextNo || '').trim();
       if (ov && !records.some(r => String(r.noUrut).padStart(3, '0') === ov.padStart(3, '0'))) {
@@ -7203,7 +7219,7 @@
           '<input id="sePdfInput" type="file" accept="application/pdf" class="hidden">' +
           '<div id="sePane_buat" style="padding:14px 16px;">' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:12px;">' +
-              '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Nomor Surat</label><input id="seNomor" type="text" placeholder="Contoh: 112/LTI/XII/2026" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;"></div>' +
+              '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Nomor Surat (Indeks Utama)</label><div style="display:flex;gap:6px;"><input id="seNomor" type="text" placeholder="Klik Ambil → dari Indeks" style="flex:1;min-width:0;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;"><button type="button" onclick="window.__seFillIndeksNomor_()" style="padding:0 10px;border-radius:8px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Ambil</button></div></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Tanggal Surat</label><input id="seTanggal" type="date" value="' + today + '" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Jenis Surat</label><select id="seJenis" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"><option>Surat Permohonan</option><option>Surat Undangan</option><option>Surat Keterangan</option><option>Surat Rekomendasi</option><option>Surat Pengantar</option><option>Perjanjian Kerja Sama (MoU)</option><option>Surat Resmi Eksternal Lainnya</option></select></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Tujuan / Instansi</label><input id="sePenerima" type="text" placeholder="Nama instansi atau penerima" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
@@ -7288,7 +7304,7 @@
         saveLocal_(_items); renderAll_();
         notify_('PDF tersimpan di Drive terbatas & tombol Buka Surat aktif!');
       } catch (err) {
-        notify_('Upload gagal: ' + (err && err.message ? err.message : err) + ' — pastikan Code_Arsip_PBL_v112.txt sudah di-Deploy.');
+        notify_('Upload gagal: ' + (err && err.message ? err.message : err) + ' — pastikan gs Arsip Pem libur (v114) sudah di-Deploy.');
       }
     });
 
