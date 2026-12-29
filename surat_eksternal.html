@@ -6963,7 +6963,27 @@
         .replace(/\b(PIHAK KESATU|PIHAK KEDUA|Pihak Pertama|Pihak Kedua|Pihak Kesatu|Para Pihak)\b/g, '<strong>$1</strong>')
         .replace(/(Yayasan Lembaga Tarbiyyah Islamiyyah \(LTI\)|Lembaga Tarbiyyah Islamiyyah \(LTI\))/g, '<strong>$1</strong>');
     };
-    var rawLines_ = String(it.isiSurat || '').split(/\n+/);
+    var _syncText_ = String(it.isiSurat || '');
+    if (/KOMPONEN GAJI\s*\|/i.test(_syncText_)) {
+      var _toNum_ = function(v) { var n = parseInt(String(v || '').replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; };
+      var _fmtRp_ = function(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+      var _sLines = _syncText_.split(/\n+/);
+      var _inTbl = false, _sumThp = 0, _thpIdx = -1;
+      for (var _si = 0; _si < _sLines.length; _si++) {
+        var _sl = _sLines[_si].trim();
+        if (/^KOMPONEN GAJI\s*\|/i.test(_sl)) { _inTbl = true; _sumThp = 0; _thpIdx = -1; continue; }
+        if (!_inTbl) continue;
+        if (_sl.indexOf('|') === -1) { _inTbl = false; continue; }
+        if (/^THP\s*\(Take Home Pay\)\s*\|/i.test(_sl)) { _thpIdx = _si; _inTbl = false; continue; }
+        var _parts = _sl.split('|');
+        _sumThp += _toNum_(_parts[_parts.length - 1]);
+      }
+      if (_thpIdx !== -1) {
+        _sLines[_thpIdx] = 'THP (Take Home Pay) | ' + _fmtRp_(_sumThp);
+        _syncText_ = _sLines.join('\n');
+      }
+    }
+    var rawLines_ = _syncText_.split(/\n+/);
     var outParts_ = [];
     for (var li_ = 0; li_ < rawLines_.length; li_++) {
       var parCheck = rawLines_[li_].trim();
@@ -7085,7 +7105,7 @@
           (it.lemburPerHari ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Lembur / Hari</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.lemburPerHari) + '</td></tr>' : '') +
           (it.performa ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Performa / Bonus</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.performa) + '</td></tr>' : '') +
         '</table>' +
-        '<div style="margin-top:12px;">' + (bodyParas || '<p style="font-size:12pt;color:#64748b;font-style:italic;">(Isi surat belum ditulis.)</p>') + '</div>' +
+        '<div class="se-paper-body" style="margin-top:12px;">' + (bodyParas || '<p style="font-size:12pt;color:#64748b;font-style:italic;">(Isi surat belum ditulis.)</p>') + '</div>' +
         (function() {
           var isDualSig = /kontrak|perjanjian|pks|kerja sama|murabahah|akad|addendum/i.test(String(it.jenisSurat || '') + ' ' + String(it.isiSurat || '').slice(0, 120));
           if (isDualSig) {
@@ -7138,6 +7158,7 @@
           '<div id="seScaleLbl" style="font-size:10.5px;color:#cbd5e1;">Menyesuaikan skala layar agar seluruh A4 terlihat utuh.</div>' +
         '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+          '<button type="button" id="seDirectEditBtn" style="padding:7px 13px;border-radius:8px;background:#d97706;color:#fff;font-size:12px;font-weight:700;border:none;cursor:pointer;">Edit Langsung di Kertas</button>' +
           '<button type="button" id="sePrintBtn" style="padding:7px 14px;border-radius:8px;background:#0d9488;color:#fff;font-size:12px;font-weight:700;border:none;cursor:pointer;">Cetak / Simpan PDF</button>' +
           '<button type="button" id="seCloseBtn" style="padding:7px 12px;border-radius:8px;background:#334155;color:#fff;font-size:12px;font-weight:700;border:none;cursor:pointer;">Tutup ×</button>' +
         '</div>' +
@@ -7163,6 +7184,93 @@
     };
     setTimeout(applyScale, 40);
     window.addEventListener('resize', applyScale);
+    var _isEditingPaper = false;
+    var _recalcPaperThp = function(root) {
+      var tables = root.querySelectorAll('table');
+      tables.forEach(function(tbl) {
+        var rows = tbl.querySelectorAll('tr');
+        if (!rows.length) return;
+        var hdrTxt = (rows[0].textContent || '').trim();
+        if (!/KOMPONEN GAJI/i.test(hdrTxt)) return;
+        var toN = function(v) { var n = parseInt(String(v || '').replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; };
+        var fm = function(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+        var sum = 0, thpCell = null;
+        for (var ri = 1; ri < rows.length; ri++) {
+          var tds = rows[ri].querySelectorAll('td,th');
+          if (tds.length < 2) continue;
+          var lbl = (tds[0].textContent || '').trim();
+          if (/THP|Take Home Pay/i.test(lbl)) { thpCell = tds[tds.length - 1]; continue; }
+          sum += toN(tds[tds.length - 1].textContent);
+        }
+        if (thpCell) thpCell.textContent = fm(sum);
+      });
+    };
+    var _paperToText = function(root) {
+      var out = [];
+      var walk = function(node) {
+        if (!node || node.nodeType !== 1) return;
+        var tag = node.tagName.toLowerCase();
+        if (tag === 'table') {
+          node.querySelectorAll('tr').forEach(function(tr) {
+            var cells = Array.from(tr.querySelectorAll('td,th')).map(function(c) { return (c.textContent || '').trim(); });
+            if (cells.some(Boolean)) out.push(cells.join(' | '));
+          });
+          return;
+        }
+        if (tag === 'p' || tag === 'div') {
+          if (node.querySelector('table,p,div')) {
+            Array.from(node.children).forEach(walk);
+          } else {
+            var t = (node.innerText || node.textContent || '').trim();
+            if (t) out.push(t);
+          }
+          return;
+        }
+        Array.from(node.children).forEach(walk);
+      };
+      walk(root);
+      return out.join('\n');
+    };
+    var _editBtn = document.getElementById('seDirectEditBtn');
+    if (_editBtn) _editBtn.onclick = function() {
+      var stage = document.getElementById('seA4Stage');
+      if (!stage) return;
+      var bodyEl = stage.querySelector('.se-paper-body') || stage;
+      if (!_isEditingPaper) {
+        _isEditingPaper = true;
+        bodyEl.setAttribute('contenteditable', 'true');
+        bodyEl.style.outline = '2px dashed #f59e0b';
+        bodyEl.style.outlineOffset = '4px';
+        bodyEl.style.cursor = 'text';
+        bodyEl.oninput = function() { _recalcPaperThp(bodyEl); };
+        _editBtn.textContent = 'Simpan Perubahan Kertas';
+        _editBtn.style.background = '#059669';
+        notify_('Mode Edit Langsung aktif — klik teks atau angka tabel untuk mengubah.');
+      } else {
+        _recalcPaperThp(bodyEl);
+        _isEditingPaper = false;
+        bodyEl.removeAttribute('contenteditable');
+        bodyEl.style.outline = '';
+        bodyEl.style.outlineOffset = '';
+        bodyEl.style.cursor = '';
+        var newTxt = _paperToText(bodyEl);
+        if (it.id && newTxt) {
+          var target = _items.find(function(x) { return x.id === it.id; });
+          if (target) {
+            target.isiSurat = newTxt;
+            target.waktuSimpan = nowStr_();
+            it.isiSurat = newTxt;
+            saveLocal_(_items);
+            var ta = document.getElementById('seIsi');
+            if (ta && document.getElementById('seNomor') && document.getElementById('seNomor').value === (target.nomor || '')) ta.value = newTxt;
+            renderAll_();
+          }
+        }
+        _editBtn.textContent = 'Edit Langsung di Kertas';
+        _editBtn.style.background = '#d97706';
+        notify_('Perubahan langsung di kertas tersimpan & THP otomatis dihitung ulang!');
+      }
+    };
     document.getElementById('seCloseBtn').onclick = function() { window.removeEventListener('resize', applyScale); closeModal_(); };
     document.getElementById('sePrintBtn').onclick = function() {
       var w = window.open('', '_blank');
@@ -7186,6 +7294,7 @@
       durasi: g('seDurasi'),
       nominal: g('seNominal'),
       tunjangan: g('seTunjangan'),
+      tunjanganPerforma: g('seTunjanganPerforma'),
       lembur: g('seLembur'),
       lemburPerHari: g('seLemburPerHari'),
       performa: g('sePerforma'),
@@ -7208,6 +7317,7 @@
     s('seDurasi', it.durasi);
     s('seNominal', it.nominal);
     s('seTunjangan', it.tunjangan);
+    s('seTunjanganPerforma', it.tunjanganPerforma);
     s('seLembur', it.lembur);
     s('seLemburPerHari', it.lemburPerHari);
     s('sePerforma', it.performa);
@@ -7257,6 +7367,7 @@
         return '<tr><td style="padding:10px 12px;font-family:monospace;font-size:11px;color:#0f766e;">' + esc_(it.nomor || '-') + '</td>' +
           '<td style="padding:10px 12px;font-size:12px;"><strong>' + esc_(it.penerima || '-') + '</strong><div style="font-size:11px;color:#64748b;">' + esc_(it.perihal || it.jenisSurat || '') + '</div></td>' +
           '<td style="padding:10px 12px;text-align:right;white-space:nowrap;">' +
+            '<button type="button" onclick="window.__sePaperEdit_(\'' + id + '\')" style="padding:5px 9px;border-radius:6px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:11px;font-weight:700;margin-right:4px;">Edit di Kertas</button>' +
             '<button type="button" onclick="window.__seEdit_(\'' + id + '\')" style="padding:5px 9px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:700;margin-right:4px;">Edit Lengkap</button>' +
             '<button type="button" onclick="window.__sePrev_(\'' + id + '\')" style="padding:5px 9px;border-radius:6px;border:1px solid #99f6e4;background:#f0fdfa;color:#115e59;font-size:11px;font-weight:600;margin-right:4px;">Pratinjau</button>' +
             '<button type="button" onclick="window.__seAcc_(\'' + id + '\')" style="padding:5px 10px;border-radius:6px;border:none;background:#0f3d3e;color:#fff;font-size:11px;font-weight:700;">ACC → Terbit</button>' +
@@ -7357,11 +7468,6 @@
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Jabatan / UP</label><input id="seJabatan" type="text" placeholder="Contoh: Kepala Sekolah / Direktur" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Alamat / Kota</label><input id="seExtra" type="text" placeholder="Kota / alamat tujuan (opsional)" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Durasi / Masa Berlaku</label><input id="seDurasi" type="text" placeholder="Contoh: 12 Bulan (Jan–Des 2027)" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
-              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Nominal Gaji / Nilai Kontrak</label><input id="seNominal" type="text" placeholder="Contoh: Rp 4.500.000 / bulan" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #34d399;background:#ecfdf5;border-radius:8px;font-weight:600;"></div>' +
-              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Tunjangan / Fasilitas</label><input id="seTunjangan" type="text" placeholder="Contoh: Tunjangan transport &amp; makan" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
-              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Lembur</label><input id="seLembur" type="text" placeholder="Contoh: Rp 50.000 / jam" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
-              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Lembur / Hari</label><input id="seLemburPerHari" type="text" placeholder="Contoh: Rp 100.000 / hari" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
-              '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Performa / Bonus</label><input id="sePerforma" type="text" placeholder="Contoh: Insentif KPI / Bonus performa" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
               '<div style="grid-column:1/-1;"><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Perihal</label><input id="sePerihal" type="text" placeholder="Ringkasan perihal surat" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div style="grid-column:1/-1;"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;"><label style="font-weight:600;color:#475569;">Isi Surat Lengkap</label><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;"><select id="seTplVariant" style="padding:3px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:11px;color:#334155;"><option value="auto">Template sesuai Jenis Surat</option><option value="PKT">Akad Karyawan Tetap (PKT)</option><option value="PKK">Akad Karyawan Kontrak (PKK)</option><option value="PKP">Akad Masa Percobaan (PKP)</option></select><button type="button" onclick="window.__seApplyTemplate_()" style="padding:4px 10px;border-radius:6px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Isi Template Otomatis</button></div></div><textarea id="seIsi" rows="8" placeholder="Tulis paragraf isi surat di sini atau klik Isi Template Otomatis..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;line-height:1.5;"></textarea></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Penanda Tangan</label><input id="seTtdNama" type="text" value="HRD Yayasan LTI" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
@@ -7499,16 +7605,20 @@
     var body = '';
     var build14PasalKontrak_ = function() {
       var gajiNum = parseInt(String(gaji || '').replace(/[^0-9]/g, ''), 10) || 2000000;
-      var tunjNum = parseInt(String(it.tunjangan || '').replace(/[^0-9]/g, ''), 10) || 300000;
+      var tunjNum = parseInt(String(it.tunjangan || '').replace(/[^0-9]/g, ''), 10);
+      if (isNaN(tunjNum)) tunjNum = 300000;
+      var tunjPerfNum = parseInt(String(it.tunjanganPerforma || '').replace(/[^0-9]/g, ''), 10);
+      if (isNaN(tunjPerfNum)) tunjPerfNum = 300000;
       var lbrNum = parseInt(String(it.lembur || '').replace(/[^0-9]/g, ''), 10) || 0;
       var perfNum = parseInt(String(it.performa || '').replace(/[^0-9]/g, ''), 10) || 0;
       var fmtRp_ = function(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
       var lbrDesc = lembur ? (' (' + lembur + ')') : ' (tarif Rp 15.000 per jam)';
       if (lemburHari) lbrDesc += ' / ' + lemburHari;
       var perfDesc = perf ? (' (' + perf + ')') : ' dengan skema 2% dari selisih antara target dan capaian';
-      var totalThp = gajiNum + tunjNum + 300000 + (lbrNum > 0 && lbrNum < 100000 ? 500000 : lbrNum) + perfNum;
+      var lbrRowVal = (lbrNum >= 100000) ? lbrNum : 500000;
+      var totalThp = gajiNum + tunjNum + tunjPerfNum + lbrRowVal + perfNum;
       var durText = it.durasi || '12 bulan ke depan dengan tiga bulan pertama merupakan masa percobaan';
-      var lbrRowNom = (lbrNum > 100000) ? fmtRp_(lbrNum) : '500.000';
+      var lbrRowNom = fmtRp_(lbrRowVal);
       var tunjLabel = it.tunjangan ? ('Tunjangan Operasional (' + it.tunjangan + ')*') : 'Tunjangan Operasional (Komunikasi + Transportasi)*';
       var tglRaw = it.tanggal ? new Date(it.tanggal + 'T00:00:00') : new Date();
       var hariArr = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
@@ -7558,7 +7668,7 @@
         'KOMPONEN GAJI | NOMINAL (Rp)\n' +
         'Gaji Pokok | ' + fmtRp_(gajiNum) + '\n' +
         tunjLabel + ' | ' + fmtRp_(tunjNum) + '\n' +
-        'Tunjangan Performa | 300.000\n' +
+        'Tunjangan Performa | ' + fmtRp_(tunjPerfNum) + '\n' +
         'Lembur** | ' + lbrRowNom + '\n' +
         'Bonus Performa (relatif tergantung capaian target)*** | ' + fmtRp_(perfNum) + '\n' +
         'THP (Take Home Pay) | ' + fmtRp_(totalThp) + '\n' +
@@ -7702,6 +7812,7 @@
     renderAll_();
     notify_('Surat ' + (rec.nomor || rec.penerima) + ' → ' + rec.status);
   };
+  window.__sePaperEdit_ = function(id) { var it = _items.find(function(x) { return x.id === id; }); if (!it) return; openPreview_(it); var b = document.getElementById('seDirectEditBtn'); if (b) b.click(); };
   window.__seEdit_ = function(id) { var it = _items.find(function(x) { return x.id === id; }); if (!it) return; _subTab = 'buat'; renderAll_(); fillForm_(it); };
   window.__seToRev_ = function(id) { var it = _items.find(function(x) { return x.id === id; }); if (!it) return; it.status = 'Menunggu Review'; saveLocal_(_items); renderAll_(); };
   window.__seAcc_ = function(id) { var it = _items.find(function(x) { return x.id === id; }); if (!it) return; it.status = 'Siap Terbit'; it.disetujuiOleh = 'HRD'; it.waktuSimpan = nowStr_(); saveLocal_(_items); _subTab = 'terbit'; renderAll_(); syncVerify_(it); notify_('Di-ACC! TTD, stempel & kartu verifikasi aktif.'); };
@@ -7711,8 +7822,8 @@
   window.__seUpload_ = function(id) { _pendingUploadId = id; var i = document.getElementById('sePdfInput'); if (i) i.click(); };
   window.__seDel_ = function(id) { if (!confirm('Hapus surat ini dari alur kerja?')) return; _items = _items.filter(function(x) { return x.id !== id; }); saveLocal_(_items); renderAll_(); };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount_);
-  else mount_();
+  // Panel LTI_SE_WORKFLOW disembunyikan agar hanya 1 editor bersih (versi lama + Antrean Tanda Tangan) yang tampil.
+  // Data alur & helper QR tetap tersimpan bila diperlukan.
 })();
 </script>
 <!-- LTI_SE_WORKFLOW_END -->
