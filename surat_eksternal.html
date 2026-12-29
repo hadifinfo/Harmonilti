@@ -5791,7 +5791,7 @@
       document.getElementById('empSigLinkInput').value = url;
       document.getElementById('empSigQrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
       var waTxt = "Assalamu'alaikum " + (m.nama || '') + ", silakan tanda tangan elektronik untuk surat " + (m.nomor || '') + " (" + (m.perihal || m.jenis || 'Yayasan LTI') + ") melalui link berikut:\n" + url;
-      var _sigWa = findPegawaiWaByName_(m.nama || ''); document.getElementById('btnWaEmpSigLink').href = 'https://wa.me/' + (_sigWa || '') + '?text=' + encodeURIComponent(waTxt);
+      var _sigWa = (typeof window.findPegawaiWaByName_ === 'function') ? window.findPegawaiWaByName_(m.nama || '') : ''; document.getElementById('btnWaEmpSigLink').href = 'https://wa.me/' + (_sigWa || '') + '?text=' + encodeURIComponent(waTxt);
       if (linkMsg) linkMsg.className = 'hidden';
       linkModal.classList.remove('hidden');
     });
@@ -5800,12 +5800,16 @@
     var btnCopy = document.getElementById('btnCopyEmpSigLink');
     if (btnCopy) btnCopy.addEventListener('click', function() {
       var val = document.getElementById('empSigLinkInput').value;
+      var inpEl = document.getElementById('empSigLinkInput');
+      var fallbackCopy = function() {
+        try { inpEl.focus(); inpEl.select(); document.execCommand('copy'); showLinkMsg('Link berhasil disalin!', false); }
+        catch (_e) { showLinkMsg('Gagal menyalin otomatis. Blok lalu tekan Salin manual.', true); }
+      };
+      if (!val) { showLinkMsg('Link masih kosong, klik Kirim Link / QR TTD terlebih dahulu.', true); return; }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(val).then(function() { showLinkMsg('Link berhasil disalin!', false); });
+        navigator.clipboard.writeText(val).then(function() { showLinkMsg('Link berhasil disalin!', false); }).catch(fallbackCopy);
       } else {
-        document.getElementById('empSigLinkInput').select();
-        document.execCommand('copy');
-        showLinkMsg('Link berhasil disalin!', false);
+        fallbackCopy();
       }
     });
     var btnCheck = document.getElementById('btnCheckEmpSigRemote');
@@ -6574,6 +6578,7 @@
     }
     return '';
   }
+  window.findPegawaiWaByName_ = findPegawaiWaByName_;
 
   function openExactPrintWindow_(item, isFinal) {
     var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
