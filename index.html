@@ -21471,13 +21471,18 @@ async function submitAdminResetPassword(e) {
         if (!seen[k].nip && nip) seen[k].nip = String(nip).trim();
         return;
       }
-      var rec = { nama: n, jabatan: String(jab || '').trim(), divisi: String(div || '').trim(), nip: String(nip || '').trim() };
+      var mInfo = (typeof getStaffMetaInfo === 'function') ? (getStaffMetaInfo(n) || {}) : {};
+      var cInfo = (typeof findEmployeeContact === 'function') ? (findEmployeeContact(n) || {}) : {};
+      var resolvedNip = String(nip || mInfo.nip || cInfo.nipRaw || cInfo.nip || '').trim();
+      var resolvedJab = String(jab || mInfo.jabatan || '').trim();
+      var resolvedDiv = String(div || mInfo.divisi || '').trim();
+      var rec = { nama: n, jabatan: resolvedJab, divisi: resolvedDiv, nip: resolvedNip };
       seen[k] = rec;
       out.push(rec);
     };
     if (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai)) {
       RAW_DATA.pegawai.forEach(function(p) {
-        addOne(p.nama || p.Nama, p.jabatan || p.Jabatan || p.posisi || p.role, p.divisi || p.departemen || p.dept, p.nip || p.NIP || p.id || '');
+        addOne(p.nama || p.Nama, p.jabatan || p.Jabatan || p.posisi || p.role, p.divisi || p.departemen || p.dept, p.nip || p.NIP || p.nipRaw || p.id || '');
       });
     }
     var sel = document.getElementById('letterStaffSelect');
@@ -21536,8 +21541,10 @@ async function submitAdminResetPassword(e) {
     inp.value = val;
     inp.classList.add('hidden');
     var opt = dd.options[dd.selectedIndex];
-    var autoJab = opt ? (opt.getAttribute('data-jab') || '') : '';
-    var autoNip = opt ? (opt.getAttribute('data-nip') || '') : '';
+    var mInfo = (typeof getStaffMetaInfo === 'function') ? (getStaffMetaInfo(val) || {}) : {};
+    var cInfo = (typeof findEmployeeContact === 'function') ? (findEmployeeContact(val) || {}) : {};
+    var autoJab = (opt ? (opt.getAttribute('data-jab') || '') : '') || mInfo.jabatan || mInfo.divisi || '';
+    var autoNip = (opt ? (opt.getAttribute('data-nip') || '') : '') || mInfo.nip || cInfo.nipRaw || cInfo.nip || '';
     var nipEl = document.getElementById('srNip');
     if (jab && autoJab) jab.value = autoJab;
     if (nipEl) nipEl.value = autoNip;
@@ -21660,6 +21667,7 @@ async function submitAdminResetPassword(e) {
           '<td class="px-3 py-2 whitespace-nowrap">' + statusBadge_(it.status) + '</td>' +
           '<td class="px-3 py-2 text-right whitespace-nowrap space-x-1">' +
             '<button type="button" onclick="window.__srPreviewId_(\'' + id + '\')" class="px-2 py-1 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold">Pratinjau / PDF</button>' +
+            '<button type="button" onclick="window.__srSyncQr_(\'' + id + '\')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Sinkron QR</button>' +
             '<button type="button" onclick="window.__srUploadPdf_(\'' + id + '\')" class="px-2 py-1 rounded bg-violet-50 text-violet-800 border border-violet-200 text-[11px] font-semibold">' + (pdf ? 'Ganti PDF' : 'Upload PDF') + '</button>' +
             '<button type="button" onclick="window.__srDel_(\'' + id + '\')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">Hapus</button>' +
           '</td></tr>';
@@ -21918,7 +21926,19 @@ async function submitAdminResetPassword(e) {
     if (typeof showToast === 'function') showToast('Surat resmi diterbitkan & kartu verifikasi aktif!');
   };
   window.__srPreviewNow_ = function() { openPreview_(Object.assign({ status: 'Draft' }, readForm_())); };
-  window.__srPreviewId_ = function(id) { var it = _items.find(function(x) { return x.id === id; }); if (it) openPreview_(it); };
+  window.__srPreviewId_ = function(id) {
+    var it = _items.find(function(x) { return x.id === id; });
+    if (!it) return;
+    if (it.status === 'Siap Terbit' || it.status === 'Diterbitkan' || it.status === 'Diarsipkan') { syncVerifyRecord_(it); }
+    openPreview_(it);
+  };
+  window.__srSyncQr_ = function(id) {
+    var it = _items.find(function(x) { return x.id === id; });
+    if (!it) return;
+    syncVerifyRecord_(it).then(function() {
+      if (typeof showToast === 'function') showToast('Kode QR ' + verifyCode_(it) + ' disinkronkan ke server!');
+    });
+  };
   window.__srUploadPdf_ = function(id) { _pendingUploadId = id; bindPdfInput_(); var i = document.getElementById('srPdfFileInput'); if (i) i.click(); };
   window.__srDel_ = async function(id) {
     if (!confirm('Hapus surat resmi ini dari alur kerja?')) return;
