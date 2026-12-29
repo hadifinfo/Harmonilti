@@ -6958,9 +6958,75 @@
     var wmText = status === 'Diterbitkan' ? '' : (status === 'Siap Terbit' ? 'SIAP TERBIT' : status.toUpperCase());
     var wmHtml = wmText ? '<div style="position:fixed;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:56px;font-weight:900;color:rgba(180,83,9,.09);letter-spacing:6px;pointer-events:none;white-space:nowrap;z-index:0;">' + esc_(wmText) + '</div>' : '';
 
-    var bodyParas = String(it.isiSurat || '').split(/\n+/).filter(Boolean).map(function(par) {
-      return '<p style="margin:0 0 12px;font-size:12pt;line-height:1.65;text-align:justify;">' + esc_(par) + '</p>';
-    }).join('');
+    var boldTerms_ = function(safeTxt) {
+      return safeTxt
+        .replace(/\b(PIHAK KESATU|PIHAK KEDUA|Pihak Pertama|Pihak Kedua|Pihak Kesatu|Para Pihak)\b/g, '<strong>$1</strong>')
+        .replace(/(Yayasan Lembaga Tarbiyyah Islamiyyah \(LTI\)|Lembaga Tarbiyyah Islamiyyah \(LTI\))/g, '<strong>$1</strong>');
+    };
+    var rawLines_ = String(it.isiSurat || '').split(/\n+/);
+    var outParts_ = [];
+    for (var li_ = 0; li_ < rawLines_.length; li_++) {
+      var parCheck = rawLines_[li_].trim();
+      if (!parCheck) continue;
+      if (parCheck.indexOf('|') !== -1) {
+        var tRows = [];
+        while (li_ < rawLines_.length && rawLines_[li_].trim().indexOf('|') !== -1) {
+          tRows.push(rawLines_[li_].trim().split('|').map(function(c) { return c.trim(); }));
+          li_++;
+        }
+        li_--;
+        var tHtml = '<table style="width:100%;border-collapse:collapse;margin:10px 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;border:1px solid #cbd5e1;">';
+        for (var r_ = 0; r_ < tRows.length; r_++) {
+          var isHdr = (r_ === 0);
+          var isThp = !isHdr && /THP|Take Home Pay|TOTAL/i.test(tRows[r_][0] || '');
+          var bg = isHdr ? '#f1f5f9' : (isThp ? '#f8fafc' : '#ffffff');
+          var fw = (isHdr || isThp) ? '700' : '400';
+          tHtml += '<tr style="background:' + bg + ';">';
+          for (var c_ = 0; c_ < tRows[r_].length; c_++) {
+            var align = (c_ === tRows[r_].length - 1) ? 'right' : 'left';
+            tHtml += '<td style="border:1px solid #cbd5e1;padding:6px 10px;text-align:' + align + ';font-weight:' + fw + ';color:#0f172a;">' + esc_(tRows[r_][c_]) + '</td>';
+          }
+          tHtml += '</tr>';
+        }
+        tHtml += '</table>';
+        outParts_.push(tHtml);
+        continue;
+      }
+      outParts_.push((function(par) {
+      var mPasal = par.match(/^(PASAL\s+\d+)\s*(?:[—–\-:]\s*(.+))?$/i);
+      if (mPasal) {
+        var pHead = mPasal[1].toUpperCase();
+        var pSub = mPasal[2] ? mPasal[2].trim().toUpperCase() : '';
+        return '<div style="text-align:center;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:11pt;line-height:1.38;margin:14px 0 6px;color:#0f172a;page-break-after:avoid;">' +
+          '<div>' + esc_(pHead) + '</div>' +
+          (pSub ? '<div>' + esc_(pSub) + '</div>' : '') +
+        '</div>';
+      }
+      var mId = par.match(/^(Nama|Jabatan|Alamat|NIK|NIP)\s*:\s*(.*)$/i);
+      if (mId) {
+        return '<div style="display:flex;align-items:flex-start;font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.5;margin:1px 0 1px 16px;">' +
+          '<span style="width:92px;flex-shrink:0;font-weight:700;color:#1e293b;">' + esc_(mId[1]) + '</span>' +
+          '<span style="width:14px;flex-shrink:0;">:</span>' +
+          '<span style="flex:1;">' + boldTerms_(esc_(mId[2])) + '</span>' +
+        '</div>';
+      }
+      var mNum = par.match(/^(\d+\.)\s+(.*)$/);
+      if (mNum) {
+        return '<p style="margin:0 0 5px;padding-left:22px;text-indent:-18px;font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.55;text-align:justify;color:#0f172a;">' +
+          '<span style="display:inline-block;width:18px;text-indent:0;">' + esc_(mNum[1]) + '</span>' +
+          boldTerms_(esc_(mNum[2])) +
+        '</p>';
+      }
+      if (/^Selama (akad|masa percobaan) berlangsung/i.test(par) || /^Demikian akad ini dibuat/i.test(par)) {
+        return '<p style="margin:10px 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.55;text-align:justify;color:#0f172a;">' + boldTerms_(esc_(par)) + '</p>';
+      }
+      if (/^\*{1,3}\)/.test(par) || /^[•\-]\s+/.test(par)) {
+        return '<p style="margin:0 0 2px;padding-left:' + (/^[•\-]/.test(par) ? '18px' : '4px') + ';font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.45;color:#334155;">' + esc_(par) + '</p>';
+      }
+      return '<p style="margin:0 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.55;text-align:justify;color:#0f172a;">' + boldTerms_(esc_(par)) + '</p>';
+      })(parCheck));
+    }
+    var bodyParas = outParts_.filter(Boolean).join('');
     var vCode = verifyCode_(it);
     var verifyUrl = verifyCardUrl_(it);
     var qrData = isApproved ? verifyUrl : ('YAYASAN LTI BANDUNG\nNomor: ' + (it.nomor || '-') + '\nStatus: ' + status + '\nKode: ' + vCode);
@@ -6991,7 +7057,7 @@
         '</div>'
       : '<div style="border:1.5px dashed #f59e0b;background:#fffbeb;border-radius:10px;padding:8px 12px;font-size:10.5px;color:#92400e;"><strong>Status: ' + esc_(status) + '</strong><br>TTD, stempel &amp; QR verifikasi aktif setelah ACC.</div>';
 
-    return '<div style="position:relative;width:210mm;min-height:297mm;box-sizing:border-box;margin:0 auto;background:#ffffff;color:#1e293b;box-shadow:0 8px 30px rgba(0,0,0,.22);overflow:hidden;font-family:Inter,Arial,sans-serif;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;">' +
+    return '<div style="position:relative;width:210mm;min-height:297mm;box-sizing:border-box;margin:0 auto;background:#ffffff;color:#1e293b;box-shadow:0 8px 30px rgba(0,0,0,.22);overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.5;display:flex;flex-direction:column;">' +
       wmHtml +
       '<div style="position:relative;z-index:1;padding:16mm 18mm 16mm;flex:1;display:flex;flex-direction:column;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px double #0f3d3e;padding-bottom:12px;margin-bottom:14px;">' +
@@ -7020,15 +7086,37 @@
           (it.performa ? '<tr><td style="padding:3px 0;font-weight:700;color:#334155;">Performa / Bonus</td><td style="padding:3px 0;">:</td><td style="padding:3px 0;">' + esc_(it.performa) + '</td></tr>' : '') +
         '</table>' +
         '<div style="margin-top:12px;">' + (bodyParas || '<p style="font-size:12pt;color:#64748b;font-style:italic;">(Isi surat belum ditulis.)</p>') + '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:auto;padding-top:18px;font-family:Inter,Arial,sans-serif;">' +
-          qrBlock +
-          '<div style="text-align:center;min-width:210px;font-size:11pt;line-height:1.45;">' +
-            '<div>Bandung, ' + esc_(fmtTgl_(it.tanggal)) + '</div>' +
-            '<div style="font-weight:600;color:#334155;margin-top:2px;">' + esc_(it.ttdJabatan || 'Divisi Sumber Daya Manusia (HRD)') + '</div>' +
-            ttdVisual +
-            '<div style="font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#0f172a;">' + esc_(it.ttdNama || 'Manajemen Yayasan LTI') + '</div>' +
-          '</div>' +
-        '</div>' +
+        (function() {
+          var isDualSig = /kontrak|perjanjian|pks|kerja sama|murabahah|akad|addendum/i.test(String(it.jenisSurat || '') + ' ' + String(it.isiSurat || '').slice(0, 120));
+          if (isDualSig) {
+            return '<div style="margin-top:auto;padding-top:20px;font-family:Arial,Helvetica,sans-serif;page-break-inside:avoid;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;text-align:center;font-size:11pt;line-height:1.45;">' +
+                '<div style="flex:1;">' +
+                  '<div style="font-weight:700;color:#334155;">Pihak Pertama,</div>' +
+                  ttdVisual +
+                  '<div style="font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#0f172a;">' + esc_(it.ttdNama || 'Uus Genius Usman') + '</div>' +
+                  '<div style="font-size:9.5pt;color:#475569;">' + esc_(it.ttdJabatan || 'Yayasan LTI') + '</div>' +
+                '</div>' +
+                '<div style="flex:1;">' +
+                  '<div style="font-weight:700;color:#334155;">Pihak Kedua,</div>' +
+                  '<div style="height:68px;margin:8px auto 4px;"></div>' +
+                  '<div style="font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#0f172a;">' + esc_(it.penerima || '...............................') + '</div>' +
+                  (it.jabatan ? '<div style="font-size:9.5pt;color:#475569;">' + esc_(it.jabatan) + '</div>' : '') +
+                '</div>' +
+              '</div>' +
+              '<div style="margin-top:16px;display:flex;justify-content:center;">' + qrBlock + '</div>' +
+            '</div>';
+          }
+          return '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:auto;padding-top:18px;font-family:Arial,Helvetica,sans-serif;">' +
+            qrBlock +
+            '<div style="text-align:center;min-width:210px;font-size:11pt;line-height:1.45;">' +
+              '<div>Bandung, ' + esc_(fmtTgl_(it.tanggal)) + '</div>' +
+              '<div style="font-weight:600;color:#334155;margin-top:2px;">' + esc_(it.ttdJabatan || 'Divisi Sumber Daya Manusia (HRD)') + '</div>' +
+              ttdVisual +
+              '<div style="font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#0f172a;">' + esc_(it.ttdNama || 'Manajemen Yayasan LTI') + '</div>' +
+            '</div>' +
+          '</div>';
+        })() +
       '</div></div>';
   }
 
@@ -7275,7 +7363,7 @@
               '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Lembur / Hari</label><input id="seLemburPerHari" type="text" placeholder="Contoh: Rp 100.000 / hari" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
               '<div data-se-kontrak-only="1"><label style="display:block;font-weight:600;color:#065f46;margin-bottom:3px;">Performa / Bonus</label><input id="sePerforma" type="text" placeholder="Contoh: Insentif KPI / Bonus performa" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #6ee7b7;background:#ecfdf5;border-radius:8px;"></div>' +
               '<div style="grid-column:1/-1;"><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Perihal</label><input id="sePerihal" type="text" placeholder="Ringkasan perihal surat" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
-              '<div style="grid-column:1/-1;"><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Isi Surat Lengkap</label><textarea id="seIsi" rows="4" placeholder="Tulis paragraf isi surat di sini..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"></textarea></div>' +
+              '<div style="grid-column:1/-1;"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;"><label style="font-weight:600;color:#475569;">Isi Surat Lengkap</label><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;"><select id="seTplVariant" style="padding:3px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:11px;color:#334155;"><option value="auto">Template sesuai Jenis Surat</option><option value="PKT">Akad Karyawan Tetap (PKT)</option><option value="PKK">Akad Karyawan Kontrak (PKK)</option><option value="PKP">Akad Masa Percobaan (PKP)</option></select><button type="button" onclick="window.__seApplyTemplate_()" style="padding:4px 10px;border-radius:6px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Isi Template Otomatis</button></div></div><textarea id="seIsi" rows="8" placeholder="Tulis paragraf isi surat di sini atau klik Isi Template Otomatis..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;line-height:1.5;"></textarea></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Penanda Tangan</label><input id="seTtdNama" type="text" value="HRD Yayasan LTI" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Jabatan Penanda Tangan</label><input id="seTtdJabatan" type="text" value="Bagian HRD &amp; Administrasi" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
               '<div><label style="display:block;font-weight:600;color:#475569;margin-bottom:3px;">Link PDF Drive</label><input id="sePdfLink" type="url" placeholder="Otomatis terisi saat Upload PDF" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;"></div>' +
@@ -7381,6 +7469,223 @@
     } else {
       notify_('Indeks Nomor Surat belum siap.');
     }
+  };
+  window.__seApplyTemplate_ = function() {
+    var it = readForm_();
+    var vEl = document.getElementById('seTplVariant');
+    var isiEl = document.getElementById('seIsi');
+    if (!isiEl) return;
+    var variant = (vEl && vEl.value && vEl.value !== 'auto') ? vEl.value : '';
+    var j = String(it.jenisSurat || '');
+    var tglTxt = fmtTgl_(it.tanggal);
+    var p1 = it.ttdNama || 'Uus Genius Usman';
+    var p1Jab = it.ttdJabatan || 'Ketua Yayasan Lembaga Tarbiyyah Islamiyyah';
+    var p2 = it.penerima || '________________';
+    var p2Jab = it.jabatan || '________________';
+    var alamat = it.extra || '________________';
+    var durasi = it.durasi || '____ bulan';
+    var gaji = it.nominal || 'Rp ________';
+    var tunj = it.tunjangan || 'mengacu kepada Peraturan Yayasan LTI';
+    var lembur = it.lembur || '';
+    var lemburHari = it.lemburPerHari || '';
+    var perf = it.performa || '';
+    var perihal = it.perihal || j;
+    var upahTambahan = [];
+    if (lembur) upahTambahan.push('Ketentuan lembur: ' + lembur + '.');
+    if (lemburHari) upahTambahan.push('Ketentuan lembur per hari: ' + lemburHari + '.');
+    if (perf) upahTambahan.push('Insentif performa/bonus: ' + perf + '.');
+    var upahExtraTxt = upahTambahan.length ? ('\n' + upahTambahan.join('\n')) : '';
+
+    var body = '';
+    var build14PasalKontrak_ = function() {
+      var gajiNum = parseInt(String(gaji || '').replace(/[^0-9]/g, ''), 10) || 2000000;
+      var tunjNum = parseInt(String(it.tunjangan || '').replace(/[^0-9]/g, ''), 10) || 300000;
+      var lbrNum = parseInt(String(it.lembur || '').replace(/[^0-9]/g, ''), 10) || 0;
+      var perfNum = parseInt(String(it.performa || '').replace(/[^0-9]/g, ''), 10) || 0;
+      var fmtRp_ = function(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+      var lbrDesc = lembur ? (' (' + lembur + ')') : ' (tarif Rp 15.000 per jam)';
+      if (lemburHari) lbrDesc += ' / ' + lemburHari;
+      var perfDesc = perf ? (' (' + perf + ')') : ' dengan skema 2% dari selisih antara target dan capaian';
+      var totalThp = gajiNum + tunjNum + 300000 + (lbrNum > 0 && lbrNum < 100000 ? 500000 : lbrNum) + perfNum;
+      var durText = it.durasi || '12 bulan ke depan dengan tiga bulan pertama merupakan masa percobaan';
+      var lbrRowNom = (lbrNum > 100000) ? fmtRp_(lbrNum) : '500.000';
+      var tunjLabel = it.tunjangan ? ('Tunjangan Operasional (' + it.tunjangan + ')*') : 'Tunjangan Operasional (Komunikasi + Transportasi)*';
+      var tglRaw = it.tanggal ? new Date(it.tanggal + 'T00:00:00') : new Date();
+      var hariArr = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+      var blnArr = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      var hariTxt = isNaN(tglRaw.getTime()) ? '________' : hariArr[tglRaw.getDay()];
+      var tglNum = isNaN(tglRaw.getTime()) ? '__' : tglRaw.getDate();
+      var blnTxt = isNaN(tglRaw.getTime()) ? '________' : blnArr[tglRaw.getMonth()];
+      var thnTxt = isNaN(tglRaw.getTime()) ? '2027' : tglRaw.getFullYear();
+
+      return (
+        'Pada hari ini ' + hariTxt + ', tanggal ' + tglNum + ' bulan ' + blnTxt + ' tahun ' + thnTxt + ' bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan dibawah ini:\n' +
+        'Pihak Pertama\n' +
+        'Nama: ' + p1 + '\nJabatan: ' + p1Jab + '\nAlamat: Jl. Pahlawan No. 64, Bandung\n' +
+        'Dalam melakukan perbuatan hukum ini bertindak atas nama Lembaga Tarbiyyah Islamiyyah (LTI) selanjutnya disebut Pihak Pertama.\n\n' +
+        'Pihak Kedua\n' +
+        'Nama: ' + p2 + '\nAlamat: ' + alamat + '\n' +
+        'Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut Pihak Kedua.\n\n' +
+        'Pihak Pertama dan Pihak Kedua selanjutnya disebut Para Pihak. Para Pihak setuju bersepakat dan berjanji untuk mengikatkan diri yang selanjutnya disebut dengan Akad dengan ketentuan sebagai berikut:\n\n' +
+        'PASAL 1 — LINGKUP AKAD\n' +
+        'Lingkup Akad adalah pengangkatan karyawan Yayasan Lembaga Tarbiyyah Islamiyyah (LTI).\n\n' +
+        'PASAL 2 — JANGKA WAKTU AKAD\n' +
+        '1. Jangka Waktu Akad adalah sejak ditandatangani akad ini sampai dengan ' + durText + '.\n' +
+        '2. Apabila sebelum masa percobaan berakhir dan karyawan dianggap tidak mampu, yayasan berhak memutuskan hubungan kerja dan karyawan tidak akan menuntut kompensasi apapun.\n\n' +
+        'PASAL 3 — OBJEK AKAD\n' +
+        'Pihak Pertama mengangkat Pihak Kedua sebagai karyawan Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) dengan Jabatan sebagai ' + p2Jab + '.\n' +
+        'Uraian pekerjaan (Job Description) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.\n\n' +
+        'PASAL 4 — RUANG LINGKUP PEKERJAAN\n' +
+        'Tanggung jawab utama Pihak Kedua sebagai berikut:\n' +
+        '1. Melayani komunikasi donatur secara profesional, amanah, dan responsif.\n' +
+        '2. Melakukan follow-up donatur secara berkala untuk menjaga relasi dan retensi.\n' +
+        '3. Mengelola data donatur dan memastikan kerahasiaannya.\n' +
+        '4. Menyampaikan informasi program LTI Care secara jelas dan etis.\n' +
+        '5. Memastikan seluruh transaksi donasi hanya melalui rekening resmi Yayasan.\n' +
+        '6. Menyusun laporan aktivitas harian dan laporan performa bulanan.\n\n' +
+        'PASAL 5 — WAKTU KERJA\n' +
+        '1. Jam kerja utama: Senin–Jumat, pukul 08.30–16.00 WIB.\n' +
+        '2. Respon di luar jam kerja dapat dilakukan secara kondisional dan menjadi bagian dari nilai layanan, tanpa kewajiban lembur tetap, namun diperhitungkan dalam evaluasi kinerja dan mekanisme lembur.\n\n' +
+        'PASAL 6 — HAK DAN KOMPENSASI\n' +
+        'Pihak Kedua berhak mendapatkan Upah/gaji dengan ketentuan sebagai berikut:\n' +
+        '1. Upah/gaji pokok sebesar Rp ' + fmtRp_(gajiNum) + '.\n' +
+        '2. Berhak atas tunjangan (Tunjangan Operasional / Tunjangan Performa) sesuai Peraturan Yayasan LTI.\n' +
+        '3. Lembur sesuai ketentuan dan izin Kepala Divisi' + lbrDesc + '.\n' +
+        '4. Bonus Performa diberikan jika melebihi pencapaian target' + perfDesc + '.\n' +
+        '5. Upah, tunjangan, lembur, dan bonus dibayarkan sebulan sekali pada awal bulan berikutnya dari bulan berjalan.\n' +
+        '6. Upah, tunjangan, dan bonus akan ditinjau dari waktu ke waktu sesuai dengan prestasi kerja Pihak Kedua.\n' +
+        '7. Simulasi atas upah dan bonus diberikan pada tabel di bawah ini:\n' +
+        'KOMPONEN GAJI | NOMINAL (Rp)\n' +
+        'Gaji Pokok | ' + fmtRp_(gajiNum) + '\n' +
+        tunjLabel + ' | ' + fmtRp_(tunjNum) + '\n' +
+        'Tunjangan Performa | 300.000\n' +
+        'Lembur** | ' + lbrRowNom + '\n' +
+        'Bonus Performa (relatif tergantung capaian target)*** | ' + fmtRp_(perfNum) + '\n' +
+        'THP (Take Home Pay) | ' + fmtRp_(totalThp) + '\n' +
+        '*) Diberikan jika diangkat menjadi karyawan tetap.\n' +
+        '**) Hanya simulasi, besaran lembur tergantung pada ketentuan:\n' +
+        '• Diketahui dan atas izin Kepala Divisi.\n' +
+        '• Maksimal 72 jam per bulan.\n' +
+        '***) Ketentuan bonus performa:\n' +
+        '• Hanya diberikan saat target himpunan tercapai.\n' +
+        '• Target himpunan dapat berubah dalam siklus waktu tertentu bergantung pada evaluasi yang dilakukan.\n' +
+        '• Bonus adalah 2% dari selisih antara target himpunan dan capaian per bulan.\n\n' +
+        'PASAL 7 — BONUS DAN EVALUASI\n' +
+        '1. Bonus performa bersifat tidak tetap dan diberikan berdasarkan hasil evaluasi bulanan.\n' +
+        '2. Evaluasi dilakukan secara objektif berdasarkan indikator:\n' +
+        '- Pencapaian dana\n' +
+        '- Retensi donatur\n' +
+        '- Kualitas pelayanan\n' +
+        '- Kepatuhan administrasi\n\n' +
+        'PASAL 8 — KEWAJIBAN PIHAK PERTAMA\n' +
+        'Kewajiban Pihak Pertama adalah sebagai berikut:\n' +
+        '1. Memberikan upah sebagaimana disebutkan pada Pasal 6.\n' +
+        '2. Mengatur jadwal kerja yang sesuai dengan Peraturan Yayasan LTI.\n' +
+        '3. Memberikan Hak Karyawan sesuai dengan Peraturan Yayasan LTI.\n\n' +
+        'PASAL 9 — KEWAJIBAN PIHAK KEDUA\n' +
+        'Kewajiban Pihak Kedua adalah sebagai berikut:\n' +
+        '1. Melaksanakan pekerjaan dan amanah sesuai dengan tanggung jawab yang diberikan oleh Pihak Pertama.\n' +
+        '2. Melaksanakan pekerjaan sesuai dengan jadwal kerja yang ditetapkan oleh Pihak Pertama.\n' +
+        '3. Menyimpan dan menjaga kerahasiaan baik dokumen maupun informasi apa pun milik Pihak Pertama, cetak maupun digital, dan tidak dibenarkan memberikan dokumen atau informasi yang diketahui baik secara lisan maupun tertulis kepada pihak lain.\n' +
+        '4. Menjaga dan bertanggung jawab penuh terhadap peralatan kerja.\n' +
+        '5. Apabila Pihak Kedua ingin mengundurkan diri maka surat pengunduran diri kepada Pihak Pertama sekurang-kurangnya 1 (satu) bulan sebelumnya, dan mengembalikan seluruh sarana dan prasarana kerja sebagaimana mestinya serta menyelesaikan seluruh tanggung jawab yang diemban Pihak Kedua pada saat berakhirnya hubungan kerja.\n' +
+        '6. Mengikuti aturan yang berlaku sesuai dengan Peraturan Yayasan LTI.\n\n' +
+        'PASAL 10 — HAK PIHAK PERTAMA\n' +
+        'Pihak Pertama berhak mendapatkan hasil kerja dari Pihak Kedua sebagaimana dituangkan dalam Pasal 3 Objek Akad.\n\n' +
+        'PASAL 11 — HAK PIHAK KEDUA\n' +
+        'Pihak Kedua berhak:\n' +
+        '1. Mendapatkan upah sebagaimana disebutkan dalam Pasal 6 Hak dan Kompensasi.\n' +
+        '2. Mendapatkan Hak Cuti (setelah menunaikan 1 tahun bekerja) dan Hak lainnya sesuai dengan Peraturan Yayasan LTI.\n\n' +
+        'PASAL 12 — ETIKA DAN KEPATUHAN\n' +
+        '1. Karyawan dilarang menggunakan rekening pribadi atau pihak lain untuk transaksi donasi.\n' +
+        '2. Karyawan wajib menjaga adab, akhlak, dan nilai Islami dalam seluruh interaksi.\n' +
+        '3. Pelanggaran berat terhadap amanah donatur dapat menjadi dasar sanksi atau pemutusan hubungan kerja.\n\n' +
+        'PASAL 13 — CIDERA JANJI\n' +
+        '1. Yang dimaksud Cidera Janji adalah apabila Pihak Pertama dan atau Pihak Kedua tidak melaksanakan kewajibannya.\n' +
+        '2. Jika Cidera Janji dilakukan oleh Pihak Pertama maka Pihak Kedua terbebas dari tanggung jawabnya dan berhak untuk meminta Pihak Pertama tetap memberikan hak sampai dengan jangka waktu akad berakhir.\n' +
+        '3. Jika Cidera Janji dilakukan oleh Pihak Kedua maka Pihak Pertama terbebas dari kewajibannya dan berhak untuk meminta ganti rugi sebesar kerugian materiil dan atau memutuskan Akad ini.\n\n' +
+        'PASAL 14 — PENUTUP\n' +
+        '1. Dalam pelaksanaan Akad ini apabila terjadi permasalahan maka Para Pihak sepakat menyelesaikannya dengan cara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah.\n' +
+        '2. Apabila ada hal-hal yang belum atau belum cukup diatur dalam Akad, Para Pihak akan mengaturnya bersama secara musyawarah untuk mufakat dalam suatu addendum atau dokumen tertulis lainnya dan merupakan bagian yang tidak terpisahkan dari Akad.\n\n' +
+        'Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.'
+      );
+    };
+
+    if (variant === 'PKK' || (!variant && j === 'Surat Kontrak/Perjanjian Kerja')) {
+      body = build14PasalKontrak_();
+    } else if (variant === 'PKT') {
+      // Exact structure from Google Drive: 00 [Template] Akad Karyawan Tetap
+      body =
+        'Pada hari ini, tanggal ' + tglTxt + ' bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:\n' +
+        'Nama: ' + p1 + '\nJabatan: ' + p1Jab + '\nAlamat: Jl. Pahlawan No. 64, Bandung\n' +
+        'Dalam melakukan perbuatan hukum ini bertindak atas nama Lembaga Tarbiyyah Islamiyyah (LTI) selanjutnya disebut Pihak Pertama.\n\n' +
+        'Nama: ' + p2 + '\nAlamat: ' + alamat + '\n' +
+        'Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut Pihak Kedua.\n\n' +
+        'Pihak Pertama dan Pihak Kedua selanjutnya disebut Para Pihak. Para Pihak setuju bersepakat dan berjanji untuk mengikatkan diri yang selanjutnya disebut dengan Akad dengan ketentuan sebagai berikut:\n\n' +
+        'PASAL 1 — LINGKUP AKAD\nLingkup Akad adalah pengangkatan karyawan Yayasan Lembaga Tarbiyyah Islamiyyah (LTI).\n\n' +
+        'PASAL 2 — JANGKA WAKTU AKAD\nJangka Waktu Akad adalah sejak ditandatangani akad ini sampai dengan waktu tidak tertentu.\n\n' +
+        'PASAL 3 — OBJEK AKAD\nPihak Pertama mengangkat Pihak Kedua sebagai karyawan Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) dengan Jabatan sebagai ' + p2Jab + '.\n' +
+        'Uraian pekerjaan (Job Description) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.\n\n' +
+        'PASAL 4 — UPAH\nPihak Kedua mendapatkan Upah/gaji dengan ketentuan sebagai berikut:\n' +
+        '1. Upah/gaji pokok sebesar ' + gaji + '.\n' +
+        '2. Upah dibayarkan sebulan sekali pada akhir bulan selambat-lambatnya hari kerja terakhir bulan berjalan.\n' +
+        '3. Upah akan ditinjau dari waktu ke waktu sesuai dengan prestasi kerja Pihak Kedua.\n' +
+        '4. Tunjangan dan Bonus lainnya: ' + tunj + ', merupakan komponen tambahan dari poin 1.\n' +
+        '5. Dalam hal upah/gaji belum dapat ditunaikan seluruhnya sebagaimana tertuang pada butir ke-2 dikarenakan hal finansial yang dihadapi Yayasan maka upah/gaji akan dicairkan secara bertahap dan selambat-lambatnya ditunaikan seluruhnya paling lambat di hari ke-10 di awal bulan berikutnya.' + upahExtraTxt + '\n\n' +
+        'PASAL 5 — KEWAJIBAN PIHAK PERTAMA\n1. Memberikan upah sebagaimana disebutkan pada pasal upah.\n2. Mengatur jadwal kerja yang sesuai dengan Peraturan Yayasan LTI.\n3. Memberikan Hak Karyawan sesuai dengan Peraturan Yayasan LTI.\n\n' +
+        'PASAL 6 — KEWAJIBAN PIHAK KEDUA\n1. Melaksanakan pekerjaan dan amanah sesuai dengan tanggung jawab yang diberikan oleh Pihak Pertama.\n2. Melaksanakan pekerjaan sesuai dengan jadwal kerja yang ditetapkan oleh Pihak Pertama.\n3. Menyimpan dan menjaga kerahasiaan baik dokumen maupun informasi milik Pihak Pertama dan tidak dibenarkan memberikan dokumen atau informasi yang diketahui baik secara lisan maupun tertulis kepada pihak lain.\n4. Menjaga dan bertanggung jawab penuh terhadap peralatan kerja.\n5. Apabila Pihak Kedua ingin mengundurkan diri maka menyampaikan surat pengunduran diri kepada Pihak Pertama sekurang-kurangnya 1 (satu) bulan sebelumnya, dan mengembalikan seluruh sarana dan prasarana kerja sebagaimana mestinya serta menyelesaikan seluruh tanggung jawab yang diemban Pihak Kedua pada saat berakhirnya hubungan kerja.\n6. Mengikuti aturan yang berlaku sesuai dengan Peraturan Yayasan LTI.\n\n' +
+        'PASAL 7 — HAK PIHAK PERTAMA\nPihak Pertama berhak mendapatkan hasil kerja dari Pihak Kedua sebagaimana dituangkan dalam Pasal 3 Objek Akad.\n\n' +
+        'PASAL 8 — HAK PIHAK KEDUA\n1. Mendapatkan upah sebagaimana disebutkan dalam Pasal 4 Upah.\n2. Mendapatkan Hak Cuti dan Hak lainnya sesuai dengan Peraturan Yayasan LTI.\n\n' +
+        'PASAL 9 — CIDERA JANJI\n1. Yang dimaksud Cidera Janji adalah apabila Pihak Pertama dan atau Pihak Kedua tidak melaksanakan kewajibannya.\n2. Jika Cidera Janji dilakukan oleh Pihak Pertama maka Pihak Kedua terbebas dari tanggung jawabnya dan berhak untuk meminta Pihak Pertama tetap memberikan hak sampai dengan jangka waktu akad berakhir.\n3. Jika Cidera Janji dilakukan oleh Pihak Kedua maka Pihak Pertama terbebas dari kewajibannya dan berhak untuk meminta ganti rugi sebesar kerugian materiil dan atau memutuskan Akad ini.\n\n' +
+        'PASAL 10 — PENUTUP\n1. Dalam pelaksanaan Akad ini apabila terjadi permasalahan maka Para Pihak sepakat menyelesaikannya dengan cara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah.\n2. Apabila ada hal-hal yang belum atau belum cukup diatur dalam Akad, Para Pihak akan mengaturnya bersama secara musyawarah untuk mufakat dalam suatu addendum atau dokumen tertulis lainnya dan merupakan bagian yang tidak terpisahkan dari Akad.\n\n' +
+        'Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.';
+    } else if (variant === 'PKP') {
+      // Exact structure from Google Drive: 0. TEMPLATE Ver.2 - Perjanjian Kerja Percobaan
+      body =
+        'Pada hari ini, tanggal ' + tglTxt + ' bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:\n' +
+        '1. ' + p1 + ', dalam hal ini bertindak untuk dan atas nama Lembaga Tarbiyyah Islamiyyah Bandung, yang selanjutnya disebut sebagai PIHAK KESATU;\n' +
+        '2. ' + p2 + ', dalam hal ini bertindak untuk dan atas nama pribadi, yang selanjutnya disebut sebagai PIHAK KEDUA.\n\n' +
+        'Bahwa kedua belah pihak tersebut sepakat untuk mengikatkan diri dalam perjanjian ini dengan syarat dan ketentuan sebagai berikut.\n\n' +
+        'PASAL 1 — RUANG LINGKUP PEKERJAAN DAN KEWAJIBAN KARYAWAN\n' +
+        '1. Menjalankan tugas pokok dan fungsi sebagai ' + p2Jab + '.\n' +
+        '2. Menjalankan aktivitas pekerjaan sesuai arahan dan tanggung jawab divisi.\n' +
+        '3. Evaluasi kinerja akan terus dilakukan selama masa percobaan dan menjadi dasar pertimbangan kelayakan pengangkatan sebagai karyawan tetap.\n\n' +
+        'Selama masa percobaan, Pihak Kedua wajib untuk:\n' +
+        '1. Mematuhi dan menjalankan peraturan dan tata tertib yang ditetapkan oleh PIHAK KESATU.\n' +
+        '2. Melaksanakan setiap tugas dan pekerjaan yang diberikan dengan penuh tanggung jawab.\n' +
+        '3. Menjaga dan memelihara suasana yang sehat dan harmonis dalam hubungan kerja.\n' +
+        '4. Memelihara dan menjaga nama baik kewibawaan Lembaga Tarbiyyah Islamiyyah.\n' +
+        '5. Melapor secara lisan atau tertulis kepada atasan apabila berhalangan masuk kerja.\n\n' +
+        'PASAL 2 — UPAH DAN PEMBAYARAN\n' +
+        '1. Mendapatkan upah pokok sebesar ' + gaji + ' per bulan.\n' +
+        '2. Berhak atas bonus atas pencapaian target pekerjaan yang diberikan oleh Pihak Pertama.\n' +
+        '3. Tunjangan / fasilitas: ' + tunj + '.\n' +
+        '4. Pembayaran gaji akan dilakukan selambat-lambatnya tanggal 2 setiap awal bulan.' + upahExtraTxt + '\n\n' +
+        'PASAL 3 — MASA AKAD\n' +
+        '1. Akad ini berlaku sejak tanggal dibuat selama ' + durasi + '.\n' +
+        '2. Apabila sebelum masa percobaan berakhir dan karyawan dianggap tidak mampu, yayasan berhak memutuskan hubungan kerja dan karyawan tidak akan menuntut kompensasi apapun.\n' +
+        '3. Setelah periode akad berakhir, perjanjian kerja dinyatakan berakhir dan kedua belah pihak tidak lagi memiliki kewajiban apapun satu sama lain.\n\n' +
+        'Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.';
+    } else if (j === 'Surat Permohonan') {
+      body = 'Assalamu\'alaikum Warahmatullahi Wabarakatuh,\n\nDengan hormat, kami yang bertanda tangan di bawah ini atas nama Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) Bandung bermaksud menyampaikan permohonan terkait ' + perihal + ' kepada ' + p2 + '.\n\nBesar harapan kami agar permohonan ini dapat dipertimbangkan dan ditindaklanjuti sebagaimana mestinya. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu\'alaikum Warahmatullahi Wabarakatuh.';
+    } else if (j === 'Surat Undangan') {
+      body = 'Assalamu\'alaikum Warahmatullahi Wabarakatuh,\n\nDengan hormat, sehubungan dengan ' + perihal + ', kami mengundang ' + p2 + ' untuk hadir pada kegiatan tersebut yang Insya Allah akan dilaksanakan sesuai jadwal yang telah ditetapkan.\n\nMerupakan kehormatan bagi kami atas kehadiran dan partisipasi Bapak/Ibu. Atas perhatiannya kami ucapkan jazakumullahu khairan.\n\nWassalamu\'alaikum Warahmatullahi Wabarakatuh.';
+    } else if (j === 'Surat Kuasa') {
+      body = 'Yang bertanda tangan di bawah ini:\nNama: ' + p1 + '\nJabatan: ' + p1Jab + '\nAlamat: Jl. Pahlawan No. 64, Bandung\n\nDengan ini memberikan kuasa kepada:\nNama: ' + p2 + '\nJabatan: ' + p2Jab + '\n\nUntuk bertindak atas nama Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) dalam keperluan: ' + perihal + '.\n\nDemikian surat kuasa ini dibuat untuk dipergunakan sebagaimana mestinya.';
+    } else if (j === 'Surat Perjanjian Kerja Sama' || j === 'Surat Kerja Sama' || j === 'Surat Perjanjian' || j === 'Addendum') {
+      body = 'Pada hari ini, tanggal ' + tglTxt + ', bertempat di Bandung, kami yang bertanda tangan di bawah ini:\n1. ' + p1 + ' (' + p1Jab + '), bertindak atas nama Yayasan Lembaga Tarbiyyah Islamiyyah (LTI), disebut PIHAK KESATU.\n2. ' + p2 + ' (' + p2Jab + '), disebut PIHAK KEDUA.\n\nPara Pihak bersepakat untuk mengikatkan diri dalam ' + perihal + ' dengan jangka waktu ' + durasi + ' dan nilai kesepakatan ' + gaji + '.' + upahExtraTxt + '\n\nHal-hal yang belum diatur dalam dokumen ini akan diselesaikan secara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah.\n\nDemikian surat ini dibuat tanpa paksaan dari pihak manapun untuk dipergunakan sebagaimana mestinya.';
+    } else if (j === 'Akad Murabahah') {
+      body = 'Pada hari ini, tanggal ' + tglTxt + ', telah disepakati Akad Murabahah antara Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) sebagai PIHAK KESATU (Penjual) dan ' + p2 + ' sebagai PIHAK KEDUA (Pembeli) atas objek: ' + perihal + '.\n\nNilai pokok/harga kesepakatan: ' + gaji + '\nJangka waktu/tenor: ' + durasi + '\nKetentuan tambahan: ' + tunj + upahExtraTxt + '\n\nPara Pihak sepakat menyelesaikan segala permasalahan melalui musyawarah untuk mufakat sesuai prinsip syariah.';
+    } else if (j === 'Berita Acara Serah Terima') {
+      body = 'Pada hari ini, tanggal ' + tglTxt + ', telah dilaksanakan serah terima terkait ' + perihal + ' dari Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) yang diwakili oleh ' + p1 + ' kepada ' + p2 + ' (' + p2Jab + ').\n\nBarang/dokumen/aset yang diserahterimakan diterima dalam keadaan baik dan lengkap untuk dipergunakan serta dijaga sebagaimana mestinya.';
+    } else if (j === 'Surat Keterangan' || j === 'Surat Keputusan' || j === 'Surat Ketetapan' || j === 'Surat Perintah' || j === 'Surat Edaran' || j === 'Surat Pemberitahuan' || j === 'Surat Pernyataan Penerimaan' || j === 'Surat Ikrar Wakaf') {
+      body = 'Assalamu\'alaikum Warahmatullahi Wabarakatuh,\n\nDengan ini Yayasan Lembaga Tarbiyyah Islamiyyah (LTI) Bandung menerangkan/menetapkan hal terkait ' + perihal + ' kepada ' + p2 + (p2Jab !== '________________' ? ' (' + p2Jab + ')' : '') + '.\n\nDemikian surat ini dibuat dengan sebenarnya untuk diketahui dan dipergunakan sebagaimana mestinya.\n\nWassalamu\'alaikum Warahmatullahi Wabarakatuh.';
+    } else {
+      body = 'Assalamu\'alaikum Warahmatullahi Wabarakatuh,\n\nSehubungan dengan ' + perihal + ', bersama ini kami menyampaikan surat ini kepada ' + p2 + ' untuk diketahui dan ditindaklanjuti sebagaimana mestinya.\n\nAtas perhatian dan kerja samanya, kami ucapkan jazakumullahu khairan.\n\nWassalamu\'alaikum Warahmatullahi Wabarakatuh.';
+    }
+
+    isiEl.value = body;
+    notify_('Template "' + (variant || j) + '" berhasil diisi!');
   };
   window.__seTab_ = function(t) { _subTab = t; renderAll_(); };
   window.__seToggleCfg_ = function() { var b = document.getElementById('seCfgBox'); if (b) b.classList.toggle('hidden'); };
