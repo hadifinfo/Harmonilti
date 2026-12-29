@@ -21137,6 +21137,7 @@ window.__openEvalReviewModal_ = function() {
   var PBL_STORE_KEY = 'lti_pbl_archive_v1';
   var PBL_SHEET_URL_KEY = 'lti_pbl_sheet_url_v1';
   var DEFAULT_PBL_GAS_URL = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
+  var PBL_ARCHIVE_FOLDER_ID = '1piyfxD5mfqOvuBBiJO3EjtWinOMKoqF9';
   var ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 
   var _items = [];
@@ -21157,6 +21158,11 @@ window.__openEvalReviewModal_ = function() {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function safeHttpUrl(u) {
+    var s = String(u || '').trim();
+    return /^https?:\/\//i.test(s) ? s : '';
   }
 
   function getGasUrl() {
@@ -21315,6 +21321,57 @@ window.__openEvalReviewModal_ = function() {
     return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">' + esc(s) + '</span>';
   }
 
+  function makeVerifyCode(rec, nomor) {
+    var raw = String(nomor || '') + '|' + String(rec.id || '') + '|' + String(rec.nama || '') + '|LTI';
+    var h = 2166136261;
+    for (var i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'LTI-' + ((h >>> 0).toString(16).toUpperCase().padStart(8, '0'));
+  }
+
+  function getQrUrl(rec, nomor, pdfLinkOverride) {
+    var pdfUrl = safeHttpUrl(pdfLinkOverride || rec.linkSurat || '');
+    var vCode = makeVerifyCode(rec, nomor);
+    var payload = pdfUrl
+      ? pdfUrl
+      : ('VERIFIKASI SURAT CUTI YAYASAN LTI\nKode: ' + vCode + '\nNomor: ' + (nomor || '-') + '\nNama: ' + (rec.nama || '-') + '\nTanggal: ' + (rec.mulai || '-') + ' s/d ' + (rec.selesai || '-') + '\nID: ' + (rec.id || '-'));
+    return {
+      vCode: vCode,
+      pdfUrl: pdfUrl,
+      qrUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data=' + encodeURIComponent(payload),
+      caption: pdfUrl ? 'Scan: buka arsip PDF' : 'Scan: info verifikasi'
+    };
+  }
+
+  function imgUrlToDataUri(url) {
+    return new Promise(function(resolve) {
+      if (!url) return resolve('');
+      if (url.indexOf('data:') === 0) return resolve(url);
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      var timer = setTimeout(function() { resolve(''); }, 4500);
+      img.onload = function() {
+        clearTimeout(timer);
+        try {
+          var c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width || 180;
+          c.height = img.naturalHeight || img.height || 180;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0);
+          resolve(c.toDataURL('image/png'));
+        } catch (e) {
+          resolve('');
+        }
+      };
+      img.onerror = function() { clearTimeout(timer); resolve(''); };
+      img.src = url;
+    });
+  }
+
   function computeNextPblNumberFromList(list, isoDate) {
     var d = isoDate ? new Date(isoDate + 'T00:00:00') : new Date();
     if (isNaN(d.getTime())) d = new Date();
@@ -21337,7 +21394,6 @@ window.__openEvalReviewModal_ = function() {
 
   function fetchNextPblNumber(isoDate) {
     var allNumbers = [];
-    // Ambil dari localStorage arsip PBL & dari daftar pengajuan cuti yang sudah punya nomor
     try {
       var localPbl = JSON.parse(localStorage.getItem(PBL_STORE_KEY) || '[]');
       if (Array.isArray(localPbl)) {
@@ -21365,29 +21421,32 @@ window.__openEvalReviewModal_ = function() {
       });
   }
 
-  function registerNomorToPblArchive(rec, nomor) {
-    // Simpan lokal agar nomor berikutnya tidak bentrok
+  function registerNomorToPblArchive(rec, nomor, pdfLink) {
+    var linkVal = safeHttpUrl(pdfLink || rec.linkSurat || '');
     try {
       var localPbl = JSON.parse(localStorage.getItem(PBL_STORE_KEY) || '[]');
       if (!Array.isArray(localPbl)) localPbl = [];
-      var exists = localPbl.some(function(x) { return x && String(x.nomor || '').trim() === nomor; });
-      if (!exists) {
-        localPbl.unshift({
-          id: 'pbl_cuti_' + String(rec.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_'),
-          nomor: nomor,
-          kategori: 'PBL',
-          judul: 'Surat Izin Cuti - ' + (rec.nama || ''),
-          mulai: rec.mulai || '',
-          selesai: rec.selesai || '',
-          status: 'Diterbitkan',
-          sasaran: rec.nama + (rec.dept ? ' (' + rec.dept + ')' : ''),
-          catatan: 'Kode: ' + (rec.kode || '-') + ' | ' + (rec.alasan || '')
-        });
-        localStorage.setItem(PBL_STORE_KEY, JSON.stringify(localPbl.slice(0, 300)));
+      var idxExist = -1;
+      for (var i = 0; i < localPbl.length; i++) {
+        if (localPbl[i] && String(localPbl[i].nomor || '').trim() === nomor) { idxExist = i; break; }
       }
+      var entry = {
+        id: 'pbl_cuti_' + String(rec.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_'),
+        nomor: nomor,
+        kategori: 'PBL',
+        judul: 'Surat Izin Cuti - ' + (rec.nama || ''),
+        mulai: rec.mulai || '',
+        selesai: rec.selesai || '',
+        status: 'Diterbitkan',
+        pdfLink: linkVal,
+        sasaran: rec.nama + (rec.dept ? ' (' + rec.dept + ')' : ''),
+        catatan: 'Kode: ' + (rec.kode || '-') + ' | ' + (rec.alasan || '')
+      };
+      if (idxExist >= 0) localPbl[idxExist] = entry;
+      else localPbl.unshift(entry);
+      localStorage.setItem(PBL_STORE_KEY, JSON.stringify(localPbl.slice(0, 300)));
     } catch (e) {}
 
-    // Kirim non-blocking ke Arsip_PBL agar indeks pusat ikut tercatat
     var pblUrl = getPblGasUrl();
     if (!isValidUrl(pblUrl)) return Promise.resolve(false);
     var todayIso = new Date().toISOString().slice(0, 10);
@@ -21402,8 +21461,10 @@ window.__openEvalReviewModal_ = function() {
         mulai: rec.mulai || todayIso,
         selesai: rec.selesai || rec.mulai || todayIso,
         sasaran: rec.nama + (rec.dept ? ' (' + rec.dept + ')' : ''),
+        pdfLink: linkVal,
         catatan: 'Ref Pengajuan Cuti ID: ' + (rec.id || '-') + ' | Kode: ' + (rec.kode || '-') + ' (' + (rec.hariKerja || 0) + ' hari kerja) | ' + (rec.alasan || ''),
-        dibuatOleh: getUserName()
+        dibuatOleh: getUserName(),
+        disetujuiOleh: rec.hrdOleh || getUserName()
       }
     };
     return fetch(pblUrl, {
@@ -21415,67 +21476,498 @@ window.__openEvalReviewModal_ = function() {
     }).then(parseGasResponse).then(function(r) { return !!(r && r.ok); }).catch(function() { return false; });
   }
 
+  function dataUriFmt(uri) {
+    if (!uri) return 'PNG';
+    if (/^data:image\/jpe?g/i.test(uri)) return 'JPEG';
+    if (/^data:image\/webp/i.test(uri)) return 'WEBP';
+    return 'PNG';
+  }
+
+  function buildSuratCutiPdfBase64(rec, nomor, pdfLinkOverride) {
+    return new Promise(function(resolve, reject) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return reject(new Error('Library jsPDF belum termuat.'));
+      }
+      var ensureAssets = (typeof ensureLetterAssetsLoaded === 'function' && (typeof LTI_PARAF_URI === 'undefined' || !LTI_PARAF_URI))
+        ? Promise.resolve(ensureLetterAssetsLoaded()).catch(function() {})
+        : Promise.resolve();
+
+      ensureAssets.then(function() {
+        var qrInfo = getQrUrl(rec, nomor, pdfLinkOverride);
+        return imgUrlToDataUri(qrInfo.qrUrl).then(function(qrDataUri) {
+          var jsPDF = window.jspdf.jsPDF;
+          var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          var W = 210, H = 297, M = 18;
+
+          // Top bar (#0f3d3e + #e87818)
+          doc.setFillColor(15, 61, 62);
+          doc.rect(0, 0, W - 40, 3.5, 'F');
+          doc.setFillColor(232, 120, 24);
+          doc.rect(W - 40, 0, 40, 3.5, 'F');
+
+          // Logo
+          var logoUri = (typeof LTI_LOGO_URI !== 'undefined' && LTI_LOGO_URI) ? LTI_LOGO_URI : '';
+          var textX = M;
+          if (logoUri) {
+            try {
+              doc.addImage(logoUri, dataUriFmt(logoUri), M, 11, 32, 16, 'lti-logo-cuti', 'FAST');
+              doc.setDrawColor(226, 232, 240);
+              doc.line(M + 35, 11, M + 35, 28);
+              textX = M + 39;
+            } catch (e) {}
+          }
+
+          // Header text
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.5);
+          doc.setTextColor(232, 120, 24);
+          doc.text('DIVISI SUMBER DAYA MANUSIA (HRD)', textX, 14.5);
+
+          doc.setFontSize(12);
+          doc.setTextColor(15, 61, 62);
+          doc.text('YAYASAN LEMBAGA TARBIYAH ISLAMIYAH', textX, 20);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(71, 85, 105);
+          doc.text('Graha LTI, Jl. Pahlawan No. 64, Neglasari, Kec. Cibeunying Kaler', textX, 24);
+          doc.text('Kota Bandung, Jawa Barat • Indonesia', textX, 27.5);
+
+          // Badge
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(203, 213, 225);
+          doc.roundedRect(W - M - 31, 11, 31, 6.5, 1, 1, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor(15, 61, 62);
+          doc.text('DOKUMEN INTERNAL', W - M - 15.5, 15.3, { align: 'center' });
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(6.8);
+          doc.setTextColor(100, 116, 139);
+          doc.text('Bersifat Rahasia', W - M, 21.5, { align: 'right' });
+
+          // Divider
+          doc.setFillColor(232, 120, 24);
+          doc.rect(M, 32, 34, 1.1, 'F');
+          doc.setFillColor(15, 61, 62);
+          doc.rect(M + 34, 32.3, W - M * 2 - 34, 0.5, 'F');
+
+          // Title
+          var y = 45;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(13);
+          doc.setTextColor(15, 23, 42);
+          doc.text('SURAT IZIN CUTI RESMI', W / 2, y, { align: 'center' });
+          doc.setDrawColor(232, 120, 24);
+          doc.setLineWidth(0.7);
+          doc.line(W / 2 - 28, y + 1.8, W / 2 + 28, y + 1.8);
+          doc.setLineWidth(0.2);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.setTextColor(71, 85, 105);
+          doc.text('Nomor: ' + String(nomor || '-'), W / 2, y + 7.5, { align: 'center' });
+
+          // Opening
+          y = 63;
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(9.8);
+          doc.setTextColor(51, 65, 85);
+          doc.text("Assalamu'alaikum Warahmatullahi Wabarakatuh,", M, y);
+
+          y += 8;
+          doc.setFont('helvetica', 'normal');
+          var intro = 'Berdasarkan pengajuan cuti pegawai yang telah disetujui oleh Kepala Divisi dan Divisi Sumber Daya Manusia (HRD), dengan ini Yayasan Lembaga Tarbiyah Islamiyah memberikan izin cuti resmi kepada:';
+          var introLines = doc.splitTextToSize(intro, W - M * 2);
+          doc.text(introLines, M, y);
+          y += introLines.length * 5 + 4;
+
+          // Info table
+          var rows = [
+            ['Nama Pegawai', String(rec.nama || '-'), true],
+            ['Divisi / Unit', String(rec.dept || '-'), false],
+            ['Jenis / Kode Cuti', String(rec.kode || '-') + (rec.jenisLabel ? ' — ' + String(rec.jenisLabel) : ''), false],
+            ['Tanggal Cuti', String(rec.mulai || '-') + ' s/d ' + String(rec.selesai || '-') + ' (' + String(rec.hariKerja || 0) + ' hari kerja)', false],
+            ['Petugas Pengganti', String(rec.pengganti || '-'), false],
+            ['Alasan / Keperluan', String(rec.alasan || '-'), false],
+            ['ID Pengajuan', String(rec.id || '-'), false]
+          ];
+          rows.forEach(function(rw) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.setTextColor(71, 85, 105);
+            doc.text(rw[0], M + 2, y);
+            doc.setFont('helvetica', 'normal');
+            doc.text(':', M + 48, y);
+            doc.setFont('helvetica', rw[2] ? 'bold' : 'normal');
+            doc.setTextColor(15, 23, 42);
+            var valLines = doc.splitTextToSize(rw[1], W - M * 2 - 54);
+            doc.text(valLines, M + 52, y);
+            y += Math.max(valLines.length * 4.8, 6.5);
+          });
+
+          y += 5;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.8);
+          doc.setTextColor(51, 65, 85);
+          var closing = 'Selama masa cuti berlangsung, pelaksanaan tugas dan tanggung jawab sementara dikoordinasikan bersama petugas pengganti. Demikian surat izin cuti ini diterbitkan untuk dipergunakan sebagaimana mestinya.';
+          var closeLines = doc.splitTextToSize(closing, W - M * 2);
+          doc.text(closeLines, M, y);
+          y += closeLines.length * 5 + 6;
+
+          doc.setFont('helvetica', 'italic');
+          doc.text("Wassalamu'alaikum Warahmatullahi Wabarakatuh.", M, y);
+
+          y += 12;
+          var todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.text('Bandung, ' + todayStr, W - M, y, { align: 'right' });
+
+          // Signatures
+          y += 10;
+          var colW = (W - M * 2) / 3;
+          var c1 = M + colW * 0.5;
+          var c2 = M + colW * 1.5;
+          var c3 = M + colW * 2.5;
+          doc.setFontSize(9.2);
+          doc.setTextColor(51, 65, 85);
+          doc.text('Pemohon,', c1, y, { align: 'center' });
+          doc.text('Mengetahui,', c2, y, { align: 'center' });
+          doc.text('Menyetujui,', c3, y, { align: 'center' });
+          doc.text('Kepala Divisi', c2, y + 4.5, { align: 'center' });
+          doc.text('Divisi SDM (HRD)', c3, y + 4.5, { align: 'center' });
+
+          if (rec.kadivOleh) {
+            doc.setFontSize(7.2);
+            doc.setTextColor(15, 118, 110);
+            doc.text('ACC: ' + String(rec.kadivAt || '').slice(0, 16), c2, y + 18, { align: 'center' });
+          }
+
+          var stampUri = (typeof LTI_STAMP_URI !== 'undefined' && LTI_STAMP_URI) ? LTI_STAMP_URI : '';
+          var parafUri = (typeof LTI_PARAF_URI !== 'undefined' && LTI_PARAF_URI) ? LTI_PARAF_URI : '';
+          if (stampUri) {
+            try { doc.addImage(stampUri, dataUriFmt(stampUri), c3 - 20, y + 6, 22, 22, 'lti-stamp-cuti', 'FAST'); } catch (e) {}
+          }
+          if (parafUri) {
+            try { doc.addImage(parafUri, dataUriFmt(parafUri), c3 - 12, y + 8, 24, 17, 'lti-paraf-cuti', 'FAST'); } catch (e) {}
+          }
+
+          var lineY = y + 29;
+          doc.setDrawColor(30, 41, 59);
+          doc.line(c1 - 21, lineY, c1 + 21, lineY);
+          doc.line(c2 - 21, lineY, c2 + 21, lineY);
+          doc.line(c3 - 21, lineY, c3 + 21, lineY);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.8);
+          doc.setTextColor(15, 23, 42);
+          doc.text(String(rec.nama || '________________'), c1, lineY + 4.5, { align: 'center' });
+          doc.text(String(rec.kadivOleh || '________________'), c2, lineY + 4.5, { align: 'center' });
+          doc.text(String(rec.hrdOleh || 'HRD Yayasan LTI'), c3, lineY + 4.5, { align: 'center' });
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(String(rec.dept || 'Pegawai'), c1, lineY + 8.5, { align: 'center' });
+          doc.text('Kepala Divisi', c2, lineY + 8.5, { align: 'center' });
+          doc.text('Paraf & Pengesahan HRD', c3, lineY + 8.5, { align: 'center' });
+
+          // QR Verification Box
+          var qrY = lineY + 18;
+          doc.setDrawColor(203, 213, 225);
+          doc.setFillColor(248, 250, 252);
+          doc.roundedRect(M, qrY, 82, 26, 2, 2, 'FD');
+          if (qrDataUri) {
+            try { doc.addImage(qrDataUri, 'PNG', M + 2.5, qrY + 2.5, 21, 21, 'lti-qr-cuti', 'FAST'); } catch (e) {}
+          }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.5);
+          doc.setTextColor(15, 61, 62);
+          doc.text('VERIFIKASI DOKUMEN RESMI', M + 26, qrY + 7);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7);
+          doc.setTextColor(71, 85, 105);
+          doc.text('Kode: ' + qrInfo.vCode, M + 26, qrY + 12);
+          doc.text('Nomor: ' + String(nomor || '-'), M + 26, qrY + 16.5);
+          doc.text(qrInfo.caption, M + 26, qrY + 21);
+
+          // Footer
+          doc.setFillColor(248, 250, 252);
+          doc.rect(0, H - 14, W, 14, 'F');
+          doc.setDrawColor(226, 232, 240);
+          doc.line(0, H - 14, W, H - 14);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(100, 116, 139);
+          doc.text('Dokumen resmi internal Yayasan Lembaga Tarbiyah Islamiyah Bandung', M, H - 6.5);
+          doc.text('Ref: ' + String(rec.id || '-'), W - M, H - 6.5, { align: 'right' });
+
+          var dataUri = doc.output('datauristring');
+          var base64 = dataUri.indexOf(',') !== -1 ? dataUri.split(',')[1] : dataUri;
+          resolve({ base64: base64, qrInfo: qrInfo });
+        });
+      }).catch(reject);
+    });
+  }
+
+  function uploadPdfBase64ToPblDrive(rec, nomor, base64) {
+    var pblUrl = getPblGasUrl();
+    if (!isValidUrl(pblUrl)) {
+      return Promise.reject(new Error('URL Apps Script PBL belum valid.'));
+    }
+    var safeFileName = (String(nomor || 'Surat_Cuti') + ' - Surat Izin Cuti ' + String(rec.nama || '')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
+    return fetch(pblUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upload_pdf',
+        nomor: nomor,
+        fileName: safeFileName,
+        folderId: PBL_ARCHIVE_FOLDER_ID,
+        mimeType: 'application/pdf',
+        base64: base64
+      })
+    }).then(parseGasResponse);
+  }
+
+  function autoGenerateAndUploadCutiPdf(rec, nomor) {
+    return registerNomorToPblArchive(rec, nomor, rec.linkSurat || '')
+      .then(function() { return buildSuratCutiPdfBase64(rec, nomor, rec.linkSurat || ''); })
+      .then(function(pdfObj) { return uploadPdfBase64ToPblDrive(rec, nomor, pdfObj.base64); })
+      .then(function(upRes) {
+        if (upRes && upRes.ok && upRes.pdfLink) {
+          return { ok: true, pdfLink: upRes.pdfLink };
+        }
+        return { ok: false, error: (upRes && upRes.error) || 'Upload PDF belum mengembalikan tautan Drive.' };
+      })
+      .catch(function(err) {
+        return { ok: false, error: err && err.message ? err.message : String(err) };
+      });
+  }
+
+  function triggerManualUploadPdf(rec) {
+    if (!rec) return;
+    var nomor = String(rec.noSurat || '').trim();
+    if (!nomor) {
+      notify('Terbitkan nomor surat terlebih dahulu sebelum mengunggah PDF.');
+      return;
+    }
+    var inp = document.getElementById('ltiCutiPdfFileInput');
+    if (!inp) {
+      inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'application/pdf';
+      inp.id = 'ltiCutiPdfFileInput';
+      inp.className = 'hidden';
+      document.body.appendChild(inp);
+    }
+    inp.value = '';
+    inp.onchange = function() {
+      var file = inp.files && inp.files[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        notify('Ukuran PDF maksimal 10 MB.');
+        return;
+      }
+      notify('Mengunggah PDF ke Google Drive Arsip PBL...');
+      var reader = new FileReader();
+      reader.onload = function() {
+        var b64 = String(reader.result || '').split(',')[1] || '';
+        registerNomorToPblArchive(rec, nomor, rec.linkSurat || '')
+          .then(function() { return uploadPdfBase64ToPblDrive(rec, nomor, b64); })
+          .then(function(upRes) {
+            if (upRes && upRes.ok && upRes.pdfLink) {
+              return postAction({
+                action: 'cuti_update',
+                id: rec.id,
+                status: rec.status || 'Resmi / Sah',
+                actor: getUserName(),
+                noSurat: nomor,
+                linkSurat: upRes.pdfLink
+              }).then(function(r2) {
+                if (r2 && Array.isArray(r2.items)) { _items = r2.items; saveCache(); }
+                notify('PDF diarsipkan ke Drive PBL & QR Code langsung aktif!');
+                render();
+              });
+            }
+            notify('Gagal upload PDF: ' + ((upRes && upRes.error) || 'unknown'));
+          })
+          .catch(function(err) {
+            notify('Gagal upload PDF: ' + (err && err.message ? err.message : err));
+          });
+      };
+      reader.readAsDataURL(file);
+    };
+    inp.click();
+  }
+
+  function buildSuratCutiHtml(rec, nomor, logoUri, parafUri, stampUri) {
+    var todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    var qrInfo = getQrUrl(rec, nomor, rec.linkSurat || '');
+    var qrImg = '<img src="' + esc(qrInfo.qrUrl) + '" alt="QR Verifikasi ' + esc(qrInfo.vCode) + '" onerror="this.style.display=\'none\'" style="width:72px;height:72px;display:block;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:2px;" />';
+    var qrWrapped = qrInfo.pdfUrl
+      ? '<a href="' + esc(qrInfo.pdfUrl) + '" target="_blank" rel="noopener noreferrer" title="Buka arsip PDF di Google Drive">' + qrImg + '</a>'
+      : qrImg;
+
+    var logoHtml = logoUri
+      ? '<img src="' + logoUri + '" alt="Logo Resmi Yayasan LTI" style="height:54px;width:auto;max-width:155px;object-fit:contain;display:block;" />'
+      : '<div style="font-weight:800;font-size:15px;color:#0f3d3e;">YAYASAN LTI</div>';
+    var parafHtml = parafUri
+      ? '<img src="' + parafUri + '" alt="Paraf HRD" style="height:58px;width:auto;max-width:110px;object-fit:contain;position:relative;z-index:2;margin:0 auto;display:block;" />'
+      : '<div style="font-size:10px;color:#047857;padding-top:20px;">' + (rec.hrdOleh ? 'ACC HRD: ' + esc(String(rec.hrdAt || '').slice(0, 16)) : '') + '</div>';
+    var stampHtml = stampUri
+      ? '<img src="' + stampUri + '" alt="Stempel Yayasan LTI" style="position:absolute;left:50%;top:50%;transform:translate(-72%,-50%);height:68px;width:auto;opacity:0.78;object-fit:contain;z-index:1;pointer-events:none;" />'
+      : '';
+
+    return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Surat Izin Cuti - ' + esc(rec.nama) + '</title>' +
+      '<style>' +
+      '@page{size:A4;margin:12mm 14mm;}' +
+      '*{box-sizing:border-box;}' +
+      'body{font-family:Inter,Arial,Helvetica,sans-serif;color:#1e293b;background:#e2e8f0;margin:0;padding:24px;}' +
+      '.printbar{max-width:794px;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;}' +
+      '.printnote{font-size:12px;color:#334155;}' +
+      '.btn{background:#0f3d3e;color:#fff;border:0;padding:9px 18px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;}' +
+      '.btn:hover{background:#0c3132;}' +
+      '.page{max-width:794px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;box-shadow:0 8px 30px rgba(15,23,42,.10);}' +
+      '.topbar{display:flex;height:6px;width:100%;}' +
+      '.topbar-teal{flex:1;background:#0f3d3e;}' +
+      '.topbar-orange{width:112px;background:#e87818;}' +
+      '.inner{padding:26px 36px 28px;}' +
+      '.kop{display:flex;align-items:center;gap:16px;padding-bottom:12px;}' +
+      '.kop-logo{flex-shrink:0;padding-right:16px;border-right:1px solid #e2e8f0;display:flex;align-items:center;}' +
+      '.kop-text{flex:1;min-width:0;}' +
+      '.kop-div{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;color:#e87818;margin-bottom:2px;}' +
+      '.kop-name{font-size:15.5px;font-weight:800;letter-spacing:0.02em;color:#0f3d3e;line-height:1.2;}' +
+      '.kop-addr{font-size:10.5px;color:#475569;line-height:1.35;margin-top:4px;}' +
+      '.kop-badge-wrap{flex-shrink:0;text-align:right;align-self:flex-start;}' +
+      '.kop-badge{display:inline-block;padding:4px 8px;border-radius:4px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f3d3e;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;}' +
+      '.kop-sub{font-size:9.5px;color:#64748b;margin-top:3px;}' +
+      '.divider{display:flex;align-items:center;height:3px;margin-bottom:18px;}' +
+      '.div-orange{width:96px;height:3px;background:#e87818;}' +
+      '.div-teal{flex:1;height:1.5px;background:#0f3d3e;}' +
+      '.judul{text-align:center;margin:10px 0 20px;}' +
+      '.judul-main{display:inline-block;font-size:14.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#0f172a;border-bottom:2px solid #e87818;padding-bottom:2px;}' +
+      '.judul-no{font-size:12px;color:#475569;margin-top:6px;}' +
+      '.judul-no strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#0f172a;}' +
+      'p.body{font-size:13px;line-height:1.65;color:#334155;margin:10px 0;}' +
+      'table.info{width:100%;max-width:560px;border-collapse:collapse;margin:12px 0 16px;font-size:13px;color:#1e293b;}' +
+      'table.info td{padding:4px 4px;vertical-align:top;}' +
+      'table.info td.lbl{width:165px;font-weight:600;color:#475569;}' +
+      'table.info td.sep{width:14px;color:#64748b;}' +
+      '.ttd{width:100%;margin-top:28px;border-collapse:collapse;text-align:center;font-size:12.5px;color:#334155;}' +
+      '.ttd td{width:33.33%;vertical-align:top;padding:0 10px;}' +
+      '.sig-area{height:76px;position:relative;display:flex;align-items:center;justify-content:center;margin:4px 0;}' +
+      '.sig-name{font-weight:700;color:#0f172a;border-top:1px solid #1e293b;display:inline-block;min-width:145px;padding-top:4px;font-size:12px;}' +
+      '.sig-role{font-size:10.5px;color:#64748b;margin-top:2px;}' +
+      '.qr-box{margin-top:22px;display:inline-flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;}' +
+      '.qr-meta{font-size:10.5px;color:#475569;line-height:1.45;}' +
+      '.qr-meta .t{font-weight:800;color:#0f3d3e;font-size:10px;letter-spacing:0.06em;text-transform:uppercase;}' +
+      '.footbar{border-top:1px solid #e2e8f0;background:#f8fafc;padding:10px 36px;display:flex;justify-content:space-between;font-size:9.5px;color:#64748b;}' +
+      '@media print{' +
+      'body{background:#fff;padding:0;}' +
+      '.printbar{display:none;}' +
+      '.page{border:none;border-radius:0;box-shadow:none;max-width:none;}' +
+      'img{mix-blend-mode:normal!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+      '.topbar-teal,.topbar-orange,.div-orange,.div-teal,.kop-badge,.qr-box,.footbar{-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+      '}' +
+      '</style></head><body>' +
+      '<div class="printbar">' +
+        '<div class="printnote">Surat Izin Cuti Resmi &bull; Kop Pembinaan LTI, Paraf HRD &amp; QR Verifikasi</div>' +
+        '<button class="btn" onclick="window.print()">Cetak / Simpan PDF</button>' +
+      '</div>' +
+      '<div class="page">' +
+        '<div class="topbar"><div class="topbar-teal"></div><div class="topbar-orange"></div></div>' +
+        '<div class="inner">' +
+          '<div class="kop">' +
+            '<div class="kop-logo">' + logoHtml + '</div>' +
+            '<div class="kop-text">' +
+              '<div class="kop-div">Divisi Sumber Daya Manusia (HRD)</div>' +
+              '<div class="kop-name">YAYASAN LEMBAGA TARBIYAH ISLAMIYAH</div>' +
+              '<div class="kop-addr">Graha LTI, Jl. Pahlawan No. 64, Neglasari, Kec. Cibeunying Kaler<br />Kota Bandung, Jawa Barat &bull; Indonesia</div>' +
+            '</div>' +
+            '<div class="kop-badge-wrap">' +
+              '<div class="kop-badge">Dokumen Internal</div>' +
+              '<div class="kop-sub">Bersifat Rahasia</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="divider"><div class="div-orange"></div><div class="div-teal"></div></div>' +
+          '<div class="judul">' +
+            '<div class="judul-main">SURAT IZIN CUTI RESMI</div>' +
+            '<div class="judul-no">Nomor: <strong>' + esc(nomor) + '</strong></div>' +
+          '</div>' +
+          '<p class="body" style="font-style:italic;">Assalamu\'alaikum Warahmatullahi Wabarakatuh,</p>' +
+          '<p class="body">Berdasarkan pengajuan cuti pegawai yang telah disetujui oleh Kepala Divisi dan Divisi Sumber Daya Manusia (HRD), dengan ini Yayasan Lembaga Tarbiyah Islamiyah memberikan izin cuti resmi kepada:</p>' +
+          '<table class="info">' +
+            '<tr><td class="lbl">Nama Pegawai</td><td class="sep">:</td><td><strong>' + esc(rec.nama || '-') + '</strong></td></tr>' +
+            '<tr><td class="lbl">Divisi / Unit</td><td class="sep">:</td><td>' + esc(rec.dept || '-') + '</td></tr>' +
+            '<tr><td class="lbl">Jenis / Kode Cuti</td><td class="sep">:</td><td>' + esc(rec.kode || '-') + (rec.jenisLabel ? ' &mdash; ' + esc(rec.jenisLabel) : '') + '</td></tr>' +
+            '<tr><td class="lbl">Tanggal Cuti</td><td class="sep">:</td><td>' + esc(rec.mulai || '-') + ' s/d ' + esc(rec.selesai || '-') + ' (' + esc(rec.hariKerja || 0) + ' hari kerja)</td></tr>' +
+            '<tr><td class="lbl">Petugas Pengganti</td><td class="sep">:</td><td>' + esc(rec.pengganti || '-') + '</td></tr>' +
+            '<tr><td class="lbl">Alasan / Keperluan</td><td class="sep">:</td><td>' + esc(rec.alasan || '-') + '</td></tr>' +
+            '<tr><td class="lbl">ID Pengajuan</td><td class="sep">:</td><td style="font-family:ui-monospace,monospace;font-size:11.5px;">' + esc(rec.id || '-') + '</td></tr>' +
+          '</table>' +
+          '<p class="body">Selama masa cuti berlangsung, pelaksanaan tugas dan tanggung jawab sementara dikoordinasikan bersama petugas pengganti. Demikian surat izin cuti ini diterbitkan untuk dipergunakan sebagaimana mestinya.</p>' +
+          '<p class="body" style="font-style:italic;">Wassalamu\'alaikum Warahmatullahi Wabarakatuh.</p>' +
+          '<p style="font-size:12.5px;text-align:right;margin:14px 0 4px;color:#334155;">Bandung, ' + esc(todayStr) + '</p>' +
+          '<table class="ttd">' +
+            '<tr><td>Pemohon,</td><td>Mengetahui,<br />Kepala Divisi</td><td>Menyetujui,<br />Divisi SDM (HRD)</td></tr>' +
+            '<tr>' +
+              '<td><div class="sig-area"></div></td>' +
+              '<td><div class="sig-area">' + (rec.kadivOleh ? '<div style="font-size:10px;color:#0f766e;">ACC: ' + esc(String(rec.kadivAt || '').slice(0, 16)) + '</div>' : '') + '</div></td>' +
+              '<td><div class="sig-area">' + stampHtml + parafHtml + '</div></td>' +
+            '</tr>' +
+            '<tr>' +
+              '<td><div class="sig-name">' + esc(rec.nama || '________________') + '</div><div class="sig-role">' + esc(rec.dept || 'Pegawai') + '</div></td>' +
+              '<td><div class="sig-name">' + esc(rec.kadivOleh || '________________') + '</div><div class="sig-role">Kepala Divisi</div></td>' +
+              '<td><div class="sig-name">' + esc(rec.hrdOleh || 'HRD Yayasan LTI') + '</div><div class="sig-role">Paraf &amp; Pengesahan HRD</div></td>' +
+            '</tr>' +
+          '</table>' +
+          '<div class="qr-box">' +
+            qrWrapped +
+            '<div class="qr-meta">' +
+              '<div class="t">Verifikasi Dokumen Resmi</div>' +
+              '<div>Kode: <strong style="font-family:ui-monospace,monospace;">' + esc(qrInfo.vCode) + '</strong></div>' +
+              '<div>' + esc(qrInfo.caption) + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="footbar">' +
+          '<span>Dokumen resmi internal Yayasan Lembaga Tarbiyah Islamiyah Bandung</span>' +
+          '<span>Ref: ' + esc(rec.id || '-') + '</span>' +
+        '</div>' +
+      '</div></body></html>';
+  }
+
   function printSuratCuti(rec, overrideNomor) {
     if (!rec) return;
     var nomor = String(overrideNomor || rec.noSurat || '___/PBL/LTI/___/____').trim();
-    var todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    var htmlDoc =
-      '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Surat Izin Cuti - ' + esc(rec.nama) + '</title>' +
-      '<style>' +
-      'body{font-family:Georgia,"Times New Roman",serif;color:#111827;background:#f1f5f9;margin:0;padding:24px;}' +
-      '.page{max-width:760px;margin:0 auto;background:#fff;padding:42px 50px;box-shadow:0 4px 24px rgba(0,0,0,.08);}' +
-      '.kop{border-bottom:3px double #0f3d3e;padding-bottom:12px;margin-bottom:24px;text-align:center;}' +
-      '.kop h1{margin:0;font-size:20px;color:#0f3d3e;letter-spacing:.5px;}' +
-      '.kop p{margin:4px 0 0;font-size:12px;color:#475569;font-family:Arial,sans-serif;}' +
-      '.judul{text-align:center;margin:20px 0 22px;}' +
-      '.judul h2{margin:0;font-size:16px;text-decoration:underline;letter-spacing:.5px;}' +
-      '.judul .no{font-size:13px;margin-top:4px;font-family:Arial,sans-serif;}' +
-      'table.info{width:100%;border-collapse:collapse;margin:14px 0 18px;font-size:14px;}' +
-      'table.info td{padding:5px 4px;vertical-align:top;}' +
-      'table.info td.lbl{width:190px;font-weight:bold;}' +
-      '.ttd{width:100%;margin-top:44px;border-collapse:collapse;text-align:center;font-size:13px;}' +
-      '.ttd td{width:33.3%;vertical-align:top;padding:0 10px;}' +
-      '.space{height:64px;}' +
-      '.printbar{max-width:760px;margin:0 auto 14px;text-align:right;font-family:Arial,sans-serif;}' +
-      '.btn{background:#0f3d3e;color:#fff;border:0;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:bold;}' +
-      '@media print{body{background:#fff;padding:0;}.page{box-shadow:none;padding:24px 32px;}.printbar{display:none;}}' +
-      '</style></head><body>' +
-      '<div class="printbar"><button class="btn" onclick="window.print()">Cetak / Simpan PDF</button></div>' +
-      '<div class="page">' +
-        '<div class="kop">' +
-          '<h1>YAYASAN LTI BANDUNG</h1>' +
-          '<p>Surat Keputusan / Pemberitahuan Izin Cuti Pegawai &bull; Divisi Sumber Daya Manusia (HRD)</p>' +
-        '</div>' +
-        '<div class="judul">' +
-          '<h2>SURAT IZIN CUTI RESMI</h2>' +
-          '<div class="no">Nomor: <strong>' + esc(nomor) + '</strong></div>' +
-        '</div>' +
-        '<p style="font-size:14px;line-height:1.6;">Berdasarkan pengajuan cuti pegawai yang telah disetujui oleh Kepala Divisi dan Divisi SDM (HRD), dengan ini Yayasan LTI menerangkan dan memberikan izin cuti kepada:</p>' +
-        '<table class="info">' +
-          '<tr><td class="lbl">Nama Pegawai</td><td>: ' + esc(rec.nama || '-') + '</td></tr>' +
-          '<tr><td class="lbl">Divisi / Unit</td><td>: ' + esc(rec.dept || '-') + '</td></tr>' +
-          '<tr><td class="lbl">Jenis / Kode Cuti</td><td>: ' + esc(rec.kode || '-') + (rec.jenisLabel ? ' &mdash; ' + esc(rec.jenisLabel) : '') + '</td></tr>' +
-          '<tr><td class="lbl">Tanggal Cuti</td><td>: ' + esc(rec.mulai || '-') + ' s/d ' + esc(rec.selesai || '-') + ' (' + esc(rec.hariKerja || 0) + ' hari kerja)</td></tr>' +
-          '<tr><td class="lbl">Petugas Pengganti</td><td>: ' + esc(rec.pengganti || '-') + '</td></tr>' +
-          '<tr><td class="lbl">Alasan / Keperluan</td><td>: ' + esc(rec.alasan || '-') + '</td></tr>' +
-          '<tr><td class="lbl">ID Pengajuan</td><td>: ' + esc(rec.id || '-') + '</td></tr>' +
-        '</table>' +
-        '<p style="font-size:14px;line-height:1.6;">Selama masa cuti berlangsung, tugas dan tanggung jawab sementara dikoordinasikan bersama petugas pengganti. Demikian surat izin cuti ini diterbitkan agar dapat digunakan sebagaimana mestinya.</p>' +
-        '<p style="font-size:13px;text-align:right;margin-top:26px;">Bandung, ' + esc(todayStr) + '</p>' +
-        '<table class="ttd">' +
-          '<tr><td>Pemohon,</td><td>Mengetahui,<br>Kepala Divisi</td><td>Menyetujui,<br>SDM / HRD Yayasan LTI</td></tr>' +
-          '<tr><td class="space"></td><td class="space">' + (rec.kadivOleh ? '<div style="font-size:10px;color:#0f766e;padding-top:22px;">ACC: ' + esc(String(rec.kadivAt || '').slice(0, 16)) + '</div>' : '') + '</td><td class="space">' + (rec.hrdOleh ? '<div style="font-size:10px;color:#047857;padding-top:22px;">ACC: ' + esc(String(rec.hrdAt || '').slice(0, 16)) + '</div>' : '') + '</td></tr>' +
-          '<tr><td><strong>' + esc(rec.nama || '________________') + '</strong></td><td><strong>' + esc(rec.kadivOleh || '________________') + '</strong></td><td><strong>' + esc(rec.hrdOleh || '________________') + '</strong></td></tr>' +
-        '</table>' +
-      '</div></body></html>';
-
-    var win = window.open('', '_blank', 'width=860,height=720');
-    if (win) {
+    var win = window.open('', '_blank', 'width=880,height=780');
+    if (!win) {
+      notify('Popup diblokir browser. Izinkan popup untuk mencetak Surat Cuti.');
+      return;
+    }
+    var writeDoc = function() {
+      var logoUri = (typeof LTI_LOGO_URI !== 'undefined' && LTI_LOGO_URI) ? LTI_LOGO_URI : '';
+      var parafUri = (typeof LTI_PARAF_URI !== 'undefined' && LTI_PARAF_URI) ? LTI_PARAF_URI : '';
+      var stampUri = (typeof LTI_STAMP_URI !== 'undefined' && LTI_STAMP_URI) ? LTI_STAMP_URI : '';
+      var htmlDoc = buildSuratCutiHtml(rec, nomor, logoUri, parafUri, stampUri);
       win.document.open();
       win.document.write(htmlDoc);
       win.document.close();
+    };
+    var hasParaf = (typeof LTI_PARAF_URI !== 'undefined' && !!LTI_PARAF_URI);
+    if (!hasParaf && typeof ensureLetterAssetsLoaded === 'function') {
+      win.document.open();
+      win.document.write('<!doctype html><html lang="id"><body style="font-family:Arial,sans-serif;padding:40px;text-align:center;color:#334155;">Memuat kop surat resmi, paraf HRD &amp; QR verifikasi...</body></html>');
+      win.document.close();
+      Promise.resolve(ensureLetterAssetsLoaded())
+        .then(function() { writeDoc(); })
+        .catch(function() { writeDoc(); });
     } else {
-      notify('Popup diblokir browser. Izinkan popup untuk mencetak Surat Cuti.');
+      writeDoc();
     }
   }
 
@@ -21587,7 +22079,7 @@ window.__openEvalReviewModal_ = function() {
         '<div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-violet-50/70">' +
           '<div>' +
             '<div class="text-sm font-bold text-slate-800">Terbitkan Surat Cuti Resmi (Tahap 4)</div>' +
-            '<div class="text-[11px] text-slate-500">Nomor diambil dari Indeks Surat Pemberitahuan Liburan (PBL)</div>' +
+            '<div class="text-[11px] text-slate-500">Otomatis ambil nomor PBL, buat PDF ber-QR &amp; unggah ke folder Drive Arsip PBL</div>' +
           '</div>' +
           '<button type="button" id="cutiSuratClose" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>' +
         '</div>' +
@@ -21653,32 +22145,39 @@ window.__openEvalReviewModal_ = function() {
       }
       var btn = document.getElementById('cutiSuratConfirm');
       btn.disabled = true;
-      btn.textContent = 'Mengesahkan...';
-      postAction({
-        action: 'cuti_update',
-        id: rec.id,
-        status: 'Resmi / Sah',
-        actor: getUserName(),
-        noSurat: noSurat,
-        linkSurat: linkSurat,
-        catatan: note
-      }).then(function(res) {
-        modal.remove();
-        if (res && res.ok) {
-          if (Array.isArray(res.items)) {
-            _items = res.items;
-            saveCache();
+      btn.textContent = 'Membuat PDF & Mengunggah...';
+      var uploadStep = linkSurat
+        ? registerNomorToPblArchive(rec, noSurat, linkSurat).then(function() { return { ok: true, pdfLink: linkSurat }; })
+        : autoGenerateAndUploadCutiPdf(rec, noSurat);
+
+      uploadStep.then(function(up) {
+        var finalLink = (up && up.ok && up.pdfLink) ? up.pdfLink : linkSurat;
+        btn.textContent = 'Mengesahkan...';
+        return postAction({
+          action: 'cuti_update',
+          id: rec.id,
+          status: 'Resmi / Sah',
+          actor: getUserName(),
+          noSurat: noSurat,
+          linkSurat: finalLink,
+          catatan: note
+        }).then(function(res) {
+          modal.remove();
+          if (res && res.ok) {
+            if (Array.isArray(res.items)) {
+              _items = res.items;
+              saveCache();
+            }
+            var extra = finalLink ? ' • PDF diarsipkan ke Drive PBL & QR aktif' : (' • PDF belum terunggah (' + ((up && up.error) || 'cek deployment PBL') + ')');
+            if (res.syncIzinCuti) {
+              extra += res.syncIzinCuti.synced ? ' • IzinCuti: YA.' : ' • belum masuk IzinCuti (' + (res.syncIzinCuti.reason || '-') + ').';
+            }
+            notify('Surat Cuti Resmi terbit (' + noSurat + ')' + extra);
+            render();
+          } else {
+            notify('Gagal mengesahkan surat: ' + ((res && res.error) || 'unknown'));
           }
-          registerNomorToPblArchive(rec, noSurat);
-          var extra = '';
-          if (res.syncIzinCuti) {
-            extra = res.syncIzinCuti.synced ? ' & dicatat ke sheet IzinCuti.' : ' (belum masuk IzinCuti: ' + (res.syncIzinCuti.reason || '-') + ').';
-          }
-          notify('Surat Cuti Resmi terbit (' + noSurat + ')' + extra);
-          render();
-        } else {
-          notify('Gagal mengesahkan surat: ' + ((res && res.error) || 'unknown'));
-        }
+        });
       }).catch(function(err) {
         modal.remove();
         notify('Gagal mengirim ke server: ' + (err && err.message ? err.message : err));
@@ -22011,6 +22510,9 @@ window.__openEvalReviewModal_ = function() {
         }
         if (st === 'Resmi / Sah' || st === 'Disetujui' || it.noSurat) {
           actions.push('<button type="button" data-cuti-print="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200">Cetak Surat</button>');
+          if (admin && it.noSurat) {
+            actions.push('<button type="button" data-cuti-upload="' + esc(it.id) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200" title="Upload PDF manual ke folder Arsip PBL">Upload PDF</button>');
+          }
         }
         if (admin || (isOwner && st === 'Menunggu ACC Kadiv')) {
           actions.push('<button type="button" data-cuti-del="' + esc(it.id) + '" data-nama="' + esc(it.nama) + '" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50">Hapus</button>');
@@ -22162,6 +22664,13 @@ window.__openEvalReviewModal_ = function() {
           var id = btn.getAttribute('data-cuti-print');
           var rec = _items.find(function(x) { return x.id === id; });
           printSuratCuti(rec);
+        });
+      });
+      host.querySelectorAll('[data-cuti-upload]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = btn.getAttribute('data-cuti-upload');
+          var rec = _items.find(function(x) { return x.id === id; });
+          triggerManualUploadPdf(rec);
         });
       });
       host.querySelectorAll('[data-cuti-del]').forEach(function(btn) {
