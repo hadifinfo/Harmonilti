@@ -6635,6 +6635,96 @@
     openExactPrintWindow_(item, false);
   }
 
+  window.autoUploadPublishedPdf_ = async function(item, htmlLatest) {
+    if (!item || !item.nomor) return;
+    if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
+      if (typeof showToast === 'function') showToast('Modul PDF belum siap — gunakan tombol Upload/Ganti PDF manual bila perlu.');
+      return;
+    }
+    var uploadUrl = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
+    var folderId = '1pgS4SepoysrOfJx3zLdzE_BvnUc5niYa';
+    var _isEval = String(item.source || '').toLowerCase() === 'evaluasi' || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(htmlLatest || '');
+    var host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;';
+    host.innerHTML = buildExactPrintSheetHtml_(htmlLatest, _isEval, '');
+    document.body.appendChild(host);
+    try {
+      if (typeof showToast === 'function') showToast('Mengunggah PDF otomatis ke Google Drive...');
+      await new Promise(function(r) { setTimeout(r, 250); });
+      var target = host.querySelector('#printArea') || host;
+      var canvas = await window.html2canvas(target, {
+        scale: 1.5,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: '#ffffff',
+        logging: false,
+        windowWidth: 794
+      });
+      var imgData = canvas.toDataURL('image/jpeg', 0.88);
+      var jsPDF = window.jspdf.jsPDF;
+      var pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      var pageW = 210, pageH = 297;
+      var imgW = pageW;
+      var imgH = (canvas.height * imgW) / canvas.width;
+      var heightLeft = imgH;
+      var posY = 0;
+      pdf.addImage(imgData, 'JPEG', 0, posY, imgW, imgH, undefined, 'FAST');
+      heightLeft -= pageH;
+      while (heightLeft > 4) {
+        posY = heightLeft - imgH;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, posY, imgW, imgH, undefined, 'FAST');
+        heightLeft -= pageH;
+      }
+      var dataUri = pdf.output('datauristring');
+      var b64 = String(dataUri || '').split(',')[1] || '';
+      if (!b64) throw new Error('Base64 PDF kosong.');
+      var safeName = (String(item.nomor || 'Surat') + ' - ' + String(item.perihal || item.jenisSurat || 'Surat Resmi')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
+      var resp = await fetch(uploadUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload_pdf',
+          nomor: String(item.nomor).trim(),
+          fileName: safeName,
+          folderId: folderId,
+          mimeType: 'application/pdf',
+          base64: b64
+        })
+      });
+      var res = await resp.json();
+      if (res && res.ok && (res.pdfLink || res.url)) {
+        var link = String(res.pdfLink || res.url).trim();
+        var qList = loadQueue_();
+        var qi = qList.findIndex(function(x) { return String(x.nomor || '').trim() === String(item.nomor || '').trim(); });
+        if (qi >= 0) {
+          qList[qi]._pdfUrl = link;
+          qList[qi].linkSurat = link;
+          qList[qi].updatedAt = Date.now();
+          saveQueue_(qList);
+          if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(qList[qi]);
+        }
+        if (typeof records !== 'undefined' && Array.isArray(records)) {
+          var ri = records.findIndex(function(r) { return String(r.nomor || '').trim() === String(item.nomor || '').trim(); });
+          if (ri >= 0) {
+            records[ri].linkSurat = link;
+            records[ri].pdfUrl = link;
+            if (typeof saveRecords === 'function') saveRecords();
+          }
+        }
+        if (typeof renderAntreanTtd_ === 'function') renderAntreanTtd_();
+        if (typeof showToast === 'function') showToast('PDF otomatis tersimpan di Drive! Tombol berubah ke Buka / Ganti PDF.');
+      } else {
+        throw new Error((res && res.error) || 'Respons upload tidak berisi link Drive.');
+      }
+    } catch (_e) {
+      if (typeof showToast === 'function') showToast('Auto-upload PDF gagal (' + ((_e && _e.message) || 'cek koneksi') + '). Silakan gunakan Upload PDF manual.', 'error');
+    } finally {
+      try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (_ec) {}
+    }
+  };
+
   function openFinalPdfPrint_(item) {
     openExactPrintWindow_(item, true);
   }
@@ -6889,6 +6979,9 @@
       list[idx].updatedAt = Date.now();
       saveQueue_(list);
       if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(list[idx]);
+      if (typeof window.autoUploadPublishedPdf_ === 'function') {
+        setTimeout(function() { window.autoUploadPublishedPdf_(list[idx], htmlLatest); }, 150);
+      }
       window.renderAntreanTtd_();
       openFinalPdfPrint_(list[idx]);
       if (typeof showToast === 'function') showToast('Surat ' + nomor + ' terbit! Silakan simpan PDF di jendela cetak (bisa dicetak ulang di tab Sudah Terbit).');

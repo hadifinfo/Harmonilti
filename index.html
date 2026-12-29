@@ -21144,6 +21144,96 @@ async function submitAdminResetPassword(e) {
     if (typeof showToast === 'function') showToast(it.nomor + ' di-ACC! Pilih mode Manual atau Otomatis di tab Penerbitan.');
   };
 
+  async function _autoUploadPblPdf_(it) {
+    if (!it || !it.nomor) return '';
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      if (typeof ensureJsPdfLoaded === 'function') await ensureJsPdfLoaded();
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) return '';
+    try {
+      var jsPDF = window.jspdf.jsPDF;
+      var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      var pageW = 210, margin = 20;
+      var isEv = String(it.kategori || '').toUpperCase() === 'PBA';
+      var y = (typeof drawLtiTopKopEksternal_ === 'function') ? (drawLtiTopKopEksternal_(doc, pageW, margin) + 4) : 28;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(isEv ? 'PEMBERITAHUAN ACARA INTERNAL' : 'PEMBERITAHUAN LIBUR YAYASAN LTI', pageW / 2, y, { align: 'center' });
+      y += 6;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Nomor: ' + String(it.nomor || '-'), pageW / 2, y, { align: 'center' });
+      y += 12;
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(11.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text("Assalamu'alaikum warahmatullahi wabarakatuh,", margin, y);
+      y += 8;
+      doc.setFont('helvetica', 'normal');
+      var intro = 'Dengan hormat, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menyampaikan pemberitahuan kepada ' + String(it.sasaran || 'Seluruh Staf Yayasan LTI') + ' perihal ' + String(it.judul || '-') + ' dengan rincian sebagai berikut:';
+      var introLines = doc.splitTextToSize(intro, pageW - margin * 2);
+      doc.text(introLines, margin, y);
+      y += introLines.length * 6 + 4;
+      var details = isEv
+        ? [['Tanggal Acara', (it.mulai || '-') + (it.selesai && it.selesai !== it.mulai ? ' s.d. ' + it.selesai : '')], ['Waktu', it.waktuAcara || '-'], ['Lokasi / Dresscode', it.lokasiAcara || '-']]
+        : [['Mulai Libur', it.mulai || '-'], ['Selesai Libur', it.selesai || '-'], ['Kembali Masuk', it.masuk || '-']];
+      details.forEach(function(row) {
+        doc.setFont('helvetica', 'bold');
+        doc.text(row[0], margin + 4, y);
+        doc.setFont('helvetica', 'normal');
+        doc.text(': ' + String(row[1]), margin + 48, y);
+        y += 6.5;
+      });
+      if (it.catatan) {
+        y += 3;
+        var noteLines = doc.splitTextToSize('Catatan: ' + String(it.catatan), pageW - margin * 2);
+        doc.text(noteLines, margin, y);
+        y += noteLines.length * 6;
+      }
+      y += 8;
+      var closeLines = doc.splitTextToSize('Demikian pemberitahuan ini kami sampaikan untuk diperhatikan dan dilaksanakan bersama. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.', pageW - margin * 2);
+      doc.text(closeLines, margin, y);
+      y += closeLines.length * 6 + 4;
+      doc.setFont('helvetica', 'italic');
+      doc.text("Wassalamu'alaikum warahmatullahi wabarakatuh.", margin, y);
+      y += 14;
+      doc.setFont('helvetica', 'normal');
+      doc.text('Bandung, ' + String(it.waktuTerbit || new Date().toISOString()).slice(0, 10), pageW - margin, y, { align: 'right' });
+      y += 6;
+      doc.setFont('helvetica', 'bold');
+      doc.text('Manajemen / HRD Yayasan LTI', pageW - margin, y, { align: 'right' });
+      if (it.disetujuiOleh) {
+        y += 16;
+        doc.text(String(it.disetujuiOleh), pageW - margin, y, { align: 'right' });
+      }
+      if (typeof drawLtiBottomKop === 'function') drawLtiBottomKop(doc, pageW, 297, margin);
+      var b64 = String(doc.output('datauristring') || '').split(',')[1] || '';
+      if (!b64) return '';
+      var uploadUrl = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
+      var safeName = (String(it.nomor || 'PBL') + ' - ' + String(it.judul || 'Pemberitahuan LTI')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
+      var resp = await fetch(uploadUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload_pdf',
+          nomor: String(it.nomor).trim(),
+          fileName: safeName,
+          folderId: '1piyfxD5mfqOvuBBiJO3EjtWinOMKoqF9',
+          mimeType: 'application/pdf',
+          base64: b64
+        })
+      });
+      var res = await resp.json();
+      if (res && res.ok && (res.pdfLink || res.url)) {
+        return String(res.pdfLink || res.url).trim();
+      }
+    } catch (_e) {}
+    return '';
+  }
+
   window.__pblPublishNow_ = async function(id) {
     var it = _items.find(function(x) { return x.id === id; });
     if (!it) return;
@@ -21165,7 +21255,29 @@ async function submitAdminResetPassword(e) {
         isiSuratHtml: _buildPblAgendaHtml_(it)
       });
     }
-    if (typeof showToast === 'function') showToast(it.nomor + ' resmi diterbitkan & masuk ke Agenda Surat SDM!');
+    if (typeof showToast === 'function') showToast(it.nomor + ' diterbitkan — mengunggah PDF otomatis ke Drive...');
+    _autoUploadPblPdf_(it).then(async function(link) {
+      if (link) {
+        it.pdfLink = link;
+        saveLocal_(_items); renderAllViews_();
+        await saveFirebaseRec_(it); await pushToSheet_({ action: 'save', item: it });
+        if (typeof window.__pushToAgendaSdm_ === 'function') {
+          window.__pushToAgendaSdm_({
+            nomor: it.nomor,
+            tanggalSurat: String(it.waktuTerbit || it.mulai || new Date().toISOString()).slice(0, 10),
+            pihak: it.sasaran || 'Seluruh Staf Yayasan LTI',
+            perihal: it.judul || 'Pemberitahuan LTI',
+            sifat: 'Pemberitahuan',
+            source: 'pbl',
+            sumber: 'eksternal',
+            pdfLink: link,
+            keterangan: 'Kode: ' + (it.kategori || 'PBL') + (it.catatan ? ' | ' + it.catatan : ''),
+            isiSuratHtml: _buildPblAgendaHtml_(it)
+          });
+        }
+        if (typeof showToast === 'function') showToast('PDF PBL/PBA otomatis tersimpan di Drive!');
+      }
+    });
   };
 
   window.__pblScheduleAuto_ = async function(id) {
