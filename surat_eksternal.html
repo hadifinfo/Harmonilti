@@ -6638,10 +6638,48 @@
     openExactPrintWindow_(item, false);
   }
 
+  function setSePdfStatusBadge_(state, title, detail, linkUrl) {
+    try {
+      var id = 'sePdfUploadStatusBadge';
+      var el = document.getElementById(id);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = id;
+        el.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:10050;max-width:360px;padding:12px 14px;border-radius:12px;box-shadow:0 12px 28px rgba(15,23,42,0.18);font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.45;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;';
+        document.body.appendChild(el);
+      }
+      var palette = {
+        loading: { bg: '#fffbeb', bd: '#fcd34d', fg: '#92400e', dot: '#f59e0b' },
+        ok:      { bg: '#ecfdf5', bd: '#6ee7b7', fg: '#065f46', dot: '#10b981' },
+        error:   { bg: '#fef2f2', bd: '#fca5a5', fg: '#991b1b', dot: '#ef4444' }
+      }[state] || { bg: '#f8fafc', bd: '#cbd5e1', fg: '#0f172a', dot: '#64748b' };
+      el.style.background = palette.bg;
+      el.style.borderColor = palette.bd;
+      el.style.color = palette.fg;
+      var linkHtml = linkUrl
+        ? '<a href="' + String(linkUrl).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:4px 10px;border-radius:8px;background:#059669;color:#fff;font-weight:700;text-decoration:none;">Buka PDF di Drive</a>'
+        : '';
+      el.innerHTML =
+        '<div style="display:flex;align-items:flex-start;gap:8px;">' +
+          '<span style="width:9px;height:9px;margin-top:4px;border-radius:999px;flex-shrink:0;background:' + palette.dot + ';"></span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-weight:700;">' + esc_(title || 'Status PDF') + '</div>' +
+            (detail ? '<div style="margin-top:2px;opacity:.92;word-break:break-word;">' + esc_(detail) + '</div>' : '') +
+            linkHtml +
+          '</div>' +
+          '<button type="button" onclick="var b=document.getElementById(\'sePdfUploadStatusBadge\');if(b)b.remove();" style="border:0;background:transparent;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 2px;opacity:.7;">&times;</button>' +
+        '</div>';
+    } catch (_eBadge) {}
+  }
+
   window.autoUploadPublishedPdf_ = async function(item, htmlLatest) {
     if (!item || !item.nomor) return;
-    if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
-      if (typeof showToast === 'function') showToast('Modul PDF belum siap — gunakan tombol Upload/Ganti PDF manual bila perlu.');
+    var nomorStr = String(item.nomor).trim();
+    var hasHtml2Pdf = (typeof window.html2pdf === 'function');
+    var hasRawPair = (typeof window.html2canvas === 'function' && window.jspdf && window.jspdf.jsPDF);
+    if (!hasHtml2Pdf && !hasRawPair) {
+      setSePdfStatusBadge_('error', 'Modul PDF belum siap', 'Library html2pdf.js tidak termuat. Gunakan tombol Upload/Ganti PDF manual.', '');
+      if (typeof showToast === 'function') showToast('Modul PDF belum siap — gunakan tombol Upload/Ganti PDF manual.');
       return;
     }
     var uploadUrl = 'https://script.google.com/macros/s/AKfycbwDh6geB-FIE4TXz5APMoPD6k9SliNAnWZsMWVtjo5QgU5pyYOeZAx74MbyzJu7Xjq2tg/exec';
@@ -6652,79 +6690,117 @@
     host.innerHTML = buildExactPrintSheetHtml_(htmlLatest, _isEval, '');
     document.body.appendChild(host);
     try {
-      if (typeof showToast === 'function') showToast('Mengunggah PDF otomatis ke Google Drive...');
+      setSePdfStatusBadge_('loading', 'Menyimpan PDF ke Google Drive...', 'Surat ' + nomorStr + ' sedang diproses & diunggah otomatis.', '');
       await new Promise(function(r) { setTimeout(r, 250); });
       var target = host.querySelector('#printArea') || host;
-      var canvas = await window.html2canvas(target, {
-        scale: 1.5,
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: '#ffffff',
-        logging: false,
-        windowWidth: 794
-      });
-      var imgData = canvas.toDataURL('image/jpeg', 0.88);
-      var jsPDF = window.jspdf.jsPDF;
-      var pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-      var pageW = 210, pageH = 297;
-      var imgW = pageW;
-      var imgH = (canvas.height * imgW) / canvas.width;
-      var heightLeft = imgH;
-      var posY = 0;
-      pdf.addImage(imgData, 'JPEG', 0, posY, imgW, imgH, undefined, 'FAST');
-      heightLeft -= pageH;
-      while (heightLeft > 4) {
-        posY = heightLeft - imgH;
-        pdf.addPage();
+      var dataUri = '';
+      if (hasHtml2Pdf) {
+        dataUri = await window.html2pdf().set({
+          margin: [6, 0, 14, 0],
+          filename: (nomorStr + '.pdf').replace(/[\/\\:*?"<>|]+/g, '_'),
+          image: { type: 'jpeg', quality: 0.88 },
+          html2canvas: {
+            scale: 1.5,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#ffffff',
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: 794
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['.sig-single', '.sig-grid', '.se-qr-verify-wrap', '.lti-qr-verify-strip', '.lti-footer-wrap', 'li', 'p'] }
+        }).from(target).outputPdf('datauristring');
+      } else {
+        var canvas = await window.html2canvas(target, {
+          scale: 1.5,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: '#ffffff',
+          logging: false,
+          windowWidth: 794
+        });
+        var imgData = canvas.toDataURL('image/jpeg', 0.88);
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        var pageW = 210, pageH = 297;
+        var imgW = pageW;
+        var imgH = (canvas.height * imgW) / canvas.width;
+        var heightLeft = imgH;
+        var posY = 0;
         pdf.addImage(imgData, 'JPEG', 0, posY, imgW, imgH, undefined, 'FAST');
         heightLeft -= pageH;
+        while (heightLeft > 4) {
+          posY = heightLeft - imgH;
+          pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', 0, posY, imgW, imgH, undefined, 'FAST');
+          heightLeft -= pageH;
+        }
+        dataUri = pdf.output('datauristring');
       }
-      var dataUri = pdf.output('datauristring');
       var b64 = String(dataUri || '').split(',')[1] || '';
-      if (!b64) throw new Error('Base64 PDF kosong.');
-      var safeName = (String(item.nomor || 'Surat') + ' - ' + String(item.perihal || item.jenisSurat || 'Surat Resmi')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
+      if (!b64) throw new Error('Hasil PDF base64 kosong.');
+      var safeName = (nomorStr + ' - ' + String(item.perihal || item.jenisSurat || 'Surat Resmi')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
       var resp = await fetch(uploadUrl, {
         method: 'POST',
         redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'upload_pdf',
-          nomor: String(item.nomor).trim(),
+          nomor: nomorStr,
           fileName: safeName,
           folderId: folderId,
           mimeType: 'application/pdf',
           base64: b64
         })
       });
-      var res = await resp.json();
+      var rawText = await resp.text();
+      var res = null;
+      try { res = JSON.parse(rawText); } catch (_eJ) { throw new Error('Respons server bukan JSON (HTTP ' + resp.status + ').'); }
       if (res && res.ok && (res.pdfLink || res.url)) {
         var link = String(res.pdfLink || res.url).trim();
         var qList = loadQueue_();
-        var qi = qList.findIndex(function(x) { return String(x.nomor || '').trim() === String(item.nomor || '').trim(); });
+        var qi = qList.findIndex(function(x) { return String(x.nomor || '').trim() === nomorStr; });
         if (qi >= 0) {
           qList[qi]._pdfUrl = link;
           qList[qi].linkSurat = link;
+          qList[qi]._pdfStatus = 'OK';
+          qList[qi]._pdfError = '';
           qList[qi].updatedAt = Date.now();
           saveQueue_(qList);
           if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(qList[qi]);
         }
         if (typeof records !== 'undefined' && Array.isArray(records)) {
-          var ri = records.findIndex(function(r) { return String(r.nomor || '').trim() === String(item.nomor || '').trim(); });
+          var ri = records.findIndex(function(r) { return String(r.nomor || '').trim() === nomorStr; });
           if (ri >= 0) {
             records[ri].linkSurat = link;
             records[ri].pdfUrl = link;
-            if (typeof saveRecords === 'function') saveRecords();
+            if (typeof _origSaveRecords === 'function') _origSaveRecords();
+            if (typeof syncUpsertRecord_ === 'function') { try { syncUpsertRecord_(records[ri]); } catch (_eUp) {} }
           }
         }
         if (typeof renderAntreanTtd_ === 'function') renderAntreanTtd_();
-        if (typeof showToast === 'function') showToast('PDF otomatis tersimpan di Drive! Tombol berubah ke Buka / Ganti PDF.');
+        setSePdfStatusBadge_('ok', 'PDF berhasil tersimpan di Drive', 'Surat ' + nomorStr + ' sudah diarsipkan otomatis.', link);
+        if (typeof showToast === 'function') showToast('PDF ' + nomorStr + ' otomatis tersimpan di Google Drive!');
       } else {
-        throw new Error((res && res.error) || 'Respons upload tidak berisi link Drive.');
+        throw new Error((res && res.error) || ('Respons upload tidak berisi link Drive (HTTP ' + resp.status + ').'));
       }
     } catch (_e) {
-      if (typeof showToast === 'function') showToast('Auto-upload PDF gagal (' + ((_e && _e.message) || 'cek koneksi') + '). Silakan gunakan Upload PDF manual.', 'error');
+      var errMsg = (_e && _e.message) ? _e.message : 'Cek koneksi atau izin Apps Script.';
+      try {
+        var qErr = loadQueue_();
+        var qei = qErr.findIndex(function(x) { return String(x.nomor || '').trim() === nomorStr; });
+        if (qei >= 0) {
+          qErr[qei]._pdfStatus = 'ERROR';
+          qErr[qei]._pdfError = errMsg;
+          saveQueue_(qErr);
+        }
+      } catch (_eSt) {}
+      setSePdfStatusBadge_('error', 'Auto-upload PDF gagal', nomorStr + ': ' + errMsg + ' — gunakan tombol Upload/Ganti PDF manual bila perlu.', '');
+      if (typeof showToast === 'function') showToast('Auto-upload PDF gagal: ' + errMsg);
     } finally {
-      try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (_ec) {}
+      if (host && host.parentNode) host.parentNode.removeChild(host);
     }
   };
 
