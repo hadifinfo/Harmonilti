@@ -6686,32 +6686,79 @@
     var folderId = '1pgS4SepoysrOfJx3zLdzE_BvnUc5niYa';
     var _isEval = String(item.source || '').toLowerCase() === 'evaluasi' || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(htmlLatest || '');
     var host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;';
+    host.style.cssText = 'position:fixed;left:0;top:0;width:794px;margin:0;padding:0;background:#ffffff;z-index:2147483645;pointer-events:none;overflow:visible;';
     host.innerHTML = buildExactPrintSheetHtml_(htmlLatest, _isEval, '');
     document.body.appendChild(host);
     try {
       setSePdfStatusBadge_('loading', 'Menyimpan PDF ke Google Drive...', 'Surat ' + nomorStr + ' sedang diproses & diunggah otomatis.', '');
-      await new Promise(function(r) { setTimeout(r, 250); });
       var target = host.querySelector('#printArea') || host;
+      target.classList.add('pdf-export-mode');
+      target.style.cssText = 'display:block !important;aspect-ratio:auto !important;width:794px !important;max-width:794px !important;min-height:0 !important;max-height:none !important;height:auto !important;margin:0 !important;border:none !important;border-radius:0 !important;box-shadow:none !important;overflow:visible !important;background:#ffffff !important;';
+      target.querySelectorAll('.print-body-pad').forEach(function(el) {
+        el.style.maxHeight = 'none';
+        el.style.height = 'auto';
+        el.style.overflow = 'visible';
+      });
+      // Hapus highlight kuning kolom input saat diekspor ke PDF resmi
+      target.querySelectorAll('.se-inline-field, .se-inline-computed').forEach(function(el) {
+        el.style.background = 'transparent';
+        el.style.border = 'none';
+        el.style.padding = '0';
+        el.style.outline = 'none';
+        el.style.color = 'inherit';
+      });
+      // Ekstrak footer kop lalu sembunyikan dari aliran teks agar tidak menimpa isi halaman 2, lalu tempel di bawah tiap halaman A4
+      var origFooterImg = target.querySelector('.lti-footer-img');
+      var footerDataUrl = origFooterImg ? origFooterImg.src : '';
+      var footerNatW = (origFooterImg && origFooterImg.naturalWidth) ? origFooterImg.naturalWidth : 2048;
+      var footerNatH = (origFooterImg && origFooterImg.naturalHeight) ? origFooterImg.naturalHeight : 124;
+      if (_isEval) {
+        target.querySelectorAll('.lti-header-wrap, .lti-footer-wrap').forEach(function(el) { el.remove(); });
+        footerDataUrl = '';
+      } else {
+        target.querySelectorAll('.lti-footer-wrap').forEach(function(el) { el.style.display = 'none'; });
+      }
+      if (typeof window.ensureSeQrDataUrlInClone_ === 'function') {
+        await window.ensureSeQrDataUrlInClone_(target);
+      }
+      await new Promise(function(r) { setTimeout(r, 200); });
       var dataUri = '';
       if (hasHtml2Pdf) {
-        dataUri = await window.html2pdf().set({
-          margin: [6, 0, 14, 0],
+        var worker = window.html2pdf().set({
+          margin: [6, 0, 22, 0],
           filename: (nomorStr + '.pdf').replace(/[\/\\:*?"<>|]+/g, '_'),
-          image: { type: 'jpeg', quality: 0.88 },
+          image: { type: 'jpeg', quality: 0.90 },
           html2canvas: {
-            scale: 1.5,
+            scale: 2,
             useCORS: true,
             allowTaint: false,
             backgroundColor: '#ffffff',
             logging: false,
+            x: 0,
+            y: 0,
             scrollX: 0,
             scrollY: 0,
+            width: 794,
             windowWidth: 794
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
           pagebreak: { mode: ['css', 'legacy'], avoid: ['.sig-single', '.sig-grid', '.se-qr-verify-wrap', '.lti-qr-verify-strip', '.lti-footer-wrap', 'li', 'p'] }
-        }).from(target).outputPdf('datauristring');
+        }).from(target).toPdf();
+        var pdfObj = await worker.get('pdf');
+        if (footerDataUrl) {
+          var totalPages = pdfObj.internal.getNumberOfPages();
+          var pageW = pdfObj.internal.pageSize.getWidth();
+          var pageH = pdfObj.internal.pageSize.getHeight();
+          var imgW = pageW * 0.88;
+          var imgX = pageW * 0.06;
+          var imgH = imgW * (footerNatH / footerNatW);
+          var imgY = pageH - imgH - 5;
+          for (var p = 1; p <= totalPages; p++) {
+            pdfObj.setPage(p);
+            pdfObj.addImage(footerDataUrl, 'PNG', imgX, imgY, imgW, imgH, undefined, 'FAST');
+          }
+        }
+        dataUri = pdfObj.output('datauristring');
       } else {
         var canvas = await window.html2canvas(target, {
           scale: 1.5,
@@ -7120,8 +7167,7 @@
           setTimeout(function() { window.autoUploadPublishedPdf_(list[idx], htmlLatest); }, 150);
         }
         window.renderAntreanTtd_();
-        openFinalPdfPrint_(list[idx]);
-        if (typeof showToast === 'function') showToast('Surat ' + finalNomor + ' terbit! Silakan simpan PDF di jendela cetak (bisa dicetak ulang di tab Sudah Terbit).');
+        if (typeof showToast === 'function') showToast('Surat ' + finalNomor + ' terbit! PDF sedang disimpan otomatis ke Drive (cetak manual di tab Sudah Terbit).');
       };
 
       var _isDraftNo = !String(nomor || '').trim() || /^DRAFT[-_]/i.test(String(nomor || '').trim());
