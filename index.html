@@ -5665,7 +5665,30 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
   ? 'Approved'
   : `Tidak disetujui (${stVal || 'Pending'})`;
 
+ const _evalSubTab = (state.evalSubTab === 'gabungan' || state.evalSubTab === 'riwayat') ? state.evalSubTab : 'pembinaan';
+ const _evalRiwayatHadirRows = staffList.slice().sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
  el.innerHTML = `
+ <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-2.5 sm:px-3.5 py-2.5 mb-4">
+  <div class="flex flex-col sm:flex-row items-stretch gap-2 w-full">
+   <button type="button" data-eval-subtab="pembinaan" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${_evalSubTab === 'pembinaan' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70'}">
+    <i data-lucide="file-signature" class="w-4 h-4 shrink-0"></i>
+    <span>Surat Pembinaan</span>
+   </button>
+   <button type="button" data-eval-subtab="gabungan" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${_evalSubTab === 'gabungan' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70'}">
+    <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+    <span>Evaluasi Gabungan</span>
+    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${_evalSubTab === 'gabungan' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${staffList.length}</span>
+   </button>
+   <button type="button" data-eval-subtab="riwayat" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${_evalSubTab === 'riwayat' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70'}">
+    <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+    <span>Riwayat</span>
+    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${_evalSubTab === 'riwayat' ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-800'}">KPI &amp; Hadir</span>
+   </button>
+  </div>
+ </div>
+
+ <div id="evalPaneGabungan" class="space-y-4 ${_evalSubTab === 'gabungan' ? '' : 'hidden'}">
+ ${''}
  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
  <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm"><div class="text-xs text-emerald-600 font-medium">Staf Teladan</div><div class="text-2xl font-bold text-emerald-700 mt-1">${counts['Staf Teladan']}</div></div>
  <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm"><div class="text-xs text-sky-600 font-medium">Kategori Baik</div><div class="text-2xl font-bold text-sky-700 mt-1">${counts['Kategori Baik']}</div></div>
@@ -5769,6 +5792,10 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  </div>
 
 
+ 
+ </div>
+
+ <div id="evalPaneRiwayat" class="space-y-4 ${_evalSubTab === 'riwayat' ? '' : 'hidden'}">
  <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
  <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
  <div>
@@ -5838,6 +5865,51 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  </div>
  </div>
 
+ 
+ <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+  <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+   <div>
+    <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+     <i data-lucide="calendar-check-2" class="w-4 h-4 text-emerald-600"></i>
+     <span>Riwayat Kehadiran Pegawai</span>
+    </h3>
+    <p class="text-[11px] text-slate-500 mt-0.5">Rekap kehadiran seluruh staf aktif (${_evalRiwayatHadirRows.length} staf) pada periode evaluasi terpilih.</p>
+   </div>
+  </div>
+  <div class="overflow-x-auto">
+   <table class="w-full text-xs sm:text-sm text-left">
+    <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+     <tr>
+      <th class="px-4 py-2.5">Nama Staf</th>
+      <th class="px-2.5 py-2.5 text-center">Hadir</th>
+      <th class="px-2.5 py-2.5 text-center">Telat</th>
+      <th class="px-2.5 py-2.5 text-center">Izin</th>
+      <th class="px-2.5 py-2.5 text-center">Sakit</th>
+      <th class="px-2.5 py-2.5 text-center">Alpa</th>
+      <th class="px-3 py-2.5 text-center">Skor Absensi</th>
+     </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+     ${_evalRiwayatHadirRows.map(s => {
+      const eAbs = (s.eval && typeof s.eval.absScore === 'number') ? s.eval.absScore : ((s.eval && typeof s.eval.score === 'number') ? s.eval.score : null);
+      const absCls = eAbs == null ? 'text-slate-400' : (eAbs >= 85 ? 'text-emerald-700 font-bold' : (eAbs >= 70 ? 'text-amber-700 font-bold' : 'text-rose-700 font-bold'));
+      return `<tr class="hover:bg-slate-50">
+       <td class="px-4 py-2 font-medium text-slate-800">${escapeHtml(s.nama || '-')}</td>
+       <td class="px-2.5 py-2 text-center text-emerald-700 font-semibold">${s.hadir ?? 0}</td>
+       <td class="px-2.5 py-2 text-center ${Number(s.telat||0)>0?'text-amber-700 font-semibold':'text-slate-400'}">${s.telat ?? 0}</td>
+       <td class="px-2.5 py-2 text-center text-slate-600">${s.izin ?? 0}</td>
+       <td class="px-2.5 py-2 text-center text-slate-600">${s.sakit ?? 0}</td>
+       <td class="px-2.5 py-2 text-center ${Number(s.alpa||0)>0?'text-rose-700 font-bold':'text-slate-400'}">${s.alpa ?? 0}</td>
+       <td class="px-3 py-2 text-center ${absCls}">${eAbs == null ? '-' : (Math.round(eAbs) + '%')}</td>
+      </tr>`;
+     }).join('')}
+    </tbody>
+   </table>
+  </div>
+ </div>
+ </div>
+
+ <div id="evalPanePembinaan" class="space-y-4 ${_evalSubTab === 'pembinaan' ? '' : 'hidden'}">
  <div id="letterSectionGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
  <div id="letterSettingsCard" class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm space-y-3">
  <h3 class="text-sm font-semibold text-slate-800">Pengaturan Surat Resmi</h3>
@@ -5901,6 +5973,33 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  <option value="SP3" ${state.letterType === 'SP3' ? 'selected' : ''}>Surat Peringatan — SP-3 (SP)</option>
  <option value="SAPAAN" ${state.letterType === 'SAPAAN' ? 'selected' : ''}>Surat Sapaan Umum / Surat Umum (TGR)</option>
  </select>
+ </div>
+ <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5">
+  <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+   <i data-lucide="layout-template" class="w-3.5 h-3.5 text-teal-600"></i>
+   <span>Template</span>
+  </div>
+  <div>
+   <label for="letterTemplateSuratSelect" class="block text-[11px] font-medium text-slate-500 mb-1">Template Surat</label>
+   <select id="letterTemplateSuratSelect" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white">
+    <option value="" ${!state.letterTemplateSurat ? 'selected' : ''}>Standar / Bawaan Sistem</option>
+    <option value="PMB_DISIPLIN" ${state.letterTemplateSurat === 'PMB_DISIPLIN' ? 'selected' : ''}>Surat Pembinaan Disiplin Kehadiran (PMB)</option>
+    <option value="PMB_KPI" ${state.letterTemplateSurat === 'PMB_KPI' ? 'selected' : ''}>Surat Pembinaan Evaluasi KPI (PMB)</option>
+    <option value="TGR_SAPAAN" ${state.letterTemplateSurat === 'TGR_SAPAAN' ? 'selected' : ''}>Surat Teguran / Sapaan Umum (TGR)</option>
+    <option value="SP1_RESMI" ${state.letterTemplateSurat === 'SP1_RESMI' ? 'selected' : ''}>Surat Peringatan Pertama &mdash; SP-1 (SP)</option>
+    <option value="SP2_RESMI" ${state.letterTemplateSurat === 'SP2_RESMI' ? 'selected' : ''}>Surat Peringatan Kedua &mdash; SP-2 (SP)</option>
+    <option value="SP3_RESMI" ${state.letterTemplateSurat === 'SP3_RESMI' ? 'selected' : ''}>Surat Peringatan Ketiga &mdash; SP-3 (SP)</option>
+    <option value="PGH_TELADAN" ${state.letterTemplateSurat === 'PGH_TELADAN' ? 'selected' : ''}>Surat Penghargaan Staf Teladan (PGH)</option>
+   </select>
+  </div>
+  <div>
+   <label for="letterTemplateKopSelect" class="block text-[11px] font-medium text-slate-500 mb-1">Template Kop Surat</label>
+   <select id="letterTemplateKopSelect" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white">
+    <option value="LTI_RESMI" ${(!state.letterTemplateKop || state.letterTemplateKop === 'LTI_RESMI') ? 'selected' : ''}>Kop Resmi Yayasan LTI (Lengkap + Footer)</option>
+    <option value="LTI_NO_FOOTER" ${state.letterTemplateKop === 'LTI_NO_FOOTER' ? 'selected' : ''}>Kop Resmi Yayasan LTI (Tanpa Footer)</option>
+    <option value="POLOS" ${state.letterTemplateKop === 'POLOS' ? 'selected' : ''}>Kop Polos / Tanpa Kop (Kertas Kosong)</option>
+   </select>
+  </div>
  </div>
  ${activeLetter === 'SAPAAN' ? `
  <div class="p-3 rounded-lg bg-sky-50/70 border border-sky-200 space-y-2.5 text-xs">
@@ -6308,7 +6407,29 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  })()}
  </div>
  </div>
+ 
+ </div>
  `;
+
+ 
+ el.querySelectorAll('[data-eval-subtab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+   const target = btn.getAttribute('data-eval-subtab') || 'pembinaan';
+   state.evalSubTab = target;
+   const pP = document.getElementById('evalPanePembinaan');
+   const pG = document.getElementById('evalPaneGabungan');
+   const pR = document.getElementById('evalPaneRiwayat');
+   if (pP) pP.classList.toggle('hidden', target !== 'pembinaan');
+   if (pG) pG.classList.toggle('hidden', target !== 'gabungan');
+   if (pR) pR.classList.toggle('hidden', target !== 'riwayat');
+   el.querySelectorAll('[data-eval-subtab]').forEach(b => {
+    const isAct = b.getAttribute('data-eval-subtab') === target;
+    b.className = 'flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ' +
+     (isAct ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70');
+   });
+   if (typeof window.lucide !== 'undefined' && window.lucide.createIcons) window.lucide.createIcons();
+  });
+ });
 
  document.getElementById('evalFilterSelect').addEventListener('change', e => { state.evalFilter = e.target.value; render(); });
  const evalKpiScopeSel = document.getElementById('evalKpiScopeSelect');
@@ -6354,6 +6475,39 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  document.getElementById('letterDateInput')?.addEventListener('change', e => { state.letterDate = e.target.value || getTodayIsoLocal(); state.letterDateAuto = false; render(); });
  document.getElementById('btnAutoLetterDate')?.addEventListener('click', () => { state.letterDate = getTodayIsoLocal(); state.letterDateAuto = true; render(); showToast('Tanggal surat diset otomatis ke hari ini.'); });
  document.getElementById('letterTypeSelect').addEventListener('change', e => { state.letterType = e.target.value; render(); });
+
+ window.applyLetterKopTemplate_ = function() {
+  const mode = state.letterTemplateKop || 'LTI_RESMI';
+  const paper = document.getElementById('letterPreview') || document.getElementById('letterPaper') || document.getElementById('evalLetterPrintArea');
+  if (!paper) return;
+  const kopEls = paper.querySelectorAll('.kop-header, [data-kop-header="1"], img[alt*="Kop" i]');
+  const footEls = paper.querySelectorAll('.kop-footer, [data-kop-footer="1"], img[alt*="Footer" i]');
+  kopEls.forEach(el => { el.style.display = (mode === 'POLOS') ? 'none' : ''; });
+  footEls.forEach(el => { el.style.display = (mode === 'POLOS' || mode === 'LTI_NO_FOOTER') ? 'none' : ''; });
+ };
+ const _tplToType = {
+  PMB_DISIPLIN: 'PEMBINAAN',
+  PMB_KPI: 'PEMBINAAN',
+  TGR_SAPAAN: 'SAPAAN',
+  SP1_RESMI: 'SP',
+  SP2_RESMI: 'SP2',
+  SP3_RESMI: 'SP3',
+  PGH_TELADAN: 'PENGHARGAAN'
+ };
+ document.getElementById('letterTemplateSuratSelect')?.addEventListener('change', e => {
+  const v = e.target.value || '';
+  state.letterTemplateSurat = v;
+  if (_tplToType[v]) {
+   state.letterType = _tplToType[v];
+  }
+  renderEvaluasi(el);
+  if (typeof window.applyLetterKopTemplate_ === 'function') window.applyLetterKopTemplate_();
+ });
+ document.getElementById('letterTemplateKopSelect')?.addEventListener('change', e => {
+  state.letterTemplateKop = e.target.value || 'LTI_RESMI';
+  if (typeof window.applyLetterKopTemplate_ === 'function') window.applyLetterKopTemplate_();
+ });
+ setTimeout(() => { if (typeof window.applyLetterKopTemplate_ === 'function') window.applyLetterKopTemplate_(); }, 80);
  document.getElementById('letterParafToggle')?.addEventListener('change', e => { state.showParaf = e.target.checked; if (e.target.checked) state.showSignature = false; saveUserPrefs(); render(); });
  document.getElementById('letterSignatureToggle')?.addEventListener('change', e => { state.showSignature = e.target.checked; if (e.target.checked) state.showParaf = false; saveUserPrefs(); render(); });
  document.getElementById('letterStampToggle')?.addEventListener('change', e => { state.showStamp = e.target.checked; saveUserPrefs(); render(); });
