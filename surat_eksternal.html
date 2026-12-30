@@ -9319,7 +9319,7 @@
     SEK: 'Kesekretariatan Yayasan LTI',
     BDR: 'Divisi Bendahara & Keuangan'
   };
-  window.applySeKopTemplate_ = function(mode) {
+  window.applySeKopTemplate_ = function(mode) { try {
     var m = mode || (document.getElementById('genKopSuratSelect') || {}).value || 'RESMI_1';
     try { localStorage.setItem('lti_se_kop_mode', m); } catch (e) {}
     var r1H = document.querySelector('.lti-header-wrap');
@@ -9340,6 +9340,7 @@
     var sifatSel = document.getElementById('genSifat');
     var badgeEl = document.getElementById('seKopResmi2Badge');
     if (badgeEl && sifatSel) badgeEl.textContent = (sifatSel.value === 'Internal') ? 'Dokumen Internal' : 'Dokumen Resmi';
+    } catch (_e) {}
   };
   function init_() {
     var sel = document.getElementById('genKopSuratSelect');
