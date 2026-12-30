@@ -2565,7 +2565,7 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  if (Array.isArray(p.kpiLaporan) && p.kpiLaporan.length) state.kpiLaporan = p.kpiLaporan;
  }
  applyWebThemeUI();
- if (!state.gsheetUrl || /docs\.google\.com\/spreadsheets\/d\/1gkPdJqvbBa7mP7kbcz1MqsJrpRJ8FsGIRnGtTPAGHS0/i.test(state.gsheetUrl) || /AKfycbxd6cDJr2HDeeXJuDAop_74n9Ri2bkHDLXOAexkSv705lmH9Y9fn8fKm0VFhAsYdGrzjg/i.test(state.gsheetUrl)) state.gsheetUrl = DEFAULT_GSHEET_URL;
+ if (!state.gsheetUrl || /docs\.google\.com\/spreadsheets\/d\/1gkPdJqvbBa7mP7kbcz1MqsJrpRJ8FsGIRnGtTPAGHS0/i.test(state.gsheetUrl) || /AKfycbxd6cDJr2HDeeXJuDAop_74n9Ri2bkHDLXOAexkSv705lmH9Y9fn8fKm0VFhAsYdGrzjg|AKfycbzLC9O1gsKjt6vGWr5ukAZEYjGEBRL_BUvIowZSTjdn8P6ygATPpUN9iZfiu18ABzG81w/i.test(state.gsheetUrl)) state.gsheetUrl = DEFAULT_GSHEET_URL;
  if (!state.gasSuratUrl) state.gasSuratUrl = DEFAULT_GAS_SURAT_URL;
  if (!state.gasInboxUrl) state.gasInboxUrl = DEFAULT_GAS_INBOX_URL;
  if (!state.gasAuthUrl) state.gasAuthUrl = DEFAULT_GAS_AUTH_URL;
@@ -21506,10 +21506,7 @@ window.__openEvalReviewModal_ = function() {
   }
 
   function getGasUrl() {
-    var u = '';
-    if (typeof state !== 'undefined' && state && state.gsheetUrl) u = String(state.gsheetUrl).trim();
-    if (!u && typeof DEFAULT_GSHEET_URL !== 'undefined') u = String(DEFAULT_GSHEET_URL).trim();
-    return u;
+    return getPblGasUrl();
   }
 
   function getPblGasUrl() {
@@ -22081,10 +22078,9 @@ window.__openEvalReviewModal_ = function() {
   }
 
   function uploadPdfBase64ToPblDrive(rec, nomor, base64) {
-    var absenUrl = (typeof getGasUrl === 'function' ? getGasUrl() : '') || (typeof DEFAULT_GSHEET_URL === 'string' ? DEFAULT_GSHEET_URL : '');
-    var uploadTarget = isValidUrl(absenUrl) ? absenUrl : getPblGasUrl();
+    var uploadTarget = getPblGasUrl();
     if (!isValidUrl(uploadTarget)) {
-      return Promise.reject(new Error('URL Apps Script Absensi belum valid.'));
+      return Promise.reject(new Error('URL Apps Script Arsip PBL belum valid.'));
     }
     var safeFileName = (String(nomor || 'Surat_Cuti') + ' - Surat Izin Cuti ' + String(rec.nama || '')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
     return fetch(uploadTarget, {
