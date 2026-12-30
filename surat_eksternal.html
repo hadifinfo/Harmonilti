@@ -6686,7 +6686,8 @@
     var folderId = '1pgS4SepoysrOfJx3zLdzE_BvnUc5niYa';
     var _isEval = String(item.source || '').toLowerCase() === 'evaluasi' || /id=["']officialLetterPaper["']|Divisi Sumber Daya Manusia \(HRD\)/i.test(htmlLatest || '');
     var host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:0;top:0;width:794px;margin:0;padding:0;background:#ffffff;z-index:2147483645;pointer-events:none;overflow:visible;';
+    host.id = 'seAutoPdfHiddenHost';
+    host.style.cssText = 'position:fixed;left:0;top:0;width:794px;margin:0;padding:0;background:#ffffff;opacity:0;z-index:-1;pointer-events:none;overflow:visible;';
     host.innerHTML = buildExactPrintSheetHtml_(htmlLatest, _isEval, '');
     document.body.appendChild(host);
     try {
@@ -6739,7 +6740,14 @@
             scrollX: 0,
             scrollY: 0,
             width: 794,
-            windowWidth: 794
+            windowWidth: 794,
+            onclone: function(clonedDoc) {
+              var ch = clonedDoc.getElementById('seAutoPdfHiddenHost');
+              if (ch) {
+                ch.style.opacity = '1';
+                ch.style.zIndex = '2147483646';
+              }
+            }
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
           pagebreak: { mode: ['css', 'legacy'], avoid: ['.sig-single', '.sig-grid', '.se-qr-verify-wrap', '.lti-qr-verify-strip', '.lti-footer-wrap', 'li', 'p'] }
