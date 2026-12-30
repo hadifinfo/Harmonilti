@@ -6585,15 +6585,21 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
    state.tab = 'surat_eksternal';
    if (typeof render === 'function') render();
   }
-  setTimeout(() => {
+  const _flushPendingEval = () => {
    const f = document.getElementById('suratEksternalFrame') || existingFrame;
-   if (f && f.contentWindow) {
-    try {
-     f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_());
-     f.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, window.__ltiSafeTargetOrigin_());
-    } catch (e) {}
-   }
-  }, 180);
+   if (!f || !f.contentWindow) return;
+   const pending = Array.isArray(window._pendingEvalQueuePayloads) ? window._pendingEvalQueuePayloads : [];
+   pending.forEach(p => {
+    try { f.contentWindow.postMessage({ type: 'LTI_SE_ENQUEUE_EVAL', entry: p.entry, draftHtml: p.draftHtml }, window.__ltiSafeTargetOrigin_()); } catch (e) {}
+   });
+   window._pendingEvalQueuePayloads = [];
+   try {
+    f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_());
+    f.contentWindow.postMessage({ type: 'LTI_SE_OPEN_ANTREAN' }, window.__ltiSafeTargetOrigin_());
+   } catch (e) {}
+  };
+  setTimeout(_flushPendingEval, 180);
+  setTimeout(_flushPendingEval, 900);
  }
 
  function enqueueEvalLetterToAntreanTtd_(evalRec) {
@@ -6635,14 +6641,21 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
    const _escOldNo = rawNomor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
    draftHtml = draftHtml.replace(new RegExp(_escOldNo, 'g'), nomor);
   }
-  // 1) Simpan HTML draf ke localStorage agar bisa langsung dibuka di editor Antrean TTD
+  // 1) Simpan HTML draf ke localStorage (lti_full_edit_html_v1) — jangan digandakan ke antrean agar tidak kena batas 5MB QuotaExceededError
   try {
    const ek = 'lti_full_edit_html_v1';
    const editMap = JSON.parse(localStorage.getItem(ek) || '{}') || {};
-   editMap[nomor] = { html: draftHtml, updatedAt: Date.now() };
-   localStorage.setItem(ek, JSON.stringify(editMap));
+   editMap[nomor] = { html: draftHtml, nomor, updatedAt: Date.now(), savedAt: Date.now() };
+   try {
+    localStorage.setItem(ek, JSON.stringify(editMap));
+   } catch (_qErr) {
+    // Jika localStorage penuh, simpan versi tanpa gambar base64 besar supaya draf tetap masuk
+    const _leanHtml = String(draftHtml || '').replace(/src=(["'])data:image\/[^"']{1500,}\1/gi, 'src=$1$1 data-se-stripped-img="1"');
+    editMap[nomor] = { html: _leanHtml, nomor, updatedAt: Date.now(), savedAt: Date.now() };
+    localStorage.setItem(ek, JSON.stringify(editMap));
+   }
   } catch (e) {}
-  // 2) Simpan item ke Antrean TTD (lti_review_queue_v1) tanpa menulis ke Surat_Agenda dulu
+  // 2) Simpan item ringan ke Antrean TTD (lti_review_queue_v1) tanpa duplikasi HTML besar
   const qKey = 'lti_review_queue_v1';
   let qList = [];
   try { qList = JSON.parse(localStorage.getItem(qKey) || '[]') || []; } catch (e) { qList = []; }
@@ -6660,22 +6673,38 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
    tanggalSurat: tgl,
    pembuat: issuer.name || 'Divisi HRD',
    isiSurat: note,
-   isiSuratHtml: draftHtml,
+   isiSuratHtml: '',
    source: 'evaluasi',
    evalKey: evalRec.evalKey || '',
    evalMonth: state.month || '',
    status: 'MENUNGGU_REVIEW',
+   isDraftNo: true,
    createdAt: Date.now(),
+   updatedAt: Date.now(),
    publishedAt: null
   };
   const exIdx = qList.findIndex(x => String(x && x.nomor || '').trim() === nomor);
   if (exIdx >= 0) qList[exIdx] = Object.assign({}, qList[exIdx], entry);
   else qList.unshift(entry);
-  try { localStorage.setItem(qKey, JSON.stringify(qList)); } catch (e) {}
+  let _savedQueueOk = false;
+  try {
+   localStorage.setItem(qKey, JSON.stringify(qList));
+   _savedQueueOk = true;
+  } catch (e) {
+   // Pangkas isiSuratHtml dari item lama di antrean agar item baru PASTI muat di localStorage
+   try {
+    const _slimQ = qList.map(it => Object.assign({}, it, { isiSuratHtml: '' }));
+    localStorage.setItem(qKey, JSON.stringify(_slimQ));
+    _savedQueueOk = true;
+   } catch (_e2) {}
+  }
   // 3) Nomor surat resmi BELUM dipesan di 00. Indeks Nomor Surat sampai tombol "Terbitkan ke Agenda" ditekan
-  // 4) Notifikasi iframe jika sudah aktif
+  // 4) Titipkan payload langsung ke iframe Surat Eksternal supaya langsung muncul & ikut disinkronkan ke Google Sheet Antrean_TTD
+  window._pendingEvalQueuePayloads = Array.isArray(window._pendingEvalQueuePayloads) ? window._pendingEvalQueuePayloads : [];
+  window._pendingEvalQueuePayloads.push({ entry, draftHtml });
   const f = document.getElementById('suratEksternalFrame');
   if (f && f.contentWindow) {
+   try { f.contentWindow.postMessage({ type: 'LTI_SE_ENQUEUE_EVAL', entry, draftHtml }, window.__ltiSafeTargetOrigin_()); } catch (e) {}
    try { f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_()); } catch (e) {}
   }
   if (!evalRec.silent) {

@@ -4424,6 +4424,37 @@
         window.handleSeUploadSignedResult_(msg);
         return;
       }
+      if (msg.type === 'LTI_SE_ENQUEUE_EVAL' && msg.entry && msg.entry.nomor) {
+        try {
+          if (msg.draftHtml && typeof saveDraftHtml_ === 'function') {
+            saveDraftHtml_(msg.entry.nomor, msg.draftHtml);
+          } else if (msg.draftHtml) {
+            var _em = JSON.parse(localStorage.getItem('lti_full_edit_html_v1') || '{}') || {};
+            _em[msg.entry.nomor] = { html: msg.draftHtml, nomor: msg.entry.nomor, savedAt: Date.now() };
+            localStorage.setItem('lti_full_edit_html_v1', JSON.stringify(_em));
+          }
+        } catch (_eDm) {}
+        try {
+          var _qk = 'lti_review_queue_v1';
+          var _ql = JSON.parse(localStorage.getItem(_qk) || '[]') || [];
+          var _noKey = String(msg.entry.nomor || '').trim();
+          var _ix = _ql.findIndex(function(x) { return String(x && x.nomor || '').trim() === _noKey; });
+          var _slimEntry = Object.assign({}, msg.entry, { isiSuratHtml: '' });
+          if (_ix >= 0) _ql[_ix] = Object.assign({}, _ql[_ix], _slimEntry);
+          else _ql.unshift(_slimEntry);
+          try {
+            localStorage.setItem(_qk, JSON.stringify(_ql));
+          } catch (_eQuota) {
+            var _allSlim = _ql.map(function(x) { return Object.assign({}, x, { isiSuratHtml: '' }); });
+            localStorage.setItem(_qk, JSON.stringify(_allSlim));
+          }
+          if (typeof window.pushAntreanItemToSheet_ === 'function') {
+            window.pushAntreanItemToSheet_(_slimEntry);
+          }
+        } catch (_eQm) {}
+        if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
+        return;
+      }
       if (msg.type === 'LTI_SE_REFRESH_ANTREAN') {
         if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
         if (typeof window.pullAntreanFromSheet_ === 'function') window.pullAntreanFromSheet_(true);
@@ -6350,7 +6381,14 @@
     } catch (_e) { return []; }
   }
   function saveQueue_(arr) {
-    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(arr)); } catch (_e) {}
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(arr));
+    } catch (_e) {
+      try {
+        var slim = (Array.isArray(arr) ? arr : []).map(function(x) { return Object.assign({}, x, { isiSuratHtml: '' }); });
+        localStorage.setItem(QUEUE_KEY, JSON.stringify(slim));
+      } catch (_e2) {}
+    }
     updateBadge_(arr);
   }
   function setAntreanSyncLabel_(txt, cls) {
