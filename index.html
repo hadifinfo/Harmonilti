@@ -2296,7 +2296,7 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  const INDO_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
  const INDO_MONTHS_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
- const DEFAULT_GSHEET_URL = 'https://script.google.com/macros/s/AKfycbzLC9O1gsKjt6vGWr5ukAZEYjGEBRL_BUvIowZSTjdn8P6ygATPpUN9iZfiu18ABzG81w/exec';
+ const DEFAULT_GSHEET_URL = 'https://script.google.com/macros/s/AKfycbwR-DS2X5VQ9Vxp_qnwYqOUh1eaGRkMUNBmGgKzArxWk7K7q7nfaFjDsvPm0WMxPDTcOg/exec';
  const DEFAULT_GAS_AUTH_URL = 'https://script.google.com/macros/s/AKfycbzlRjhwSbU8E6dbw7_T6qS030gIkyz7Lmcsfl9ur5t1yV_TNvJoV2PjUqfc4_LnlMwOKw/exec';
  const API_URL = DEFAULT_GAS_AUTH_URL;
  const AUTH_TOKEN_KEY = 'lti_token';
@@ -22081,18 +22081,20 @@ window.__openEvalReviewModal_ = function() {
   }
 
   function uploadPdfBase64ToPblDrive(rec, nomor, base64) {
-    var pblUrl = getPblGasUrl();
-    if (!isValidUrl(pblUrl)) {
-      return Promise.reject(new Error('URL Apps Script PBL belum valid.'));
+    var absenUrl = (typeof getGasUrl === 'function' ? getGasUrl() : '') || (typeof DEFAULT_GSHEET_URL === 'string' ? DEFAULT_GSHEET_URL : '');
+    var uploadTarget = isValidUrl(absenUrl) ? absenUrl : getPblGasUrl();
+    if (!isValidUrl(uploadTarget)) {
+      return Promise.reject(new Error('URL Apps Script Absensi belum valid.'));
     }
     var safeFileName = (String(nomor || 'Surat_Cuti') + ' - Surat Izin Cuti ' + String(rec.nama || '')).replace(/[\/\\:*?"<>|]+/g, '_') + '.pdf';
-    return fetch(pblUrl, {
+    return fetch(uploadTarget, {
       method: 'POST',
       redirect: 'follow',
       cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'upload_pdf',
+        cutiId: rec && rec.id ? rec.id : '',
         nomor: nomor,
         fileName: safeFileName,
         folderId: PBL_ARCHIVE_FOLDER_ID,
