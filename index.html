@@ -5679,22 +5679,30 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  const _evalSubTab = (state.evalSubTab === 'gabungan' || state.evalSubTab === 'riwayat') ? state.evalSubTab : 'pembinaan';
  const _evalRiwayatHadirRows = staffList.slice().sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
  el.innerHTML = `
- <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-2.5 sm:px-3.5 py-2.5 mb-4">
-  <div class="flex flex-col sm:flex-row items-stretch gap-2 w-full">
-   <button type="button" data-eval-subtab="pembinaan" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${_evalSubTab === 'pembinaan' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70'}">
-    <i data-lucide="file-signature" class="w-4 h-4 shrink-0"></i>
-    <span>Surat Pembinaan</span>
-   </button>
-   <button type="button" data-eval-subtab="gabungan" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${_evalSubTab === 'gabungan' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70'}">
-    <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
-    <span>Evaluasi Gabungan</span>
-    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${_evalSubTab === 'gabungan' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${staffList.length}</span>
-   </button>
-   <button type="button" data-eval-subtab="riwayat" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${_evalSubTab === 'riwayat' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70'}">
-    <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
-    <span>Riwayat</span>
-    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${_evalSubTab === 'riwayat' ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-800'}">KPI &amp; Hadir</span>
-   </button>
+ <div class="-mx-4 -mt-4 sm:-mx-6 sm:-mt-6 mb-4 sm:mb-6 bg-neutral-900 text-white shadow-sm sticky -top-4 sm:-top-6 z-30 no-print">
+  <div class="w-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto scrollbar-thin">
+   <div class="flex items-center gap-1.5 shrink-0">
+    <button type="button" data-eval-subtab="pembinaan" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${_evalSubTab === 'pembinaan' ? 'bg-[#ea580c] text-white shadow-sm' : 'text-neutral-200 hover:bg-neutral-800'}">
+     <i data-lucide="file-signature" class="w-3.5 h-3.5 shrink-0"></i>
+     <span>Surat Pembinaan</span>
+    </button>
+    <button type="button" data-eval-subtab="gabungan" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${_evalSubTab === 'gabungan' ? 'bg-[#ea580c] text-white shadow-sm' : 'text-neutral-200 hover:bg-neutral-800'}">
+     <i data-lucide="layers" class="w-3.5 h-3.5 shrink-0"></i>
+     <span>Evaluasi Gabungan</span>
+     <span data-eval-badge="gabungan" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${_evalSubTab === 'gabungan' ? 'bg-white/25 text-white' : 'bg-orange-400 text-neutral-950'}">${staffList.length}</span>
+    </button>
+    <button type="button" data-eval-subtab="riwayat" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${_evalSubTab === 'riwayat' ? 'bg-[#ea580c] text-white shadow-sm' : 'text-neutral-200 hover:bg-neutral-800'}">
+     <i data-lucide="history" class="w-3.5 h-3.5 shrink-0"></i>
+     <span>Riwayat</span>
+     <span data-eval-badge="riwayat" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${_evalSubTab === 'riwayat' ? 'bg-white/25 text-white' : 'bg-neutral-700 text-neutral-100'}">KPI &amp; Hadir</span>
+    </button>
+   </div>
+   <div class="flex items-center gap-1.5 shrink-0">
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs font-medium text-neutral-200">
+     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+     <span>${escapeHtml(periodLabel)}</span>
+    </span>
+   </div>
   </div>
  </div>
 
@@ -6715,9 +6723,15 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
    if (pG) pG.classList.toggle('hidden', target !== 'gabungan');
    if (pR) pR.classList.toggle('hidden', target !== 'riwayat');
    el.querySelectorAll('[data-eval-subtab]').forEach(b => {
-    const isAct = b.getAttribute('data-eval-subtab') === target;
-    b.className = 'flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ' +
-     (isAct ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 bg-slate-50/70 hover:bg-slate-100 border border-slate-200/70');
+    const key = b.getAttribute('data-eval-subtab');
+    const isAct = key === target;
+    b.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ' +
+     (isAct ? 'bg-[#ea580c] text-white shadow-sm' : 'text-neutral-200 hover:bg-neutral-800');
+    const badge = b.querySelector('[data-eval-badge]');
+    if (badge) {
+     badge.className = 'px-1.5 py-0.5 rounded-full text-[10px] font-bold ' +
+      (isAct ? 'bg-white/25 text-white' : (key === 'gabungan' ? 'bg-orange-400 text-neutral-950' : 'bg-neutral-700 text-neutral-100'));
+    }
    });
    if (typeof window.lucide !== 'undefined' && window.lucide.createIcons) window.lucide.createIcons();
   });
