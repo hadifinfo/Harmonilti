@@ -8805,7 +8805,127 @@ window.renderLtiAkadPegawaiPanel_ = function() {
     }
   };
 
- function renderPegawai(el) {
+ 
+window.LTI_VALIDASI_KARYAWAN_ = [{"no": 1, "nama": "ABDUROCHMAN", "div": "YYS", "gabung": "2018-07-01", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/1RGOWdKV8BNk4BhAdVboj2g7oBUnJTYX4/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 2, "nama": "AGHISTNA PUTRI DINA ARDIYANTO", "div": "LTI CARE", "gabung": "2026-09-21", "sheet": "PKWTT", "indeks": "100/IX/2026 (PKP)", "drive": "PKP (Signed)", "url": "https://drive.google.com/file/d/1uCpooAVtdAcaUNZHOXQsXY4vGUJmjdy4/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron", "alert": true, "note": "PERINGATAN H-15 (sisa ~2 hr, berakhir ~1 Jan 2027). Di Sheet PKWTT, padahal akad masih PKP."}, {"no": 3, "nama": "AJENG NURHALIZA", "div": "LTI QURAN", "gabung": "2026-07-07", "sheet": "PKWTT", "indeks": "096 PKP → 105 PKT", "drive": "PKT (Signed)", "url": "https://drive.google.com/file/d/1KU_rBVblnBG9cJO-apUPE2xgQ3PEHRzY/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Transisi PKP → PKT tuntas & terdokumentasi."}, {"no": 4, "nama": "AYU WULANDARI", "div": "LTI QURAN", "gabung": "2023-12-01", "sheet": "PKWTT", "indeks": "029/XII/2023 (PKP)", "drive": "PKP (Signed)", "url": "https://drive.google.com/file/d/1bRBwt_SA7AJy4pFmb7jn8sTf70ws8Qk4/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron", "note": "Di Sheet PKWTT, tetapi file akad terbaru di Drive masih PKP 2023. Cek apakah PKT belum diunggah."}, {"no": 5, "nama": "BARKAH TRISTAN", "div": "LTI QURAN", "gabung": "2026-08-03", "sheet": "PKWT", "indeks": "099/VIII/2026 (PKK)", "drive": "Luar Folder (PKK)", "url": "https://drive.google.com/file/d/1p_I09wRJ5KiEA0NuBjibQNII6VFe4cnP/view?usp=drive_link", "cat": "SINKRON", "status": "Sinkron (Kontrak)", "note": "Kontrak 1 thn (s.d. 1 Agu 2027). File ada di luar folder Pengangkatan Karyawan."}, {"no": 6, "nama": "BENAZIR DESYTTA RAKHMANIAH", "div": "YYS", "gabung": "2021-12-01", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/1p6itGM18FYm84qltjDUL5cj4nKRda2Lm/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 7, "nama": "LILIS ANDRIANI", "div": "YYS", "gabung": "2023-12-01", "sheet": "PKWTT", "indeks": "028/XII/2023 (PKP)", "drive": "PKP (Signed)", "url": "https://drive.google.com/file/d/1J2RP8D_YrG5GoUWbNQhCscsSaRcxrqJF/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron", "note": "Di Sheet PKWTT, tetapi file akad terbaru di Drive masih PKP 2023. Cek apakah PKT belum diunggah."}, {"no": 8, "nama": "MAGHFIRA SALEKHA YASMIN", "div": "LTI CARE", "gabung": "2022-09-01", "sheet": "PKWTT", "indeks": "—", "drive": "Belum Ada File", "url": "", "cat": "BELUM", "status": "Belum Ada File", "note": "Tidak ditemukan di Indeks KPK maupun folder Pengangkatan Karyawan."}, {"no": 9, "nama": "MUKHLIS RIDWANULLOH", "div": "LTI CARE", "gabung": "2021-06-01", "sheet": "PKWTT", "indeks": "019/VIII/2023 (KPK)", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/1cV8rjzO5EasQl_Md6NJMhDAh5nf5iwmy/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 10, "nama": "MUTIARA ANDINI DERMAWAN", "div": "LTI CARE", "gabung": "2026-01-19", "sheet": "PKWT", "indeks": "074/I/2026 (PKK)", "drive": "PKT* (Isi 1 Thn)", "url": "https://drive.google.com/file/d/1fHPP26qM787Fw_Uvj7YOy8LJvGCvvX0P/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron (Nama File)", "alert": true, "note": "Sisa 20 hari (berakhir 19 Jan 2027). Nama file PKT tapi isi kontrak & Monitoring_Kontrak adalah 1 thn (PKK)."}, {"no": 11, "nama": "NAJMI BADRUSSALAM AHMAD", "div": "LTI CARE", "gabung": "2025-07-22", "sheet": "PKWT", "indeks": "095/VII/2026 (KPK)", "drive": "PKT (Signed)", "url": "https://drive.google.com/file/d/1LOXPnVRpQVmCA-ctkusdszjf_UNH_brA/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron", "note": "Sudah punya PKT Signed; perbarui kolom Sheet ke PKWTT."}, {"no": 12, "nama": "NATHAN MELANTRA SUTRA", "div": "HRD", "gabung": "2026-08-03", "sheet": "PKWTT", "indeks": "098/VIII/2026 (PKK)", "drive": "Luar Folder (PKK)", "url": "https://drive.google.com/file/d/1Vq2_Z6bCzfQ3bGpV7EOCRGBFiAJQyg-6/view?usp=drive_link", "cat": "MISMATCH", "status": "Tidak Sinkron", "note": "Kontrak 1 thn Pengabdian (s.d. 1 Agu 2027). Ubah Sheet ke PKWT."}, {"no": 13, "nama": "RADIAN SYAHPUTRA", "div": "LTI QURAN", "gabung": "2020-10-01", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/1CadiW1W_uaxMSiNlPh6pDI0-1B0wmZSD/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 14, "nama": "ROMANSA BAKTI", "div": "LTI MEDIA", "gabung": "2020-12-20", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/1kNSTd5dOOFaCBuX-eUae5uD38P9TpBoy/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 15, "nama": "SINTA APRILIA PRATIWI", "div": "LTI QURAN", "gabung": "2022-04-03", "sheet": "PKWTT", "indeks": "—", "drive": "Belum Ada File", "url": "", "cat": "BELUM", "status": "Belum Ada File", "note": "Tidak ditemukan di Indeks KPK maupun folder Pengangkatan Karyawan."}, {"no": 16, "nama": "SUKIMAN FIRDAUS", "div": "YYS", "gabung": "2015-01-01", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/12kTOlv7GBnRPrO_0hxcQiLvVPAAX-Epv/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 17, "nama": "SUSAN SUSANTI", "div": "LTI CARE", "gabung": "2026-10-01", "sheet": "PKWTT", "indeks": "101/IX/2026 (PKP)", "drive": "PKP (Signed)", "url": "https://drive.google.com/file/d/1v71PaA2xkthEcBruFIEau8nJqsETLQaQ/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron", "alert": true, "note": "PERINGATAN H-15 (sisa ~2 hr, berakhir ~1 Jan 2027). Di Sheet PKWTT, padahal akad masih PKP."}, {"no": 18, "nama": "TEDY RISWANDI", "div": "LTI QURAN", "gabung": "2025-07-22", "sheet": "PKWT", "indeks": "091/VII/2026 (KPK)", "drive": "PKT (Signed)", "url": "https://drive.google.com/file/d/1yzWhtekadPLsKamvsiaPBe_wDwA_Y74l/view?usp=drivesdk", "cat": "MISMATCH", "status": "Tidak Sinkron", "note": "Sudah punya PKT Signed; perbarui kolom Sheet ke PKWTT."}, {"no": 19, "nama": "UUS GENIUS USMAN", "div": "YYS", "gabung": "2018-07-01", "sheet": "PKWTT", "indeks": "—", "drive": "—", "url": "", "cat": "SINKRON", "status": "Pengurus (Ketua YYS)", "note": "Pengurus / Ketua Yayasan (tidak wajib akad staf)."}, {"no": 20, "nama": "UUS GUNAWAN", "div": "YYS", "gabung": "2014-12-01", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/1W5lnXxyH87CgcBCs0q33uWl3yvBL4yE6/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}, {"no": 21, "nama": "WARSA", "div": "YYS", "gabung": "", "sheet": "PKWT", "indeks": "097/VII/2026 (KPK)", "drive": "Draf PKT + PKP", "url": "https://docs.google.com/document/d/14xZvb051umuk9jtVi1onw_1UWhi8GE5rCFScq8Qu4So/edit?usp=drivesdk&ouid=109196323709797813083", "cat": "MISMATCH", "status": "Tidak Sinkron (Draf)", "note": "Ada draf PKT di atas 097 PKP Signed; pastikan status final & tanda tangan."}, {"no": 22, "nama": "YUSUF SATRIA GUMATI", "div": "LTI MEDIA", "gabung": "2026-07-02", "sheet": "PKWTT", "indeks": "093 PKP → 106 PKT", "drive": "PKT (Signed)", "url": "https://drive.google.com/file/d/1TFMT1DFTPiDi6FKCFQxxOzTqDpgKLp_X/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Transisi PKP → PKT tuntas & terdokumentasi."}, {"no": 23, "nama": "ZAENAL ARRAHMAN", "div": "LTI CARE", "gabung": "2023-01-09", "sheet": "PKWTT", "indeks": "—", "drive": "Belum Ada File", "url": "", "cat": "BELUM", "status": "Belum Ada File", "note": "Tidak ditemukan di Indeks KPK maupun folder Pengangkatan Karyawan."}, {"no": 24, "nama": "ZHOFARINA HIBATILLAH", "div": "YYS", "gabung": "2020-09-01", "sheet": "PKWTT", "indeks": "—", "drive": "PKT (DOCX Lama)", "url": "https://drive.google.com/file/d/159E6bdzTqRHTyjBXLPwy2Y1xFHcjDcmO/view?usp=drivesdk", "cat": "SINKRON", "status": "Sinkron (Tetap)", "note": "Arsip lama DOCX tersedia."}];
+window._ltiValState = window._ltiValState || { filter: 'ALL', q: '' };
+
+window.renderLtiValidasiStatusPanel_ = function() {
+  var box = document.getElementById('ltiValidasiStatusPanel');
+  if (!box) return;
+  var rows = window.LTI_VALIDASI_KARYAWAN_ || [];
+  var st = window._ltiValState;
+  var ql = String(st.q || '').toLowerCase().trim();
+
+  var nSinkron = rows.filter(function(r) { return r.cat === 'SINKRON'; }).length;
+  var nMis     = rows.filter(function(r) { return r.cat === 'MISMATCH'; }).length;
+  var nBelum   = rows.filter(function(r) { return r.cat === 'BELUM'; }).length;
+  var nAlert   = rows.filter(function(r) { return !!r.alert; }).length;
+
+  var filtered = rows.filter(function(r) {
+    if (st.filter === 'SINKRON' && r.cat !== 'SINKRON') return false;
+    if (st.filter === 'MISMATCH' && r.cat !== 'MISMATCH') return false;
+    if (st.filter === 'BELUM' && r.cat !== 'BELUM') return false;
+    if (st.filter === 'ALERT' && !r.alert) return false;
+    if (ql) {
+      var hay = [r.nama, r.div, r.sheet, r.indeks, r.drive, r.status, r.note].join(' ').toLowerCase();
+      if (hay.indexOf(ql) === -1) return false;
+    }
+    return true;
+  });
+
+  var pill = function(active, label, val, tone) {
+    var cls = active
+      ? (tone === 'amber' ? 'bg-amber-600 text-white border-amber-600' : (tone === 'rose' ? 'bg-rose-600 text-white border-rose-600' : 'bg-[#0f3d3e] text-white border-[#0f3d3e]'))
+      : (tone === 'amber' ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100' : (tone === 'rose' ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'));
+    return '<button type="button" data-val-filter="' + val + '" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition whitespace-nowrap ' + cls + '">' + label + '</button>';
+  };
+
+  var badgeStatus = function(r) {
+    if (r.cat === 'SINKRON') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">' + escapeHtml(r.status) + '</span>';
+    if (r.cat === 'MISMATCH') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">' + escapeHtml(r.status) + '</span>';
+    return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">' + escapeHtml(r.status) + '</span>';
+  };
+
+  box.innerHTML =
+    '<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">' +
+      '<div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">' +
+        '<div class="flex items-center gap-2.5">' +
+          '<span class="w-1 h-5 rounded-full bg-emerald-600"></span>' +
+          '<div>' +
+            '<h3 class="text-sm sm:text-base font-bold text-slate-900">Validasi Status Karyawan</h3>' +
+            '<p class="text-[11px] text-slate-500">Pemeriksaan silang <strong>Data Pegawai</strong>, <strong>Indeks Surat / Monitoring Kontrak</strong>, dan <strong>Arsip File Akad</strong> (per 30 Des 2026).</p>' +
+          '</div>' +
+        '</div>' +
+        '<a href="https://docs.google.com/spreadsheets/d/1Hq56Iuuk_7VzJcn8_KKBXC3Ohfo5gu4U2u750rpV2IQ/edit" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition">Buka Indeks &amp; Monitoring &#8599;</a>' +
+      '</div>' +
+      '<div class="p-4 sm:p-5 space-y-4">' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">' +
+          '<div class="rounded-xl border border-slate-200 border-t-[3px] border-t-emerald-500 p-3 bg-white"><div class="text-[10px] font-bold uppercase text-emerald-700">Sinkron + Pengurus</div><div class="text-2xl font-black tabular-nums text-emerald-900">' + nSinkron + '</div><div class="text-[10px] text-slate-500">10 Tetap &bull; 1 Kontrak &bull; 1 Ketua</div></div>' +
+          '<div class="rounded-xl border border-slate-200 border-t-[3px] border-t-amber-500 p-3 bg-white"><div class="text-[10px] font-bold uppercase text-amber-700">Tidak Sinkron</div><div class="text-2xl font-black tabular-nums text-amber-900">' + nMis + '</div><div class="text-[10px] text-slate-500">Perlu rapikan Sheet / nama file</div></div>' +
+          '<div class="rounded-xl border border-slate-200 border-t-[3px] border-t-rose-500 p-3 bg-white"><div class="text-[10px] font-bold uppercase text-rose-700">Belum Ada File</div><div class="text-2xl font-black tabular-nums text-rose-800">' + nBelum + '</div><div class="text-[10px] text-slate-500">Maghfira, Sinta, Zaenal</div></div>' +
+          '<div class="rounded-xl border border-slate-200 border-t-[3px] border-t-indigo-500 p-3 bg-white"><div class="text-[10px] font-bold uppercase text-indigo-700">Perlu Cek Segera</div><div class="text-2xl font-black tabular-nums text-indigo-900">' + nAlert + '</div><div class="text-[10px] text-slate-500">Aghistna &amp; Susan H-15 &bull; Mutiara 20 hr</div></div>' +
+        '</div>' +
+
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            pill(st.filter === 'ALL', 'Semua (' + rows.length + ')', 'ALL') +
+            pill(st.filter === 'SINKRON', 'Sinkron (' + nSinkron + ')', 'SINKRON') +
+            pill(st.filter === 'MISMATCH', 'Tidak Sinkron (' + nMis + ')', 'MISMATCH', 'amber') +
+            pill(st.filter === 'BELUM', 'Belum Ada File (' + nBelum + ')', 'BELUM', 'rose') +
+            pill(st.filter === 'ALERT', 'Peringatan Kontrak (' + nAlert + ')', 'ALERT', 'rose') +
+          '</div>' +
+          '<input id="valSearchInput" type="text" value="' + escapeHtml(st.q || '') + '" placeholder="Cari nama / catatan..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-full sm:w-56" />' +
+        '</div>' +
+
+        '<div class="overflow-x-auto max-h-[55vh] rounded-xl border border-slate-200">' +
+          '<table class="w-full text-xs text-left">' +
+            '<thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">' +
+              '<tr><th class="px-3 py-2 w-10">No</th><th class="px-3 py-2">Pegawai &amp; Divisi</th><th class="px-3 py-2">Sheet</th><th class="px-3 py-2">Indeks KPK</th><th class="px-3 py-2">Arsip Drive</th><th class="px-3 py-2">Status &amp; Catatan</th></tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-slate-100">' +
+              (filtered.map(function(r) {
+                var bg = r.alert ? 'bg-rose-50/45 hover:bg-rose-50/75' : (r.cat === 'MISMATCH' ? 'bg-amber-50/35 hover:bg-amber-50/65' : 'hover:bg-slate-50');
+                var lnk = r.url ? '<div><a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-teal-700 hover:underline">Buka File &#8599;</a></div>' : '';
+                return '<tr class="' + bg + '">' +
+                  '<td class="px-3 py-2 text-slate-500 align-top">' + r.no + '</td>' +
+                  '<td class="px-3 py-2 align-top"><div class="font-semibold text-slate-800">' + escapeHtml(r.nama) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(r.div) + (r.gabung ? ' &bull; Gabung ' + escapeHtml(r.gabung) : '') + '</div></td>' +
+                  '<td class="px-3 py-2 whitespace-nowrap align-top"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">' + escapeHtml(r.sheet) + '</span></td>' +
+                  '<td class="px-3 py-2 text-[11px] text-slate-700 align-top">' + escapeHtml(r.indeks) + '</td>' +
+                  '<td class="px-3 py-2 text-[11px] text-slate-700 align-top"><div>' + escapeHtml(r.drive) + '</div>' + lnk + '</td>' +
+                  '<td class="px-3 py-2 align-top"><div>' + badgeStatus(r) + '</div><div class="text-[11px] text-slate-600 mt-1">' + escapeHtml(r.note) + '</div></td>' +
+                '</tr>';
+              }).join('') || '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada data yang cocok dengan filter.</td></tr>') +
+            '</tbody>' +
+          '</table>' +
+        '</div>' +
+
+        '<div class="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-2 text-xs text-slate-700">' +
+          '<div class="font-bold text-slate-900">Analisa &amp; Catatan Kaki</div>' +
+          '<ul class="list-disc pl-4 space-y-1.5">' +
+            '<li><strong>Prioritas Mendesak (H-15 &amp; H-20):</strong> <strong>Aghistna</strong> (<code>100</code>) dan <strong>Susan Susanti</strong> (<code>101</code>) berstatus <code>PKP</code> dengan estimasi berakhir <strong>1 Januari 2027</strong> (sisa ~2 hari), sedangkan <strong>Mutiara Andini</strong> (<code>074</code>) berakhir <strong>19 Januari 2027</strong> (sisa 20 hari). Segera lakukan evaluasi dan terbitkan keputusan perpanjangan/pengangkatan.</li>' +
+            '<li><strong>Koreksi Administrasi Sheet &amp; Nama File:</strong> Perbarui kolom <code>STATUS KEPEGAWAIAN</code> ke <code>PKWTT</code> untuk <strong>Najmi</strong> (<code>095</code>) &amp; <strong>Tedy</strong> (<code>091</code>), ubah <strong>Nathan</strong> (<code>098</code>) ke <code>PKWT</code> (kontrak 1 tahun s.d. Agu 2027), dan ubah awalan nama file <strong>Mutiara</strong> (<code>074</code>) dari <code>PKT</code> ke <code>PKK</code> agar sesuai isinya. Lengkapi pula data <strong>Tajul</strong> (<code>109</code>) yang sudah terbit nomor kontrak di Indeks tetapi belum masuk ke <code>Data Pegawai</code>.</li>' +
+            '<li><strong>Kelengkapan Arsip Drive:</strong> Pindahkan/tautkan file kontrak <strong>Nathan</strong> (<code>098</code>) &amp; <strong>Barkah Tristan</strong> (<code>099</code>) ke folder induk <em>Pengangkatan Karyawan</em>, serta lacak/unggah arsip akad untuk <strong>Maghfira Salekha Yasmin</strong>, <strong>Sinta Aprilia Pratiwi</strong>, dan <strong>Zaenal Arrahman</strong>.</li>' +
+          '</ul>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  box.querySelectorAll('[data-val-filter]').forEach(function(b) {
+    b.onclick = function() { st.filter = b.getAttribute('data-val-filter'); window.renderLtiValidasiStatusPanel_(); };
+  });
+  var inp = document.getElementById('valSearchInput');
+  if (inp) {
+    inp.addEventListener('input', function(e) {
+      st.q = e.target.value;
+      var pos = inp.selectionStart || 0;
+      window.renderLtiValidasiStatusPanel_();
+      var inp2 = document.getElementById('valSearchInput');
+      if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_e) {} }
+    });
+  }
+};
+
+function renderPegawai(el) {
  const subTab = state.pegawaiSubTab === 'kontrak' ? 'kontrak' : 'biodata';
  const q = state.searchPegawai.toLowerCase();
  const list = RAW_DATA.pegawai.filter(p => !q || p.nama.toLowerCase().includes(q) || p.panggilan.toLowerCase().includes(q));
@@ -8823,6 +8943,10 @@ window.renderLtiAkadPegawaiPanel_ = function() {
  <span>Rincian Kontrak</span>
  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'kontrak' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${totalAkad}</span>
  </button>
+ <button type="button" id="pegSubTabValidasi" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${subTab === 'validasi' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+ <span>Validasi Status Karyawan</span>
+ <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'validasi' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}">24</span>
+ </button>
  </div>
  `;
 
@@ -8830,6 +8954,11 @@ window.renderLtiAkadPegawaiPanel_ = function() {
  el.innerHTML = tabHeaderHtml + `<div id="ltiAkadPegawaiPanel"></div>`;
  if (typeof window.renderLtiAkadPegawaiPanel_ === 'function') {
   window.renderLtiAkadPegawaiPanel_();
+ }
+ } else if (subTab === 'validasi') {
+ el.innerHTML = tabHeaderHtml + `<div id="ltiValidasiStatusPanel"></div>`;
+ if (typeof window.renderLtiValidasiStatusPanel_ === 'function') {
+  window.renderLtiValidasiStatusPanel_();
  }
  } else {
  el.innerHTML = tabHeaderHtml + `
@@ -8877,6 +9006,7 @@ window.renderLtiAkadPegawaiPanel_ = function() {
 
  document.getElementById('pegSubTabBiodata')?.addEventListener('click', () => { state.pegawaiSubTab = 'biodata'; renderPegawai(el); });
  document.getElementById('pegSubTabKontrak')?.addEventListener('click', () => { state.pegawaiSubTab = 'kontrak'; renderPegawai(el); });
+ document.getElementById('pegSubTabValidasi')?.addEventListener('click', () => { state.pegawaiSubTab = 'validasi'; renderPegawai(el); });
  }
 
  function renderJadwal(el) {
