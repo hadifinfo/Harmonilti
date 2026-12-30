@@ -5983,14 +5983,28 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
    <label for="letterTemplateSuratSelect" class="block text-[11px] font-medium text-slate-500 mb-1">Template Surat</label>
    <select id="letterTemplateSuratSelect" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-lg bg-white">
     <option value="" ${!state.letterTemplateSurat ? 'selected' : ''}>Standar / Bawaan Sistem</option>
-    <option value="PMB_DISIPLIN" ${state.letterTemplateSurat === 'PMB_DISIPLIN' ? 'selected' : ''}>Surat Pembinaan Disiplin Kehadiran (PMB)</option>
-    <option value="PMB_KPI" ${state.letterTemplateSurat === 'PMB_KPI' ? 'selected' : ''}>Surat Pembinaan Evaluasi KPI (PMB)</option>
-    <option value="TGR_SAPAAN" ${state.letterTemplateSurat === 'TGR_SAPAAN' ? 'selected' : ''}>Surat Teguran / Sapaan Umum (TGR)</option>
-    <option value="SP1_RESMI" ${state.letterTemplateSurat === 'SP1_RESMI' ? 'selected' : ''}>Surat Peringatan Pertama &mdash; SP-1 (SP)</option>
-    <option value="SP2_RESMI" ${state.letterTemplateSurat === 'SP2_RESMI' ? 'selected' : ''}>Surat Peringatan Kedua &mdash; SP-2 (SP)</option>
-    <option value="SP3_RESMI" ${state.letterTemplateSurat === 'SP3_RESMI' ? 'selected' : ''}>Surat Peringatan Ketiga &mdash; SP-3 (SP)</option>
-    <option value="PGH_TELADAN" ${state.letterTemplateSurat === 'PGH_TELADAN' ? 'selected' : ''}>Surat Penghargaan Staf Teladan (PGH)</option>
+    <optgroup label="Koleksi Unggulan HRD LTI">
+     <option value="TPL_HUMANIS" ${state.letterTemplateSurat === 'TPL_HUMANIS' ? 'selected' : ''}>Naskah Pembinaan Humanis (PMB)</option>
+     <option value="TPL_EVAL_TERUKUR" ${state.letterTemplateSurat === 'TPL_EVAL_TERUKUR' ? 'selected' : ''}>Nota Evaluasi Kinerja Terukur (PMB)</option>
+     <option value="TPL_WARKAH_SP" ${state.letterTemplateSurat === 'TPL_WARKAH_SP' ? 'selected' : ''}>Warkah Peringatan Berjenjang (SP-1)</option>
+     <option value="TPL_PIAGAM_AMANAH" ${state.letterTemplateSurat === 'TPL_PIAGAM_AMANAH' ? 'selected' : ''}>Piagam Apresiasi Amanah (PGH)</option>
+    </optgroup>
+    <optgroup label="Template Dasar per Jenis">
+     <option value="PMB_DISIPLIN" ${state.letterTemplateSurat === 'PMB_DISIPLIN' ? 'selected' : ''}>Surat Pembinaan Disiplin Kehadiran (PMB)</option>
+     <option value="PMB_KPI" ${state.letterTemplateSurat === 'PMB_KPI' ? 'selected' : ''}>Surat Pembinaan Evaluasi KPI (PMB)</option>
+     <option value="TGR_SAPAAN" ${state.letterTemplateSurat === 'TGR_SAPAAN' ? 'selected' : ''}>Surat Teguran / Sapaan Umum (TGR)</option>
+     <option value="SP1_RESMI" ${state.letterTemplateSurat === 'SP1_RESMI' ? 'selected' : ''}>Surat Peringatan Pertama &mdash; SP-1 (SP)</option>
+     <option value="SP2_RESMI" ${state.letterTemplateSurat === 'SP2_RESMI' ? 'selected' : ''}>Surat Peringatan Kedua &mdash; SP-2 (SP)</option>
+     <option value="SP3_RESMI" ${state.letterTemplateSurat === 'SP3_RESMI' ? 'selected' : ''}>Surat Peringatan Ketiga &mdash; SP-3 (SP)</option>
+     <option value="PGH_TELADAN" ${state.letterTemplateSurat === 'PGH_TELADAN' ? 'selected' : ''}>Surat Penghargaan Staf Teladan (PGH)</option>
+    </optgroup>
    </select>
+   ${({
+    TPL_HUMANIS: '<p class="text-[11px] text-teal-700 bg-teal-50/70 border border-teal-200/70 rounded-lg px-2.5 py-1.5 mt-1.5">Format dialogis bernuansa tarbiyah: menggabungkan data kehadiran/KPI dengan sesi <em>tabayyun</em> &amp; komitmen pendampingan 30 hari.</p>',
+    TPL_EVAL_TERUKUR: '<p class="text-[11px] text-indigo-700 bg-indigo-50/70 border border-indigo-200/70 rounded-lg px-2.5 py-1.5 mt-1.5">Format evaluasi gabungan dengan tabel rencana perbaikan 30&ndash;60&ndash;90 hari dan kolom paraf komitmen bersama.</p>',
+    TPL_WARKAH_SP: '<p class="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-1.5 mt-1.5">Format peringatan berjenjang yang mencantumkan dasar bukti, masa berlaku 6 bulan, hak klarifikasi, dan tanda terima staf.</p>',
+    TPL_PIAGAM_AMANAH: '<p class="text-[11px] text-emerald-800 bg-emerald-50/80 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 mt-1.5">Format apresiasi elegan beraksen hijau-emas untuk memuliakan keteladanan dan capaian staf berprestasi.</p>'
+   })[state.letterTemplateSurat] || ''}
   </div>
   <div>
    <label for="letterTemplateKopSelect" class="block text-[11px] font-medium text-slate-500 mb-1">Template Kop Surat</label>
@@ -6188,6 +6202,227 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  </div>`;
   }
   if (!isAgreement) {
+   const _kpiObj = chosen?.eval?.kpiEval;
+   const _kpiText = (_kpiObj && _kpiObj.hasKpi) ? `${_kpiObj.rawAvgKpiPct.toFixed(0)}% (${_kpiObj.approved}/${_kpiObj.rows.length} disetujui)` : 'Belum tersedia';
+   const _finalScoreText = (_kpiObj && _kpiObj.hasAnyMonthKpi) ? `${_kpiObj.finalScore.toFixed(1)} / 100` : '-';
+   const _tplSel = state.letterTemplateSurat || '';
+
+   if (_tplSel === 'TPL_HUMANIS') {
+    return `
+ <p class="text-slate-700 italic">Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>
+ <p class="text-slate-700 leading-relaxed">Dengan semangat ukhuwah dan rasa hormat, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) melalui Divisi Sumber Daya Manusia (HRD) menyampaikan naskah pembinaan dan pendampingan kerja kepada Saudara/i:</p>
+ <table class="w-full max-w-md text-xs sm:text-sm text-slate-800 my-2">
+ <tbody>
+ <tr><td class="py-0.5 w-36 font-medium text-slate-600">Nama</td><td class="py-0.5 w-4">:</td><td class="py-0.5 font-semibold">${escapeHtml(chosen?.nama || '-')}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">NIP</td><td class="py-0.5">:</td><td class="py-0.5 font-mono text-xs">${escapeHtml(empNip)}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">Jabatan / Unit</td><td class="py-0.5">:</td><td class="py-0.5">${escapeHtml(empJabUnit)}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">Periode Pendampingan</td><td class="py-0.5">:</td><td class="py-0.5">${escapeHtml(periodLabel)}</td></tr>
+ </tbody>
+ </table>
+ <div class="p-3.5 bg-teal-50/50 border border-teal-200 rounded-lg text-xs text-slate-700 space-y-2">
+  <div class="font-semibold text-[#0f3d3e]">Ringkasan Catatan Kerja &amp; Kehadiran:</div>
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+   <span>• Hadir: <strong>${chosen?.hadir ?? 0}</strong> hr</span>
+   <span>• Tepat Waktu: <strong>${chosen?.tepat ?? 0}</strong> hr</span>
+   <span>• Terlambat: <strong>${chosen?.terlambat ?? 0}</strong> mnt</span>
+   <span>• Alpa: <strong>${chosen?.alpa ?? 0}</strong> hr</span>
+   <span>• Sakit / Izin: <strong>${chosen?.sakit ?? 0}</strong> / <strong>${chosen?.izin ?? 0}</strong> hr</span>
+   <span>• Cuti: <strong>${chosen?.cuti ?? 0}</strong> hr</span>
+   <span class="sm:col-span-2">• Capaian KPI: <strong>${escapeHtml(_kpiText)}</strong></span>
+  </div>
+  <div class="pt-1.5 border-t border-teal-200/70"><strong>Catatan Utama:</strong> <span id="previewNoteText">${escapeHtml(noteText)}</span></div>
+ </div>
+ <div class="space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+  <div class="font-semibold text-slate-900">Agenda Refleksi &amp; Tabayyun Kerja:</div>
+  <p>Naskah ini tidak dimaksudkan semata-mata sebagai penilaian, melainkan ajakan dialog terbuka agar kita dapat memahami hambatan yang mungkin dihadapi &mdash; baik terkait teknis pekerjaan, kesehatan, maupun koordinasi tim. Untuk itu, Divisi HRD mengundang Saudara/i pada sesi pendampingan empat mata selama <strong>30 (tiga puluh) hari</strong> masa penyesuaian guna menyepakati langkah perbaikan bersama.</p>
+  <ul class="list-disc list-inside text-xs space-y-0.5 text-slate-700 pl-1">
+   <li>Identifikasi akar kendala kehadiran dan/atau capaian target kerja harian.</li>
+   <li>Penyusunan prioritas kerja yang realistis bersama atasan langsung.</li>
+   <li>Peninjauan kemajuan secara berkala pada pekan ke-2 dan pekan ke-4.</li>
+  </ul>
+ </div>
+ <p class="text-slate-700 leading-relaxed">${escapeHtml(letterPrayer)}</p>
+ <p class="text-slate-700 leading-relaxed">Semoga langkah kecil ini membawa kemudahan dan keberkahan dalam setiap amanah yang kita pikul bersama. Atas keterbukaan dan komitmen Saudara/i, kami ucapkan terima kasih.</p>
+ <p class="text-slate-700 italic">Wassalamu'alaikum Warahmatullahi Wabarakatuh.</p>
+ <div class="pt-4 flex flex-col-reverse sm:flex-row sm:justify-between sm:items-end gap-4 js-sig-single-row">
+ <div class="js-qr-slot-single flex-1 max-w-[270px]"></div>
+ <div class="w-64 text-left text-xs text-slate-700 shrink-0">
+ <div class="text-slate-600">Bandung, ${escapeHtml(getFormattedLetterDate())}</div>
+ <div class="text-[10px] text-slate-400 italic js-print-timestamp">Dicetak: ${escapeHtml(getCurrentPrintTimestampLabel())}</div>
+ <div class="text-slate-600">Disahkan oleh: <span class="font-medium text-slate-800">Divisi HRD</span></div>
+ <div class="se-lti-sig-space relative h-20 mt-2 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center">
+  <span class="se-eval-sig-hint text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
+ </div>
+ <div class="border-t border-slate-800 pt-1.5">
+ <div class="font-bold text-slate-900">Divisi Sumber Daya Manusia</div>
+ <div class="text-[11px] text-slate-600">Yayasan Lembaga Tarbiyah Islamiyah (LTI)</div>
+ </div>
+ </div>
+ </div>`;
+   }
+
+   if (_tplSel === 'TPL_EVAL_TERUKUR') {
+    return `
+ <p class="text-slate-700 italic">Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>
+ <p class="text-slate-700 leading-relaxed">Berdasarkan hasil rekapitulasi <strong>Evaluasi Gabungan (Kehadiran &amp; KPI)</strong> Yayasan Lembaga Tarbiyah Islamiyah (LTI), bersama ini disampaikan Nota Evaluasi Kinerja Terukur sebagai acuan perbaikan terstruktur kepada:</p>
+ <table class="w-full max-w-md text-xs sm:text-sm text-slate-800 my-2">
+ <tbody>
+ <tr><td class="py-0.5 w-36 font-medium text-slate-600">Nama</td><td class="py-0.5 w-4">:</td><td class="py-0.5 font-semibold">${escapeHtml(chosen?.nama || '-')}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">NIP</td><td class="py-0.5">:</td><td class="py-0.5 font-mono text-xs">${escapeHtml(empNip)}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">Jabatan / Unit</td><td class="py-0.5">:</td><td class="py-0.5">${escapeHtml(empJabUnit)}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">Periode Evaluasi</td><td class="py-0.5">:</td><td class="py-0.5">${escapeHtml(periodLabel)}</td></tr>
+ </tbody>
+ </table>
+ <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] my-2">
+  <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="text-slate-500">Hadir / Tepat</div><div class="font-bold text-slate-900 text-xs mt-0.5">${chosen?.hadir ?? 0} / ${chosen?.tepat ?? 0} hr</div></div>
+  <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="text-slate-500">Telat / Alpa</div><div class="font-bold text-slate-900 text-xs mt-0.5">${chosen?.terlambat ?? 0} mnt / ${chosen?.alpa ?? 0} hr</div></div>
+  <div class="p-2.5 rounded-lg bg-indigo-50/60 border border-indigo-200"><div class="text-indigo-600">Capaian KPI</div><div class="font-bold text-indigo-900 text-xs mt-0.5">${escapeHtml(_kpiText)}</div></div>
+  <div class="p-2.5 rounded-lg bg-teal-50/60 border border-teal-200"><div class="text-teal-700">Skor Gabungan</div><div class="font-bold text-[#0f3d3e] text-xs mt-0.5">${escapeHtml(_finalScoreText)}</div></div>
+ </div>
+ <div class="text-xs text-slate-700 bg-slate-50/80 border border-slate-200 rounded-lg px-3 py-2"><strong>Catatan Evaluasi:</strong> <span id="previewNoteText">${escapeHtml(noteText)}</span></div>
+ <div class="my-2">
+  <div class="text-xs font-bold text-slate-900 mb-1.5">Rencana Perbaikan Terukur (30 &ndash; 60 &ndash; 90 Hari):</div>
+  <table class="w-full text-[11px] border-collapse border border-slate-300">
+   <thead>
+    <tr class="bg-[#0f3d3e] text-white">
+     <th class="border border-slate-300 px-2 py-1.5 text-left w-28">Aspek</th>
+     <th class="border border-slate-300 px-2 py-1.5 text-left">Target Perbaikan</th>
+     <th class="border border-slate-300 px-2 py-1.5 text-center w-24">Tenggat</th>
+     <th class="border border-slate-300 px-2 py-1.5 text-center w-16">Paraf</th>
+    </tr>
+   </thead>
+   <tbody>
+    <tr>
+     <td class="border border-slate-300 px-2 py-1.5 font-semibold">Disiplin Waktu</td>
+     <td class="border border-slate-300 px-2 py-1.5">Zero alpa &amp; keterlambatan maksimal &le; 15 menit/bulan</td>
+     <td class="border border-slate-300 px-2 py-1.5 text-center">30 Hari</td>
+     <td class="border border-slate-300 px-2 py-1.5 text-center text-slate-400">&hellip;</td>
+    </tr>
+    <tr class="bg-slate-50/60">
+     <td class="border border-slate-300 px-2 py-1.5 font-semibold">Pelaporan KPI</td>
+     <td class="border border-slate-300 px-2 py-1.5">Laporan KPI rutin tepat waktu &amp; capaian &ge; 80%</td>
+     <td class="border border-slate-300 px-2 py-1.5 text-center">60 Hari</td>
+     <td class="border border-slate-300 px-2 py-1.5 text-center text-slate-400">&hellip;</td>
+    </tr>
+    <tr>
+     <td class="border border-slate-300 px-2 py-1.5 font-semibold">Evaluasi Akhir</td>
+     <td class="border border-slate-300 px-2 py-1.5">Konsistensi skor gabungan &amp; rekomendasi tindak lanjut HRD</td>
+     <td class="border border-slate-300 px-2 py-1.5 text-center">90 Hari</td>
+     <td class="border border-slate-300 px-2 py-1.5 text-center text-slate-400">&hellip;</td>
+    </tr>
+   </tbody>
+  </table>
+ </div>
+ <p class="text-slate-700 leading-relaxed text-xs sm:text-sm">${escapeHtml(letterClosing)}</p>
+ <p class="text-slate-700 italic">Wassalamu'alaikum Warahmatullahi Wabarakatuh.</p>
+ <div class="pt-4 flex flex-col-reverse sm:flex-row sm:justify-between sm:items-end gap-4 js-sig-single-row">
+ <div class="js-qr-slot-single flex-1 max-w-[270px]"></div>
+ <div class="w-64 text-left text-xs text-slate-700 shrink-0">
+ <div class="text-slate-600">Bandung, ${escapeHtml(getFormattedLetterDate())}</div>
+ <div class="text-[10px] text-slate-400 italic js-print-timestamp">Dicetak: ${escapeHtml(getCurrentPrintTimestampLabel())}</div>
+ <div class="text-slate-600">Disahkan oleh: <span class="font-medium text-slate-800">Divisi HRD</span></div>
+ <div class="se-lti-sig-space relative h-20 mt-2 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center">
+  <span class="se-eval-sig-hint text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
+ </div>
+ <div class="border-t border-slate-800 pt-1.5">
+ <div class="font-bold text-slate-900">Divisi Sumber Daya Manusia</div>
+ <div class="text-[11px] text-slate-600">Yayasan Lembaga Tarbiyah Islamiyah (LTI)</div>
+ </div>
+ </div>
+ </div>`;
+   }
+
+   if (_tplSel === 'TPL_WARKAH_SP') {
+    return `
+ <p class="text-slate-700 italic">Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>
+ <p class="text-slate-700 leading-relaxed">Menimbang hasil evaluasi kedisiplinan kerja serta guna menegakkan tata tertib yang adil dan konsisten di lingkungan Yayasan Lembaga Tarbiyah Islamiyah (LTI), Manajemen dengan ini menerbitkan <strong>Warkah Peringatan Berjenjang (SP-1)</strong> kepada:</p>
+ <table class="w-full max-w-md text-xs sm:text-sm text-slate-800 my-2">
+ <tbody>
+ <tr><td class="py-0.5 w-36 font-medium text-slate-600">Nama</td><td class="py-0.5 w-4">:</td><td class="py-0.5 font-semibold">${escapeHtml(chosen?.nama || '-')}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">NIP</td><td class="py-0.5">:</td><td class="py-0.5 font-mono text-xs">${escapeHtml(empNip)}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">Jabatan / Unit</td><td class="py-0.5">:</td><td class="py-0.5">${escapeHtml(empJabUnit)}</td></tr>
+ <tr><td class="py-0.5 font-medium text-slate-600">Periode Bukti</td><td class="py-0.5">:</td><td class="py-0.5">${escapeHtml(periodLabel)}</td></tr>
+ </tbody>
+ </table>
+ <div class="p-3.5 bg-amber-50/70 border border-amber-300 rounded-lg text-xs text-slate-800 space-y-1.5">
+  <div class="font-bold text-amber-900">Dasar Evaluasi &amp; Bukti Kehadiran:</div>
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+   <span>• Hadir: <strong>${chosen?.hadir ?? 0}</strong> hr</span>
+   <span>• Terlambat: <strong>${chosen?.terlambat ?? 0}</strong> mnt</span>
+   <span>• Alpa: <strong>${chosen?.alpa ?? 0}</strong> hr</span>
+   <span>• Skor KPI: <strong>${escapeHtml(_kpiText)}</strong></span>
+  </div>
+  <div class="pt-1 border-t border-amber-200/80"><strong>Uraian Pelanggaran / Catatan:</strong> <span id="previewNoteText">${escapeHtml(noteText)}</span></div>
+ </div>
+ <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-700 leading-relaxed pl-1">
+  <li><strong>Masa Berlaku:</strong> Peringatan ini berlaku selama <strong>6 (enam) bulan</strong> sejak tanggal diterbitkan.</li>
+  <li><strong>Konsekuensi Berjenjang:</strong> Apabila dalam masa berlaku terjadi pelanggaran serupa atau tidak menunjukkan perbaikan nyata, Manajemen akan meningkatkan tindakan ke tingkat berikutnya (<strong>SP-2</strong> hingga <strong>SP-3</strong>) sesuai peraturan yayasan dan ketentuan ketenagakerjaan yang berlaku.</li>
+  <li><strong>Hak Klarifikasi:</strong> Saudara/i berhak menyampaikan tanggapan tertulis atau klarifikasi kepada Divisi HRD paling lambat <strong>3 (tiga) hari kerja</strong> sejak surat ini diterima.</li>
+ </ol>
+ <p class="text-slate-700 leading-relaxed text-xs sm:text-sm">${escapeHtml(letterPrayer)}</p>
+ <p class="text-slate-700 italic">Wassalamu'alaikum Warahmatullahi Wabarakatuh.</p>
+ <div class="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 items-end">
+  <div class="border border-dashed border-slate-300 rounded-lg p-3 bg-slate-50/50">
+   <div class="text-[11px] font-semibold text-slate-700">Tanda Terima Karyawan</div>
+   <div class="h-14"></div>
+   <div class="border-t border-slate-500 pt-1 text-[11px]">
+    <div class="font-semibold text-slate-900">${escapeHtml(chosen?.nama || 'Nama Karyawan')}</div>
+    <div class="text-[10px] text-slate-500">Tanggal diterima: ________________</div>
+   </div>
+  </div>
+  <div class="w-full sm:w-64 sm:ml-auto text-left">
+   <div class="text-slate-600">Bandung, ${escapeHtml(getFormattedLetterDate())}</div>
+   <div class="text-[10px] text-slate-400 italic js-print-timestamp">Dicetak: ${escapeHtml(getCurrentPrintTimestampLabel())}</div>
+   <div class="text-slate-600">Disahkan oleh: <span class="font-medium text-slate-800">Divisi HRD</span></div>
+   <div class="se-lti-sig-space relative h-16 mt-1.5 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center">
+    <span class="se-eval-sig-hint text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
+   </div>
+   <div class="border-t border-slate-800 pt-1.5">
+    <div class="font-bold text-slate-900">Divisi Sumber Daya Manusia</div>
+    <div class="text-[11px] text-slate-600">Yayasan Lembaga Tarbiyah Islamiyah (LTI)</div>
+   </div>
+  </div>
+ </div>
+ <div class="js-qr-slot-single max-w-[270px] mt-2"></div>
+ <div class="text-[10px] text-slate-500 pt-1"><em>Tembusan: 1) Ketua Yayasan LTI &nbsp; 2) Arsip Kepegawaian HRD &nbsp; 3) Yang Bersangkutan.</em></div>`;
+   }
+
+   if (_tplSel === 'TPL_PIAGAM_AMANAH') {
+    return `
+ <div class="rounded-xl border-2 border-[#0f3d3e]/30 bg-gradient-to-b from-emerald-50/40 via-white to-amber-50/30 p-5 space-y-3.5 text-center">
+  <div class="inline-block px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold uppercase tracking-[0.14em]">Piagam Apresiasi Amanah</div>
+  <p class="text-xs text-slate-600 italic">Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>
+  <p class="text-xs sm:text-sm text-slate-700 leading-relaxed max-w-lg mx-auto">Dengan penuh rasa syukur kepada Allah Subhanahu wa Ta'ala, Manajemen Yayasan Lembaga Tarbiyah Islamiyah (LTI) menganugerahkan penghargaan setinggi-tingginya kepada:</p>
+  <div class="py-2">
+   <div class="text-lg sm:text-xl font-extrabold text-[#0f3d3e] tracking-tight">${escapeHtml(chosen?.nama || '-')}</div>
+   <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(empJabUnit)} &bull; NIP: <span class="font-mono">${escapeHtml(empNip)}</span></div>
+  </div>
+  <p class="text-xs text-slate-700 max-w-lg mx-auto leading-relaxed">Atas keteladanan kedisiplinan, keamanahan dalam menjalankan tugas, serta kontribusi terbaik selama periode <strong>${escapeHtml(periodLabel)}</strong> dengan capaian:</p>
+  <div class="grid grid-cols-3 gap-2 max-w-md mx-auto text-[11px]">
+   <div class="p-2 rounded-lg bg-white border border-emerald-200"><div class="text-slate-500">Kehadiran</div><div class="font-extrabold text-[#0f3d3e]">${chosen?.hadir ?? 0} Hari</div></div>
+   <div class="p-2 rounded-lg bg-white border border-emerald-200"><div class="text-slate-500">Alpa</div><div class="font-extrabold text-emerald-700">${chosen?.alpa ?? 0} Hari</div></div>
+   <div class="p-2 rounded-lg bg-white border border-amber-200"><div class="text-slate-500">Capaian KPI</div><div class="font-extrabold text-amber-800">${escapeHtml((_kpiObj && _kpiObj.hasKpi) ? _kpiObj.rawAvgKpiPct.toFixed(0) + '%' : 'Teladan')}</div></div>
+  </div>
+  <div class="text-[11px] text-slate-600 max-w-md mx-auto"><strong>Catatan Apresiasi:</strong> <span id="previewNoteText">${escapeHtml(noteText)}</span></div>
+  <p class="text-xs text-slate-700 leading-relaxed max-w-lg mx-auto">${escapeHtml(letterPrayer)}</p>
+  <p class="text-xs text-slate-600 italic">Wassalamu'alaikum Warahmatullahi Wabarakatuh.</p>
+ </div>
+ <div class="pt-4 flex flex-col-reverse sm:flex-row sm:justify-between sm:items-end gap-4 js-sig-single-row">
+ <div class="js-qr-slot-single flex-1 max-w-[270px]"></div>
+ <div class="w-64 text-left text-xs text-slate-700 shrink-0">
+ <div class="text-slate-600">Bandung, ${escapeHtml(getFormattedLetterDate())}</div>
+ <div class="text-[10px] text-slate-400 italic js-print-timestamp">Dicetak: ${escapeHtml(getCurrentPrintTimestampLabel())}</div>
+ <div class="text-slate-600">Disahkan oleh: <span class="font-medium text-slate-800">Divisi HRD</span></div>
+ <div class="se-lti-sig-space relative h-20 mt-2 mb-1 flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-2 text-center">
+  <span class="se-eval-sig-hint text-[10px] text-slate-400 italic leading-snug">Ruang TTD, Stempel &amp; QR<br>(diproses di Antrean TTD)</span>
+ </div>
+ <div class="border-t border-slate-800 pt-1.5">
+ <div class="font-bold text-slate-900">Divisi Sumber Daya Manusia</div>
+ <div class="text-[11px] text-slate-600">Yayasan Lembaga Tarbiyah Islamiyah (LTI)</div>
+ </div>
+ </div>
+ </div>`;
+   }
    return `
  <p class="text-slate-700 italic">Assalamu'alaikum Warahmatullahi Wabarakatuh,</p>
  <p class="text-slate-700 leading-relaxed">${escapeHtml(letterIntro)}</p>
@@ -6486,6 +6721,10 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
   footEls.forEach(el => { el.style.display = (mode === 'POLOS' || mode === 'LTI_NO_FOOTER') ? 'none' : ''; });
  };
  const _tplToType = {
+  TPL_HUMANIS: 'PEMBINAAN',
+  TPL_EVAL_TERUKUR: 'PEMBINAAN',
+  TPL_WARKAH_SP: 'SP',
+  TPL_PIAGAM_AMANAH: 'PENGHARGAAN',
   PMB_DISIPLIN: 'PEMBINAAN',
   PMB_KPI: 'PEMBINAAN',
   TGR_SAPAAN: 'SAPAAN',
