@@ -6597,11 +6597,11 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  }
 
  function enqueueEvalLetterToAntreanTtd_(evalRec) {
-  if (!evalRec || !evalRec.nomor) {
-   if (!evalRec || !evalRec.silent) showToast('Nomor surat belum valid untuk disimpan ke Antrean TTD.');
+  if (!evalRec || !evalRec.nama) {
+   if (!evalRec || !evalRec.silent) showToast('Data staf belum lengkap untuk disimpan ke Antrean TTD.');
    return null;
   }
-  const nomor = String(evalRec.nomor || '').trim();
+  const rawNomor = String(evalRec.nomor || '').trim();
   const nama = String(evalRec.nama || '').trim();
   const dept = String(evalRec.dept || '-').trim();
   const activeLetter = String(evalRec.activeLetter || 'PENGHARGAAN').trim();
@@ -6610,7 +6610,12 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
   const note = String(evalRec.note || '').trim();
   const issuer = (typeof getCurrentIssuerInfo === 'function') ? getCurrentIssuerInfo() : { name: 'Divisi HRD', role: 'HRD' };
   const isKontrak = /KONTRAK|PKWT|PKWTT|PKP|PERJANJIAN/i.test(activeLetter + ' ' + title);
-  const draftHtml = evalRec.draftHtml || (
+  // Gunakan kode draf sementara — nomor resmi baru diambil saat "Terbitkan ke Agenda" di Antrean TTD
+  const _kodeShortMap = { PEMBINAAN: 'PMB', TEGURAN: 'TGR', PENGHARGAAN: 'PGH', SP1: 'SP', SP2: 'SP', SP3: 'SP' };
+  const _kodeClean = (_kodeShortMap[activeLetter.toUpperCase()] || activeLetter.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'PMB');
+  const _rand4 = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const nomor = `DRAFT-${_kodeClean}-${tgl.replace(/-/g, '')}-${_rand4}`;
+  let draftHtmlRaw = evalRec.draftHtml || (
    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.6;color:#111827;">` +
    `<div style="text-align:center;border-bottom:2px solid #e87818;padding-bottom:8px;margin-bottom:14px;">` +
    `<strong>YAYASAN LEMBAGA TARBIYAH ISLAMIYAH (LTI)</strong><br><span style="font-size:10pt;color:#e87818;">Divisi Sumber Daya Manusia (HRD)</span></div>` +
@@ -6625,6 +6630,11 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
    `<p style="margin-top:20px;">Wassalamu'alaikum Warahmatullahi Wabarakatuh.</p>` +
    `</div>`
   );
+  let draftHtml = draftHtmlRaw;
+  if (rawNomor && !/^DRAFT[-_]/i.test(rawNomor)) {
+   const _escOldNo = rawNomor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+   draftHtml = draftHtml.replace(new RegExp(_escOldNo, 'g'), nomor);
+  }
   // 1) Simpan HTML draf ke localStorage agar bisa langsung dibuka di editor Antrean TTD
   try {
    const ek = 'lti_full_edit_html_v1';
@@ -6662,23 +6672,14 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
   if (exIdx >= 0) qList[exIdx] = Object.assign({}, qList[exIdx], entry);
   else qList.unshift(entry);
   try { localStorage.setItem(qKey, JSON.stringify(qList)); } catch (e) {}
-  // 3) Pesan nomor surat di 00. Indeks Nomor Surat (tanpa mencatat ke Surat_Agenda)
-  if (typeof syncEvalLetterToMasterSheet_ === 'function') {
-   syncEvalLetterToMasterSheet_({
-    nama,
-    activeLetter,
-    title,
-    nomor,
-    tanggalSurat: tgl
-   });
-  }
+  // 3) Nomor surat resmi BELUM dipesan di 00. Indeks Nomor Surat sampai tombol "Terbitkan ke Agenda" ditekan
   // 4) Notifikasi iframe jika sudah aktif
   const f = document.getElementById('suratEksternalFrame');
   if (f && f.contentWindow) {
    try { f.contentWindow.postMessage({ type: 'LTI_SE_REFRESH_ANTREAN' }, window.__ltiSafeTargetOrigin_()); } catch (e) {}
   }
   if (!evalRec.silent) {
-   showToast(`Draf surat ${nama} (${nomor}) disimpan ke Antrean TTD.`);
+   showToast(`Draf surat ${nama} (${nomor}) disimpan ke Antrean TTD. Nomor resmi baru diambil saat Terbitkan ke Agenda.`);
   }
   if (evalRec.openAfter) {
    openSuratEksternalAntrean_();

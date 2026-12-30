@@ -234,7 +234,7 @@
  <div id="padBox" class="pad-box">
  <div id="padPlaceholder" class="pad-placeholder">Sentuh &amp; tarik untuk tanda tangan</div>
  <div class="pad-baseline"></div>
- <canvas id="sigCanvas"></canvas>
+ <div aria-hidden="true" style="position:absolute;left:14%;right:14%;bottom:30%;border-bottom:1.5px dashed rgba(15,118,110,0.35);pointer-events:none;z-index:1;"></div><canvas id="sigCanvas" style="position:relative;z-index:2;"></canvas>
  </div>
 
  <label class="consent">
@@ -326,7 +326,7 @@
  ctx.lineJoin = 'round';
  ctx.strokeStyle = '#0f172a';
  ctx.fillStyle = '#0f172a';
- ctx.lineWidth = 2.8;
+ ctx.lineWidth = 2.4;
  }
 
  var _lastW = 0, _lastH = 0;
@@ -437,20 +437,19 @@
  }
  }
  if (maxX < minX || maxY < minY) return srcCanvas.toDataURL('image/png');
- var pad = 16;
+ var pad = 24;
  minX = Math.max(0, minX - pad);
  minY = Math.max(0, minY - pad);
  maxX = Math.min(w - 1, maxX + pad);
  maxY = Math.min(h - 1, maxY + pad);
  var tw = Math.max(1, maxX - minX + 1);
  var th = Math.max(1, maxY - minY + 1);
- var scale = tw > 640 ? (640 / tw) : 1;
+ var scale = tw > 520 ? (520 / tw) : 1;
  var out = document.createElement('canvas');
  out.width = Math.max(1, Math.round(tw * scale));
  out.height = Math.max(1, Math.round(th * scale));
  var octx = out.getContext('2d');
- octx.fillStyle = '#ffffff';
- octx.fillRect(0, 0, out.width, out.height);
+ octx.clearRect(0, 0, out.width, out.height);
  octx.drawImage(srcCanvas, minX, minY, tw, th, 0, 0, out.width, out.height);
  return out.toDataURL('image/png');
  }

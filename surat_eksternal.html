@@ -5630,7 +5630,7 @@
           img.src = sig.dataUrl;
           img.alt = 'Tanda Tangan Karyawan';
           img.className = 'se-emp-sig-img';
-          img.style.cssText = 'max-height:66px;max-width:165px;width:auto;height:auto;object-fit:contain;display:block;margin:0;pointer-events:none;mix-blend-mode:multiply;';
+          img.style.cssText = 'max-height:54px;max-width:145px;width:auto;height:auto;object-fit:contain;display:block;margin:0;pointer-events:none;mix-blend-mode:multiply;';
           ov.appendChild(img);
           slot.appendChild(ov);
         }
@@ -7116,7 +7116,7 @@
           }
         }
         var recPub = list[idx];
-        if (list[idx].source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records)) {
+        if (typeof records !== 'undefined' && Array.isArray(records)) {
           var existingRec = records.find(function(r) { return String(r.nomor || '').trim() === finalNomor; });
           if (existingRec) {
             recPub = existingRec;
@@ -7240,7 +7240,9 @@
         var yr = now.getFullYear();
         var ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
         var bln = ROMAN[now.getMonth()];
-        var jenisKode = String(item.kodeJenis || item.kode || 'SE').toUpperCase().trim() || 'SE';
+        var _jkMap = { PEMBINAAN: 'PMB', TEGURAN: 'TGR', PENGHARGAAN: 'PGH', SP1: 'SP', SP2: 'SP', SP3: 'SP' };
+        var _jkRaw = String(item.kodeJenis || item.kode || 'SE').toUpperCase().trim() || 'SE';
+        var jenisKode = _jkMap[_jkRaw] || _jkRaw;
         var divKode = String(item.kodeDivisi || 'YYS').toUpperCase().trim() || 'YYS';
         var blnUse = String(item.bulan || bln).trim() || bln;
         var yrUse = String(item.tahun || yr).trim() || String(yr);
