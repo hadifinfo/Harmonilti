@@ -1069,7 +1069,7 @@
         </div>
 
         <div class="pt-2 flex flex-wrap gap-2">
-          <button id="btnSaveFromGen" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition shadow-sm" title="Pesan nomor surat resmi dan simpan ke Antrean Review & TTD (belum masuk Agenda Surat SDM)">
+          <button id="btnSaveFromGen" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition shadow-sm" title="Simpan draf ke Antrean Review & TTD (nomor surat resmi baru dipilih/diambil saat Terbitkan ke Agenda)">
             <i data-lucide="clipboard-check" class="w-4 h-4"></i>
             <span>Simpan ke Antrean TTD</span>
           </button>
@@ -3177,48 +3177,49 @@
     document.getElementById('btnSaveFromGen').addEventListener('click', () => {
       guardEdit(() => {
         const info = buildLetterText();
-        const nextNo = getEffectiveNextNoUrut_();
-        if (records.some(r => r.noUrut === nextNo)) {
-          showToast(`Ditolak! Nomor ${nextNo} sudah terpakai. Tarik data terbaru dulu.`);
-          return;
-        }
-        const nextId = records.reduce((m, r) => Math.max(m, r.id), 0) + 1;
         const pembuat = document.getElementById('genPembuat').value.trim();
         const sifat = document.getElementById('genSifat').value;
-        const newRec = {
-          id: nextId,
-          noUrut: nextNo,
+        const tglGen = (document.getElementById('genTanggal') && document.getElementById('genTanggal').value) || new Date().toISOString().slice(0, 10);
+        const tujuanGen = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value.trim()) || '';
+        const prevEl = document.getElementById('previewContent');
+        let isiTxt = prevEl ? String(prevEl.innerText || '').trim() : '';
+        let isiHtml = prevEl ? String(prevEl.innerHTML || '').trim() : '';
+
+        // Buat kode draf sementara — nomor surat resmi BELUM dipesan/didaftarkan ke Indeks sampai tombol "Terbitkan ke Agenda" ditekan
+        const _kodeClean = String(info.ref.kode || 'SE').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SE';
+        const _rand4 = Math.random().toString(36).slice(2, 6).toUpperCase();
+        const draftId = `DRAFT-${_kodeClean}-${tglGen.replace(/-/g, '')}-${_rand4}`;
+
+        if (info.nomor) {
+          const _escNo = String(info.nomor).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const _reNo = new RegExp(_escNo, 'g');
+          isiTxt = isiTxt.replace(_reNo, draftId);
+          isiHtml = isiHtml.replace(_reNo, draftId);
+        }
+
+        const draftRec = {
+          id: 'draft_' + Date.now(),
+          noUrut: '',
           jenisSurat: info.ref.nama,
           kodeJenis: info.ref.kode,
           divisi: DIVISI_MAP[info.divisi],
           kodeDivisi: info.divisi,
           bulan: info.bulan,
           tahun: info.tahun,
-          nomor: info.nomor,
+          nomor: draftId,
           keterangan: info.perihal,
           pembuat,
           linkSurat: '',
-          sifat
+          sifat,
+          isDraftNo: true
         };
-        records.push(newRec);
-        if (typeof addAudit === 'function') addAudit('CREATE', `${info.nomor} — ${info.perihal}`);
-        _origSaveRecords();
-        const _gb = document.getElementById('btnSaveFromGen');
-        if (_gb) { _gb.disabled = true; _gb.dataset.origTxt = _gb.innerHTML; _gb.textContent = 'Mengirim ke Sheet…'; }
-        if (typeof syncUpsertRecord_ === 'function') {
-          syncUpsertRecord_(newRec).finally(() => { if (_gb) { _gb.disabled = false; _gb.innerHTML = _gb.dataset.origTxt || 'Simpan ke Indeks & Agenda'; } });
-        } else if (_gb) { _gb.disabled = false; _gb.innerHTML = _gb.dataset.origTxt || 'Simpan ke Indeks & Agenda'; }
-        const tglGen = (document.getElementById('genTanggal') && document.getElementById('genTanggal').value) || new Date().toISOString().slice(0, 10);
-        const tujuanGen = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value.trim()) || '';
-        const prevEl = document.getElementById('previewContent');
-        const isiTxt = prevEl ? String(prevEl.innerText || '').trim() : '';
-        const isiHtml = prevEl ? String(prevEl.innerHTML || '').trim() : '';
-        // Simpan ke draf edit 7 hari & Antrean Review/TTD (BELUM masuk Agenda Surat SDM)
+
+        // Simpan draf edit sementara & Antrean Review/TTD (BELUM masuk Indeks Nomor Surat maupun Agenda Surat SDM)
         try {
           const _ek = 'lti_full_edit_html_v1';
           const _em = JSON.parse(localStorage.getItem(_ek) || '{}') || {};
-          _em[info.nomor] = {
-            nomor: info.nomor,
+          _em[draftId] = {
+            nomor: draftId,
             html: isiHtml,
             savedAt: Date.now(),
             pembuat,
@@ -3230,6 +3231,7 @@
           };
           localStorage.setItem(_ek, JSON.stringify(_em));
         } catch (_eDraft) {}
+
         // Sinkron draf awal ke Google Sheet (Edit_Surat_Draft) agar aman lintas tab/perangkat sejak masuk Antrean TTD
         try {
           if (typeof getSyncCfg === 'function' && typeof callSheetApi === 'function' && typeof isValidAppsScriptUrl === 'function') {
@@ -3239,7 +3241,7 @@
               callSheetApi('POST', {
                 action: 'savefulledit',
                 draft: {
-                  nomor: info.nomor,
+                  nomor: draftId,
                   html: _cleanHtmlQ,
                   savedAt: Date.now(),
                   pembuat,
@@ -3253,8 +3255,9 @@
             }
           }
         } catch (_ePushQ) {}
+
         if (typeof window.enqueueAntreanTtd_ === 'function') {
-          window.enqueueAntreanTtd_(newRec, {
+          window.enqueueAntreanTtd_(draftRec, {
             tanggalSurat: tglGen,
             pihak: tujuanGen,
             isiSurat: isiTxt,
@@ -3264,7 +3267,7 @@
         window.__seOverrideNextNo = '';
         refreshAll();
         if (typeof switchTab === 'function') switchTab('antrean');
-        showToast(`Surat ${info.nomor} disimpan ke Antrean Review & TTD (belum masuk Agenda Surat SDM).`);
+        showToast(`Draf ${draftId} masuk Antrean Review & TTD. Nomor resmi baru diambil saat Terbitkan ke Agenda.`);
       });
     });
 
@@ -6740,6 +6743,8 @@
       jenisSurat: rec.jenisSurat || '',
       divisi: rec.divisi || '',
       kodeDivisi: rec.kodeDivisi || '',
+      bulan: rec.bulan || '',
+      tahun: rec.tahun || '',
       sifat: rec.sifat || 'Internal',
       perihal: rec.keterangan || rec.jenisSurat || '',
       pihak: (extra && extra.pihak) || '',
@@ -6979,9 +6984,48 @@
             window.deleteAntreanItemFromSheet_(oldKey);
           }
         }
-        var recPub = (list[idx].source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records))
-          ? (records.find(function(r) { return String(r.nomor || '').trim() === finalNomor; }) || list[idx])
-          : list[idx];
+        var recPub = list[idx];
+        if (list[idx].source !== 'evaluasi' && typeof records !== 'undefined' && Array.isArray(records)) {
+          var existingRec = records.find(function(r) { return String(r.nomor || '').trim() === finalNomor; });
+          if (existingRec) {
+            recPub = existingRec;
+          } else {
+            var _partsNo = String(finalNomor || '').split('/');
+            var _mSeq = String(finalNomor || '').match(/^(\d{1,5})\//);
+            var _noUrutPub = _mSeq ? _mSeq[1].padStart(3, '0') : (typeof getNextNoUrut === 'function' ? getNextNoUrut() : '');
+            var _nextIdPub = records.reduce(function(m, r) { return Math.max(m, Number(r && r.id) || 0); }, 0) + 1;
+            var _tglRef = list[idx].tanggalSurat || new Date().toISOString().slice(0, 10);
+            var _romansPub = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+            var _dtPub = new Date(_tglRef + 'T00:00:00');
+            var _bulanPub = list[idx].bulan || (_partsNo.length >= 4 ? _partsNo[2] : (_romansPub[isNaN(_dtPub.getMonth()) ? new Date().getMonth() : _dtPub.getMonth()]));
+            var _tahunPub = list[idx].tahun || (_partsNo.length >= 4 ? _partsNo[3] : String(isNaN(_dtPub.getFullYear()) ? new Date().getFullYear() : _dtPub.getFullYear()));
+            var finalRec = {
+              id: _nextIdPub,
+              noUrut: _noUrutPub,
+              jenisSurat: list[idx].jenisSurat || '',
+              kodeJenis: list[idx].kodeJenis || '',
+              divisi: list[idx].divisi || '',
+              kodeDivisi: list[idx].kodeDivisi || '',
+              bulan: _bulanPub,
+              tahun: _tahunPub,
+              nomor: finalNomor,
+              keterangan: list[idx].perihal || list[idx].jenisSurat || '',
+              pembuat: list[idx].pembuat || '',
+              linkSurat: '',
+              sifat: list[idx].sifat || 'Internal'
+            };
+            records.push(finalRec);
+            recPub = finalRec;
+            if (typeof addAudit === 'function') addAudit('CREATE', finalNomor + ' — ' + finalRec.keterangan);
+            if (typeof _origSaveRecords === 'function') _origSaveRecords();
+            if (typeof syncUpsertRecord_ === 'function') {
+              try { syncUpsertRecord_(finalRec); } catch (_eSyncPub) {}
+            }
+            if (typeof refreshAll === 'function') {
+              try { refreshAll(); } catch (_eRefPub) {}
+            }
+          }
+        }
         if (typeof notifyParentSuratAgenda_ === 'function') {
           notifyParentSuratAgenda_(recPub, {
             nomor: finalNomor,
@@ -7066,21 +7110,31 @@
         var yr = now.getFullYear();
         var ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
         var bln = ROMAN[now.getMonth()];
-        var maxSeq = 0;
-        var jenisKode = String(item.kode || 'SE').toUpperCase().trim() || 'SE';
-        if (typeof records !== 'undefined' && Array.isArray(records)) {
-          records.forEach(function(r) {
-            var no = String((r && r.nomor) || '').trim();
-            var mt = no.match(/^(\d{1,4})\//);
-            if (mt) {
-              var n = parseInt(mt[1], 10);
-              if (!isNaN(n) && n > maxSeq) maxSeq = n;
-            }
-          });
+        var jenisKode = String(item.kodeJenis || item.kode || 'SE').toUpperCase().trim() || 'SE';
+        var divKode = String(item.kodeDivisi || 'YYS').toUpperCase().trim() || 'YYS';
+        var blnUse = String(item.bulan || bln).trim() || bln;
+        var yrUse = String(item.tahun || yr).trim() || String(yr);
+        var nextUrutStr = '';
+        if (typeof getEffectiveNextNoUrut_ === 'function') {
+          nextUrutStr = String(getEffectiveNextNoUrut_() || '').trim();
         }
-        var nextNo = String(maxSeq + 1).padStart(3, '0') + '/' + jenisKode + '/LTI/' + bln + '/' + yr;
+        if (!nextUrutStr) {
+          var maxSeq = 0;
+          if (typeof records !== 'undefined' && Array.isArray(records)) {
+            records.forEach(function(r) {
+              var no = String((r && r.nomor) || '').trim();
+              var mt = no.match(/^(\d{1,5})\//);
+              if (mt) {
+                var n = parseInt(mt[1], 10);
+                if (!isNaN(n) && n > maxSeq) maxSeq = n;
+              }
+            });
+          }
+          nextUrutStr = String(maxSeq + 1).padStart(3, '0');
+        }
+        var nextNo = nextUrutStr + '/' + jenisKode + '-' + divKode + '.LTI/' + blnUse + '/' + yrUse;
         if (inp) inp.value = nextNo;
-        if (hint) hint.textContent = 'Saran nomor urut berikutnya dari Indeks lokal: ' + nextNo + ' (bisa diubah manual / pilih nomor kosong).';
+        if (hint) hint.textContent = 'Saran nomor urut berikutnya dari Indeks: ' + nextNo + ' (bisa diubah manual / pilih nomor kosong).';
       } catch (_eA) {
         if (hint) hint.textContent = 'Silakan ketik nomor surat resmi secara manual.';
       }
@@ -7089,6 +7143,10 @@
       var val = String((document.getElementById('sePubNoInput') || {}).value || '').trim();
       if (!val) {
         if (typeof showToast === 'function') showToast('Nomor surat resmi wajib diisi.', 'error');
+        return;
+      }
+      if (typeof records !== 'undefined' && Array.isArray(records) && records.some(function(r) { return String((r && r.nomor) || '').trim().toLowerCase() === val.toLowerCase(); })) {
+        if (typeof showToast === 'function') showToast('Nomor ' + val + ' sudah terpakai di Indeks! Pilih nomor lain.', 'error');
         return;
       }
       closeM();
