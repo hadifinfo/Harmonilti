@@ -8926,7 +8926,7 @@ window.renderLtiValidasiStatusPanel_ = function() {
 };
 
 function renderPegawai(el) {
- const subTab = state.pegawaiSubTab === 'kontrak' ? 'kontrak' : 'biodata';
+ const subTab = (state.pegawaiSubTab === 'kontrak' || state.pegawaiSubTab === 'validasi') ? state.pegawaiSubTab : 'biodata';
  const q = state.searchPegawai.toLowerCase();
  const list = RAW_DATA.pegawai.filter(p => !q || p.nama.toLowerCase().includes(q) || p.panggilan.toLowerCase().includes(q));
  const ikhwan = RAW_DATA.pegawai.filter(p => p.gender === 'L').length;
