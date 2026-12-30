@@ -896,6 +896,27 @@
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis Surat (19 Kode)</label>
             <select id="genJenis" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30"></select>
           </div>
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between mb-1">
+              <label for="genTemplateUsulan" class="block text-[11px] font-semibold text-slate-600">Template Surat</label>
+              <a id="genTemplateUsulanDocLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[10px] font-semibold text-teal-700 hover:underline">Buka Google Docs &#8599;</a>
+            </div>
+            <select id="genTemplateUsulan" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30">
+              <option value="">Standar / Bawaan Jenis Surat</option>
+              <optgroup label="Usulan Baku (Rekomendasi Yayasan LTI)">
+                <option value="USULAN_PKT_12">Usulan Baku &mdash; Akad Karyawan Tetap (PKT &bull; 12 Pasal)</option>
+                <option value="USULAN_PKK_10">Usulan Baku &mdash; Akad Karyawan Kontrak (PKK &bull; 10 Pasal)</option>
+                <option value="USULAN_PKP_8">Usulan Baku &mdash; Akad Karyawan Percobaan (PKP &bull; 8 Pasal)</option>
+              </optgroup>
+              <optgroup label="Template Arsip / Pernah Dibuat">
+                <option value="ARSIP_PKT_10">Arsip &mdash; Karyawan Tetap (PKT &bull; 10 Pasal)</option>
+                <option value="ARSIP_PKT_14">Arsip &mdash; Karyawan Tetap / CRM (PKT &bull; 14 Pasal)</option>
+                <option value="ARSIP_PKK_3">Arsip &mdash; Karyawan Kontrak (PKK &bull; 3 Pasal)</option>
+                <option value="ARSIP_PKP_3_V2">Arsip &mdash; Percobaan Baru (PKP Ver.2 &bull; 3 Pasal)</option>
+                <option value="ARSIP_PKP_8_V1">Arsip &mdash; Percobaan Lama (PKP Ver.1 &bull; 8 Pasal)</option>
+              </optgroup>
+            </select>
+          </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Divisi Pengirim</label>
             <select id="genDivisi" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30">
@@ -2038,6 +2059,397 @@
       `;
     }
 
+    
+    window.LTI_USULAN_DOCS_ = {
+      USULAN_PKT_12:  { jenis: 'KPK_PKT', url: 'https://docs.google.com/document/d/1ReCLC0RUpPQYHBvnaDB0FAayoNmnu4a-c9dwL8VVldo/edit?usp=drivesdk&ouid=109196323709797813083' },
+      USULAN_PKK_10:  { jenis: 'KPK_PKK', url: 'https://docs.google.com/document/d/1kPIGFUwji5JL1TJFAnJq0ketnIJeEQb3GNXK2-MhYxk/edit?usp=drivesdk&ouid=109196323709797813083' },
+      USULAN_PKP_8:   { jenis: 'KPK_PKP', url: 'https://docs.google.com/document/d/1gjmIyoTdQCtNZjJDuP7PwCqqURexZN-58XzwJxS_wng/edit?usp=drivesdk&ouid=109196323709797813083' },
+      ARSIP_PKT_10:   { jenis: 'KPK_PKT', url: 'https://docs.google.com/document/d/1tTOAjSB8V25OfgB3T0Tv2Sb6m75iWLQlel-HoTmlyWo/edit?usp=drivesdk&ouid=109196323709797813083' },
+      ARSIP_PKT_14:   { jenis: 'KPK_PKT', url: 'https://docs.google.com/document/d/1ClyzE09MRfeu0wZ4yrZ8cTFVwBHReZvh1kyjOzpmR6s/edit?usp=drivesdk&ouid=109196323709797813083' },
+      ARSIP_PKK_3:    { jenis: 'KPK_PKK', url: 'https://docs.google.com/document/d/1WdfcyTLT7dDrGhDl2GfGbh7vYxSEAqKm1wnZbEjBMdk/edit?usp=drivesdk&ouid=109196323709797813083' },
+      ARSIP_PKP_3_V2: { jenis: 'KPK_PKP', url: 'https://docs.google.com/document/d/1wqdiBtHybhrKYQjvCqfzh2hn0VbpCudpKJn9z3VgHj4/edit?usp=drivesdk&ouid=109196323709797813083' },
+      ARSIP_PKP_8_V1: { jenis: 'KPK_PKP', url: 'https://docs.google.com/document/d/1mMXZiAtCedQO5ydmm2jTccsuprS_lYTwumkY_fTcKmw/edit?usp=drivesdk&ouid=109196323709797813083' }
+    };
+
+    window.buildUsulanTemplateHtml_ = function(tplKey, ctx) {
+      var nomor = escapeHtml(ctx.nomor || '');
+      var dt = ctx.dt || { hari: '-', tgl: '-', bulan: '-', tahun: '-' };
+      var signer = escapeHtml(ctx.signer || 'Rohidul Afkar');
+      var signerRole = escapeHtml(ctx.signerRole || 'Manajer Pengembangan SDM Yayasan Tarbiyyah Islamiyyah');
+      var tujuan = escapeHtml(ctx.tujuan || '[Nama Lengkap Karyawan]');
+      var headerCommon = function(judul) {
+        return `
+          <div class="doc-title">${judul}</div>
+          <div class="doc-nomor">Nomor: ${nomor}</div>
+          <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Yayasan Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
+          <div class="parties-box">
+            <div class="parties-heading">1. Pihak Pertama</div>
+            <table class="meta-tbl">
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${signer}</strong></td></tr>
+              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${signerRole}</td></tr>
+              <tr><td class="lbl">Alamat</td><td class="col">:</td><td>Jl. Pahlawan No. 64, Bandung</td></tr>
+            </table>
+            <p class="parties-note">Dalam melakukan perbuatan hukum ini bertindak atas nama <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> selanjutnya disebut <strong>Pihak Pertama</strong>.</p>
+            <div class="parties-sep"></div>
+            <div class="parties-heading">2. Pihak Kedua</div>
+            <table class="meta-tbl">
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${tujuan}</strong></td></tr>
+              <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
+              <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
+            </table>
+            <p class="parties-note">Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama pribadi yang selanjutnya disebut <strong>Pihak Kedua</strong>.</p>
+          </div>
+          <p>Pihak Pertama dan Pihak Kedua selanjutnya disebut <strong>Para Pihak</strong>. Para Pihak sepakat mengikatkan diri dalam Akad dengan ketentuan sebagai berikut:</p>`;
+      };
+      var sigBlock = `
+        <p style="margin-top:12px;">Demikian akad ini dibuat dalam rangkap dua bermeterai cukup tanpa adanya paksaan dari pihak manapun.</p>
+        <table style="width:100%;margin-top:18px;border-collapse:collapse;text-align:center;font-size:12pt;">
+          <tr>
+            <td style="width:50%;vertical-align:top;">Pihak Pertama,<br><br><br><br><strong>(${signer})</strong></td>
+            <td style="width:50%;vertical-align:top;">Pihak Kedua,<br><br><br><br><strong>(${tujuan})</strong></td>
+          </tr>
+        </table>`;
+
+      if (tplKey === 'USULAN_PKT_12') {
+        return headerCommon('AKAD KARYAWAN TETAP (PKWTT)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup Akad</span></div>
+          <p>Lingkup Akad adalah pengangkatan karyawan tetap (PKWTT) <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu Akad</span></div>
+          <p>Akad ini berlaku sejak tanggal ditandatangani sampai dengan waktu tidak tertentu (tanpa masa percobaan ulang), atau hingga berakhirnya hubungan kerja secara sah sesuai Peraturan Yayasan LTI.</p>
+
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad &amp; Jabatan</span></div>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan tetap dengan jabatan <strong>[Jabatan]</strong> pada divisi <strong>[Divisi]</strong>. Rincian tugas dan tanggung jawab (<em>Job Description</em>) dituangkan dalam lampiran atau dokumen terpisah.</p>
+
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Waktu Kerja &amp; Pola Kerja</span></div>
+          <ol>
+            <li>Jadwal kerja utama berlaku Senin&ndash;Jumat pukul 08.30&ndash;16.00 WIB atau sesuai jadwal resmi divisi (WFO/WFH).</li>
+            <li>Respon pekerjaan di luar jam kerja dilakukan secara kondisional dan diperhitungkan sesuai ketentuan lembur/evaluasi kinerja.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Upah, Tunjangan, Lembur &amp; Pembayaran</span></div>
+          <ol>
+            <li>Upah pokok sebesar <strong>[Nominal Gaji Pokok]</strong> per bulan.</li>
+            <li>Tunjangan operasional/performa (bila ada) sebesar <strong>[Nominal Tunjangan]</strong> dan lembur sesuai ketentuan Yayasan.</li>
+            <li>Upah dibayarkan paling lambat hari kerja terakhir bulan berjalan atau awal bulan berikutnya sesuai kebijakan Yayasan.</li>
+            <li>Dalam kondisi keuangan darurat Yayasan, pencairan dapat dilakukan bertahap paling lambat tanggal 10 bulan berikutnya.</li>
+            <li>Upah dan tunjangan ditinjau secara berkala sesuai prestasi kerja Pihak Kedua dan kemampuan Yayasan.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Evaluasi Kinerja &amp; Bonus Performa</span></div>
+          <ol>
+            <li>Bonus performa bersifat tidak tetap dan diberikan berdasarkan pencapaian target/KPI.</li>
+            <li>Evaluasi dilakukan secara objektif mencakup pencapaian target, kualitas kerja/layanan, kedisiplinan, dan kepatuhan administrasi.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Kewajiban Pihak Pertama</span></div>
+          <ol>
+            <li>Membayarkan upah dan tunjangan sebagaimana diatur pada Pasal 5.</li>
+            <li>Mengatur jadwal kerja yang wajar sesuai Peraturan Yayasan LTI.</li>
+            <li>Memberikan hak karyawan dan fasilitas kerja sesuai kemampuan serta Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Kewajiban Pihak Kedua</span></div>
+          <ol>
+            <li>Melaksanakan pekerjaan dan amanah sesuai jabatan serta jadwal kerja yang ditetapkan.</li>
+            <li>Menjaga kerahasiaan data dan dokumen milik Yayasan, baik cetak maupun digital, kepada pihak manapun.</li>
+            <li>Merawat dan bertanggung jawab penuh atas sarana, prasarana, dan peralatan kerja Yayasan.</li>
+            <li>Mematuhi seluruh ketentuan dan tata tertib Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 9<span class="pasal-sub">Hak Para Pihak</span></div>
+          <ol>
+            <li>Pihak Pertama berhak menerima hasil kerja Pihak Kedua sebagaimana tercantum pada Pasal 3 dan Pasal 8.</li>
+            <li>Pihak Kedua berhak menerima upah sesuai Pasal 5, hak cuti tahunan setelah 1 (satu) tahun bekerja, serta hak lain sesuai Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 10<span class="pasal-sub">Etika Islami, Kepatuhan &amp; Amanah Dana</span></div>
+          <ol>
+            <li>Pihak Kedua wajib menjaga adab, akhlak Islami, dan nama baik Yayasan dalam seluruh interaksi kerja.</li>
+            <li>Pihak Kedua dilarang keras menggunakan rekening pribadi atau pihak lain untuk transaksi resmi maupun donasi Yayasan.</li>
+            <li>Pelanggaran berat terhadap amanah dana atau data dapat dikenakan sanksi hingga pemutusan hubungan kerja.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 11<span class="pasal-sub">Cidera Janji &amp; Pengunduran Diri</span></div>
+          <ol>
+            <li>Cidera janji terjadi apabila salah satu pihak tidak melaksanakan kewajibannya sesuai akad ini.</li>
+            <li>Jika cidera janji dilakukan Pihak Pertama, Pihak Kedua berhak menuntut pemenuhan hak yang telah timbul.</li>
+            <li>Jika cidera janji dilakukan Pihak Kedua, Pihak Pertama berhak meminta pertanggungjawaban kerugian materiil dan/atau mengakhiri akad.</li>
+            <li>Pengunduran diri sukarela diajukan tertulis minimal 30 (tiga puluh) hari kalender sebelumnya disertai serah terima pekerjaan dan pengembalian seluruh inventaris.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 12<span class="pasal-sub">Penutup &amp; Penyelesaian Perselisihan</span></div>
+          <ol>
+            <li>Setiap permasalahan diselesaikan secara musyawarah untuk mufakat berlandaskan ketentuan syariah.</li>
+            <li>Hal-hal yang belum cukup diatur akan dituangkan dalam <em>addendum</em> tertulis yang menjadi bagian tidak terpisahkan dari akad ini.</li>
+          </ol>` + sigBlock;
+      }
+
+      if (tplKey === 'USULAN_PKK_10') {
+        return headerCommon('AKAD KARYAWAN KONTRAK (PKWT)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup Akad &amp; Status PKWT</span></div>
+          <p>Lingkup Akad adalah pengangkatan karyawan kontrak waktu tertentu (PKWT) pada <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu &amp; Perpanjangan</span></div>
+          <ol>
+            <li>Akad ini berlaku selama <strong>[Jumlah Bulan]</strong> bulan hingga tanggal <strong>[Tanggal Berakhir]</strong>.</li>
+            <li>Perpanjangan atau perubahan status wajib dituangkan tertulis sebelum masa akad berakhir; bila tidak diperpanjang maka akad berakhir demi hukum.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Ruang Lingkup Pekerjaan &amp; Pola Kerja</span></div>
+          <p>Pihak Kedua bertugas sebagai <strong>[Jabatan]</strong> pada divisi <strong>[Divisi]</strong> dengan pola kerja (WFO/WFH/kombinasi) dan target kerja sesuai lampiran <em>Job Description</em> / KPI.</p>
+
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Upah, Insentif Target &amp; Pembayaran</span></div>
+          <ol>
+            <li>Upah pokok/berbasis target sebesar <strong>[Nominal Gaji Pokok]</strong> per bulan.</li>
+            <li>Insentif tambahan atas pencapaian melampaui target mengacu pada lampiran akad.</li>
+            <li>Pembayaran dilakukan paling lambat tanggal 2 awal bulan berikutnya atau akhir bulan berjalan sesuai kesepakatan.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Evaluasi Kinerja &amp; KPI Bulanan</span></div>
+          <p>Evaluasi dilakukan setiap bulan sebagai dasar pembinaan, perhitungan insentif, serta pertimbangan perpanjangan kontrak atau pengangkatan menjadi karyawan tetap.</p>
+
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Kewajiban Para Pihak &amp; Kerahasiaan Data</span></div>
+          <ol>
+            <li>Pihak Pertama wajib membayarkan upah tepat waktu dan memberikan arahan kerja yang jelas.</li>
+            <li>Pihak Kedua wajib bekerja amanah, responsif pada jam kerja, merawat inventaris, dan menjaga kerahasiaan seluruh data serta dokumen Yayasan cetak maupun digital.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Hak Para Pihak</span></div>
+          <ol>
+            <li>Pihak Pertama berhak menerima hasil kerja sesuai Pasal 3.</li>
+            <li>Pihak Kedua berhak menerima upah/insentif sesuai Pasal 4 serta hak istirahat/izin sesuai Peraturan Yayasan LTI.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Etika Islami, Kepatuhan &amp; Amanah Dana</span></div>
+          <p>Pihak Kedua wajib menjaga akhlak dan nama baik Yayasan serta dilarang keras menggunakan rekening pribadi untuk transaksi resmi atau donasi Yayasan.</p>
+
+          <div class="pasal-title">Pasal 9<span class="pasal-sub">Pengakhiran Dini, Resign &amp; Cidera Janji</span></div>
+          <ol>
+            <li>Pengunduran diri sukarela diajukan tertulis minimal 30 (tiga puluh) hari sebelumnya disertai serah terima tugas dan pengembalian inventaris.</li>
+            <li>Wanprestasi/cidera janji ditindaklanjuti secara proporsional sesuai kerugian materiil dan/atau pengakhiran akad.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 10<span class="pasal-sub">Penutup &amp; Penyelesaian Perselisihan</span></div>
+          <p>Perselisihan diselesaikan melalui musyawarah untuk mufakat berlandaskan nilai syariah; perubahan atau tambahan ketentuan dituangkan dalam <em>addendum</em> tertulis.</p>` + sigBlock;
+      }
+
+      if (tplKey === 'USULAN_PKP_8') {
+        return headerCommon('AKAD KARYAWAN MASA PERCOBAAN (PKP)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup &amp; Tujuan Masa Percobaan</span></div>
+          <p>Akad ini bertujuan menilai kesesuaian kompetensi, adab kerja, amanah, dan budaya kerja Pihak Kedua sebelum keputusan pengangkatan di <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu &amp; Keputusan Pengangkatan</span></div>
+          <ol>
+            <li>Masa percobaan berlaku paling lama <strong>[Jumlah Bulan]</strong> bulan (maksimal 3 bulan) hingga tanggal <strong>[Tanggal Berakhir]</strong>.</li>
+            <li>Paling lambat 7 hari sebelum berakhir, Yayasan menyampaikan keputusan tertulis: dilanjutkan ke PKWTT/PKWT atau diakhiri.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Ruang Lingkup Tugas &amp; Jadwal Kerja</span></div>
+          <p>Pihak Kedua menjalankan tugas pokok sebagai <strong>[Jabatan]</strong> pada divisi <strong>[Divisi]</strong> sesuai jadwal WFO/WFH dan arahan atasan langsung.</p>
+
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Upah Masa Percobaan &amp; Insentif Target</span></div>
+          <ol>
+            <li>Upah pokok sebesar <strong>[Nominal Gaji Pokok]</strong> per bulan (proporsional bila mulai bukan tanggal 1).</li>
+            <li>Insentif tambahan atas pencapaian target atau penjualan produk (bila berlaku) mengikuti lampiran akad.</li>
+            <li>Pembayaran dilakukan paling lambat tanggal 2 bulan berikutnya melalui transfer.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Indikator Evaluasi Bulanan</span></div>
+          <p>Evaluasi dilakukan objektif setiap akhir bulan mencakup pencapaian tugas/target, kualitas hasil kerja, kedisiplinan absensi, adab komunikasi tim, dan kepatuhan administrasi.</p>
+
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Tata Tertib, Kerahasiaan &amp; SP1&ndash;SP3</span></div>
+          <ol>
+            <li>Pihak Kedua wajib menjaga nama baik Yayasan, kerahasiaan data, aset kerja, serta dilarang memakai rekening pribadi untuk transaksi resmi/donasi.</li>
+            <li>Pelanggaran ditindaklanjuti secara bertahap dan terukur melalui teguran lisan, SP1, SP2, hingga SP3 sesuai berat pelanggaran.</li>
+          </ol>
+
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Pemutusan Dini &amp; Pengembalian Inventaris</span></div>
+          <p>Jika hasil evaluasi menunjukkan ketidaksesuaian kinerja atau pelanggaran berat, Yayasan berhak mengakhiri akad secara tertulis tanpa kompensasi di luar upah proporsional hari kerja berjalan, dan Pihak Kedua wajib mengembalikan seluruh inventaris/akun/dokumen Yayasan.</p>
+
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Penutup &amp; Penyelesaian Perselisihan</span></div>
+          <p>Setiap perselisihan diselesaikan melalui musyawarah untuk mufakat berlandaskan nilai syariah.</p>` + sigBlock;
+      }
+
+      if (tplKey === 'ARSIP_PKT_10') {
+        return headerCommon('AKAD KARYAWAN TETAP') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup Akad</span></div>
+          <p>Lingkup Akad adalah pengangkatan karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu Akad</span></div>
+          <p>Jangka Waktu Akad adalah sejak ditandatangani akad ini sampai dengan waktu tidak tertentu.</p>
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad</span></div>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan Yayasan LTI dengan jabatan <strong>[Jabatan]</strong>. Uraian pekerjaan (<em>Job Description</em>) dituangkan dalam dokumen terpisah.</p>
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Upah</span></div>
+          <ol>
+            <li>Upah/gaji pokok sebesar <strong>[Nominal Gaji Pokok]</strong>.</li>
+            <li>Upah dibayarkan sebulan sekali pada akhir bulan selambat-lambatnya hari kerja terakhir bulan berjalan.</li>
+            <li>Upah ditinjau dari waktu ke waktu sesuai prestasi kerja Pihak Kedua.</li>
+            <li>Tunjangan dan bonus lainnya mengacu kepada Peraturan Yayasan LTI.</li>
+            <li>Apabila kondisi finansial Yayasan belum memungkinkan pembayaran penuh pada akhir bulan, dicairkan bertahap paling lambat tanggal 10 awal bulan berikutnya.</li>
+          </ol>
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Kewajiban Pihak Pertama</span></div>
+          <ol>
+            <li>Memberikan upah sebagaimana disebutkan pada pasal upah.</li>
+            <li>Mengatur jadwal kerja sesuai Peraturan Yayasan LTI.</li>
+            <li>Memberikan hak karyawan sesuai Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Kewajiban Pihak Kedua</span></div>
+          <ol>
+            <li>Melaksanakan pekerjaan dan amanah sesuai tanggung jawab yang diberikan.</li>
+            <li>Melaksanakan pekerjaan sesuai jadwal kerja yang ditetapkan.</li>
+            <li>Menyimpan dan menjaga kerahasiaan dokumen maupun informasi milik Pihak Pertama.</li>
+            <li>Menjaga dan bertanggung jawab penuh terhadap peralatan kerja.</li>
+            <li>Pengunduran diri wajib disampaikan tertulis sekurang-kurangnya 1 (satu) bulan sebelumnya disertai pengembalian sarana prasarana kerja.</li>
+            <li>Mengikuti aturan sesuai Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Hak Pihak Pertama</span></div>
+          <p>Pihak Pertama berhak mendapatkan hasil kerja dari Pihak Kedua sebagaimana dituangkan dalam Pasal 3 Objek Akad.</p>
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Hak Pihak Kedua</span></div>
+          <ol>
+            <li>Mendapatkan upah sebagaimana disebutkan dalam Pasal 4 Upah.</li>
+            <li>Mendapatkan hak cuti dan hak lainnya sesuai Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 9<span class="pasal-sub">Cidera Janji</span></div>
+          <ol>
+            <li>Yang dimaksud cidera janji adalah apabila Pihak Pertama dan/atau Pihak Kedua tidak melaksanakan kewajibannya.</li>
+            <li>Jika dilakukan Pihak Pertama, Pihak Kedua terbebas dari tanggung jawab dan berhak menuntut haknya.</li>
+            <li>Jika dilakukan Pihak Kedua, Pihak Pertama berhak meminta ganti rugi materiil dan/atau memutuskan akad.</li>
+          </ol>
+          <div class="pasal-title">Pasal 10<span class="pasal-sub">Penutup</span></div>
+          <ol>
+            <li>Permasalahan diselesaikan secara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah.</li>
+            <li>Hal-hal yang belum diatur disepakati bersama dalam <em>addendum</em> tertulis.</li>
+          </ol>` + sigBlock;
+      }
+
+      if (tplKey === 'ARSIP_PKT_14') {
+        return headerCommon('AKAD KARYAWAN (FORMAT 14 PASAL)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup Akad</span></div>
+          <p>Lingkup Akad adalah pengangkatan karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu Akad</span></div>
+          <ol>
+            <li>Jangka Waktu Akad berlaku <strong>[Jumlah Bulan]</strong> bulan hingga tanggal <strong>[Tanggal Berakhir]</strong> dengan 3 (tiga) bulan pertama sebagai masa percobaan.</li>
+            <li>Apabila sebelum masa percobaan berakhir karyawan dianggap tidak mampu, Yayasan berhak memutuskan hubungan kerja tanpa tuntutan kompensasi.</li>
+          </ol>
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad</span></div>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan Yayasan LTI dengan jabatan <strong>[Jabatan]</strong> divisi <strong>[Divisi]</strong>. Rincian <em>Job Description</em> dituangkan terpisah.</p>
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Ruang Lingkup Pekerjaan</span></div>
+          <ol>
+            <li>Melayani komunikasi donatur/penerima manfaat secara profesional, amanah, dan responsif.</li>
+            <li>Melakukan tindak lanjut (<em>follow-up</em>) berkala untuk menjaga relasi dan retensi.</li>
+            <li>Mengelola data dan memastikan kerahasiaannya.</li>
+            <li>Menyampaikan informasi program secara jelas dan etis.</li>
+            <li>Memastikan seluruh transaksi donasi hanya melalui rekening resmi Yayasan.</li>
+            <li>Menyusun laporan aktivitas harian dan performa bulanan.</li>
+          </ol>
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Waktu Kerja</span></div>
+          <ol>
+            <li>Jam kerja utama: Senin&ndash;Jumat, pukul 08.30&ndash;16.00 WIB.</li>
+            <li>Respon di luar jam kerja dilakukan kondisional dan diperhitungkan dalam evaluasi kinerja dan mekanisme lembur.</li>
+          </ol>
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Hak dan Kompensasi</span></div>
+          <ol>
+            <li>Upah/gaji pokok sebesar <strong>[Nominal Gaji Pokok]</strong>.</li>
+            <li>Tunjangan operasional &amp; performa serta lembur sesuai ketentuan Yayasan.</li>
+            <li>Bonus performa diberikan jika melebihi target dengan skema sesuai lampiran/ketentuan Yayasan.</li>
+            <li>Pembayaran dilakukan sebulan sekali pada awal bulan berikutnya dari bulan berjalan.</li>
+          </ol>
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Bonus dan Evaluasi</span></div>
+          <p>Bonus performa bersifat tidak tetap berdasarkan evaluasi objektif bulanan meliputi pencapaian dana, retensi donatur, kualitas pelayanan, dan kepatuhan administrasi.</p>
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Kewajiban Pihak Pertama</span></div>
+          <ol>
+            <li>Memberikan upah sesuai pasal upah dan kompensasi.</li>
+            <li>Mengatur jadwal kerja dan memberikan hak karyawan sesuai Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 9<span class="pasal-sub">Kewajiban Pihak Kedua</span></div>
+          <ol>
+            <li>Melaksanakan pekerjaan sesuai tanggung jawab dan jadwal kerja.</li>
+            <li>Menjaga kerahasiaan dokumen/informasi cetak maupun digital milik Pihak Pertama.</li>
+            <li>Merawat peralatan kerja serta mengajukan pengunduran diri tertulis minimal 1 (satu) bulan sebelumnya.</li>
+          </ol>
+          <div class="pasal-title">Pasal 10<span class="pasal-sub">Hak Pihak Pertama</span></div>
+          <p>Pihak Pertama berhak mendapatkan hasil kerja dari Pihak Kedua sebagaimana Pasal 3 Objek Akad.</p>
+          <div class="pasal-title">Pasal 11<span class="pasal-sub">Hak Pihak Kedua</span></div>
+          <p>Pihak Kedua berhak mendapatkan upah (Pasal 6) serta hak cuti setelah menunaikan 1 tahun bekerja sesuai Peraturan Yayasan LTI.</p>
+          <div class="pasal-title">Pasal 12<span class="pasal-sub">Etika dan Kepatuhan</span></div>
+          <ol>
+            <li>Dilarang menggunakan rekening pribadi atau pihak lain untuk transaksi donasi.</li>
+            <li>Wajib menjaga adab, akhlak, dan nilai Islami dalam seluruh interaksi.</li>
+            <li>Pelanggaran berat terhadap amanah donatur dapat menjadi dasar sanksi atau pemutusan hubungan kerja.</li>
+          </ol>
+          <div class="pasal-title">Pasal 13<span class="pasal-sub">Cidera Janji</span></div>
+          <p>Ketentuan cidera janji berlaku proporsional bagi Pihak Pertama maupun Pihak Kedua sesuai kerugian materiil dan/atau pengakhiran akad.</p>
+          <div class="pasal-title">Pasal 14<span class="pasal-sub">Penutup</span></div>
+          <p>Permasalahan diselesaikan secara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah; hal yang belum diatur dituangkan dalam <em>addendum</em> tertulis.</p>` + sigBlock;
+      }
+
+      if (tplKey === 'ARSIP_PKK_3') {
+        return headerCommon('AKAD KARYAWAN KONTRAK') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Ruang Lingkup Pekerjaan dan Kewajiban Karyawan</span></div>
+          <ol>
+            <li>Menjalankan tugas pokok dan fungsi sebagai <strong>[Jabatan]</strong> divisi <strong>[Divisi]</strong> sesuai pola kerja (WFO/WFH) yang disepakati.</li>
+            <li>Memenuhi target kerja dan mengikuti evaluasi kinerja bulanan sebagai dasar kelanjutan kerja sama.</li>
+            <li>Mematuhi peraturan Yayasan, responsif pada jam kerja, menjaga nama baik serta kerahasiaan data Yayasan.</li>
+          </ol>
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Upah dan Pembayaran</span></div>
+          <ol>
+            <li>Upah ditetapkan sebesar <strong>[Nominal Gaji Pokok]</strong> berdasarkan target kerja yang disepakati.</li>
+            <li>Berhak atas tambahan jika melampaui target sesuai lampiran akad.</li>
+            <li>Pembayaran dilakukan paling lambat tanggal 1&ndash;2 awal bulan berikutnya atau akhir bulan berjalan.</li>
+          </ol>
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Masa Akad</span></div>
+          <ol>
+            <li>Akad berlaku selama <strong>[Jumlah Bulan]</strong> bulan hingga tanggal <strong>[Tanggal Berakhir]</strong> dan dapat diperpanjang berdasarkan kesepakatan serta evaluasi bulanan.</li>
+            <li>Perpanjangan dituangkan dalam dokumen terpisah; setelah berakhir kedua pihak tidak lagi memiliki kewajiban lanjutan.</li>
+          </ol>` + sigBlock;
+      }
+
+      if (tplKey === 'ARSIP_PKP_3_V2') {
+        return headerCommon('AKAD KARYAWAN MASA PERCOBAAN (VER.2 BARU)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Ruang Lingkup Pekerjaan dan Kewajiban Karyawan</span></div>
+          <ol>
+            <li>Menjalankan tugas pokok sebagai <strong>[Jabatan]</strong> divisi <strong>[Divisi]</strong>.</li>
+            <li>Evaluasi kinerja dilakukan selama masa percobaan sebagai dasar pertimbangan pengangkatan karyawan tetap.</li>
+            <li>Wajib mematuhi tata tertib Yayasan, menjaga adab, keharmonisan tim, nama baik, dan tidak menyalahgunakan data Yayasan.</li>
+          </ol>
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Upah dan Pembayaran</span></div>
+          <ol>
+            <li>Upah pokok sebesar <strong>[Nominal Gaji Pokok]</strong> per bulan.</li>
+            <li>Berkesempatan memperoleh bonus target dan insentif penjualan produk ELBIZ bila berlaku sesuai lampiran simulasi upah.</li>
+            <li>Pembayaran gaji dilakukan selambat-lambatnya tanggal 2 setiap awal bulan melalui transfer.</li>
+          </ol>
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Masa Akad</span></div>
+          <ol>
+            <li>Akad berlaku selama <strong>[Jumlah Bulan]</strong> bulan hingga tanggal <strong>[Tanggal Berakhir]</strong>.</li>
+            <li>Jika sebelum masa percobaan berakhir karyawan dianggap tidak mampu, Yayasan berhak memutuskan hubungan kerja tanpa tuntutan kompensasi apapun.</li>
+            <li>Setelah periode berakhir, perjanjian dinyatakan selesai dan kedua pihak tidak lagi memiliki kewajiban lanjutan.</li>
+          </ol>` + sigBlock;
+      }
+
+      if (tplKey === 'ARSIP_PKP_8_V1') {
+        return headerCommon('AKAD KARYAWAN MASA PERCOBAAN (VER.1 LAMA)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup dan Tujuan</span></div>
+          <p>Lingkup akad adalah pelaksanaan masa percobaan bagi Pihak Kedua pada jabatan <strong>[Jabatan]</strong> divisi <strong>[Divisi]</strong> di Yayasan LTI.</p>
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu Percobaan</span></div>
+          <p>Masa percobaan berlangsung selama <strong>[Jumlah Bulan]</strong> bulan (umumnya 3 bulan) hingga tanggal <strong>[Tanggal Berakhir]</strong>.</p>
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Upah Bertahap Bulan 1&ndash;3</span></div>
+          <p>Upah pokok sebesar <strong>[Nominal Gaji Pokok]</strong> per bulan (dapat diterapkan skema bertahap bulan 1&ndash;3 sesuai lampiran) dibayarkan setiap awal bulan.</p>
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Hak dan Kewajiban</span></div>
+          <p>Pihak Kedua wajib melaksanakan tugas amanah dan mematuhi jadwal kerja; Pihak Pertama wajib memenuhi upah serta memberikan arahan pembinaan.</p>
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Larangan Pokok (7 Larangan)</span></div>
+          <p>Dilarang membocorkan rahasia Yayasan, menyalahgunakan aset/dana, menerima suap/gratifikasi, menggunakan rekening pribadi untuk transaksi resmi, melanggar etika Islami, mangkir tanpa izin, serta merusak nama baik Yayasan.</p>
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Sanksi Bertahap (SP1&ndash;SP3)</span></div>
+          <p>Pelanggaran dikenakan pembinaan dan sanksi bertahap mulai dari teguran lisan, SP1, SP2, hingga SP3 sesuai tingkat pelanggaran.</p>
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Pengunduran Diri &amp; Penalti</span></div>
+          <p>Pengunduran diri sepihak selama masa kontrak/percobaan wajib mengikuti pemberitahuan tertulis dan ketentuan kompensasi/penalti sesuai kebijakan Yayasan serta mengembalikan seluruh inventaris.</p>
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Penutup</span></div>
+          <p>Dibuat dalam rangkap dua bermeterai cukup dan setiap perselisihan diselesaikan melalui musyawarah mufakat berlandaskan nilai syariah.</p>` + sigBlock;
+      }
+
+      return '';
+    };
+
     function buildLetterText() {
       const typeKey = document.getElementById('genJenis').value || 'PER_PERMOHONAN';
       const ref = REF_TYPES.find(t => t.key === typeKey) || REF_TYPES[0];
@@ -2058,7 +2470,10 @@
       document.getElementById('genNumberBadge').textContent = nextNo;
 
       let htmlOut = '';
-      if (typeKey === 'KPK_PKT') {
+      const tplUsulanVal = (document.getElementById('genTemplateUsulan') || {}).value || '';
+      if (tplUsulanVal && typeof window.buildUsulanTemplateHtml_ === 'function') {
+        htmlOut = window.buildUsulanTemplateHtml_(tplUsulanVal, { nomor, dt, signer, signerRole, tujuan });
+      } else if (typeKey === 'KPK_PKT') {
         htmlOut = `
           <div class="doc-title">AKAD KARYAWAN TETAP</div>
           <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
@@ -8534,6 +8949,46 @@
   // Panel LTI_SE_WORKFLOW disembunyikan agar hanya 1 editor bersih (versi lama + Antrean Tanda Tangan) yang tampil.
   // Data alur & helper QR tetap tersimpan bila diperlukan.
 })();
+
+    (function wireGenTemplateUsulan_() {
+      function initTpl_() {
+        var sel = document.getElementById('genTemplateUsulan');
+        var lnk = document.getElementById('genTemplateUsulanDocLink');
+        if (!sel || sel.dataset.wiredUsulan === '1') return;
+        sel.dataset.wiredUsulan = '1';
+        sel.addEventListener('change', function() {
+          var v = sel.value || '';
+          var meta = (window.LTI_USULAN_DOCS_ || {})[v];
+          if (lnk) {
+            if (meta && meta.url) {
+              lnk.href = meta.url;
+              lnk.classList.remove('hidden');
+            } else {
+              lnk.href = '#';
+              lnk.classList.add('hidden');
+            }
+          }
+          if (meta && meta.jenis) {
+            var gj = document.getElementById('genJenis');
+            var gd = document.getElementById('genDivisi');
+            var gs = document.getElementById('genSifat');
+            if (gj && gj.value !== meta.jenis) gj.value = meta.jenis;
+            if (gd) gd.value = 'HR';
+            if (gs) gs.value = 'Internal';
+          }
+          window.__seInlineTextEdited = false;
+          if (typeof updateGeneratorPreview === 'function') {
+            updateGeneratorPreview({ force: true });
+          }
+        });
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initTpl_);
+      } else {
+        setTimeout(initTpl_, 50);
+      }
+    })();
+
 </script>
 <!-- LTI_SE_WORKFLOW_END -->
 </body>
