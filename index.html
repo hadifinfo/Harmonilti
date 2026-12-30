@@ -8539,13 +8539,300 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  document.getElementById('pengecualianSearch').addEventListener('input', e => { state.searchPengecualian = e.target.value; renderWithFocus('pengecualianSearch'); });
  }
 
+
+  // ================= RINCIAN JENIS SURAT PENGANGKATAN KARYAWAN LTI (TAB DATA PEGAWAI) =================
+  window.LTI_AKAD_FILES_ = [{"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "105/KPK-HR.LTI/X/2026--SIGNED--PKT--Ajeng.pdf", "url": "https://drive.google.com/file/d/1KU_rBVblnBG9cJO-apUPE2xgQ3PEHRzY/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Mutiara Andini.pdf", "url": "https://drive.google.com/file/d/1fHPP26qM787Fw_Uvj7YOy8LJvGCvvX0P/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "106/KPK-HR.LTI/X/2026--SIGNED--PKT--Yusuf.pdf", "url": "https://drive.google.com/file/d/1TFMT1DFTPiDi6FKCFQxxOzTqDpgKLp_X/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "091/KPK-HR.LTI/VII/2026--SIGNED--PKT--Tedy.pdf", "url": "https://drive.google.com/file/d/1yzWhtekadPLsKamvsiaPBe_wDwA_Y74l/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKT - Mutiara Andini", "url": "https://docs.google.com/document/d/1ClyzE09MRfeu0wZ4yrZ8cTFVwBHReZvh1kyjOzpmR6s/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Hilman Hidayah.pdf", "url": "https://drive.google.com/file/d/1Lxujef4cE-V_nTXCnvA5iN_NVft2FDfh/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKT - Warsa", "url": "https://docs.google.com/document/d/14xZvb051umuk9jtVi1onw_1UWhi8GE5rCFScq8Qu4So/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Template", "name": "00 [Template] Akad Karyawan Tetap", "url": "https://docs.google.com/document/d/1tTOAjSB8V25OfgB3T0Tv2Sb6m75iWLQlel-HoTmlyWo/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKT - NAJMI", "url": "https://docs.google.com/document/d/1bndy8KW16pPLNsFEHHnTKpPCr6Y4DqYuZvf_w2WAG3I/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKT - TEDY RISWANDI", "url": "https://docs.google.com/document/d/1ZL91t3jptDNA6YdWeDWQG90espDAeNK6jU3QSd0NSro/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "Draft PKT - Syafiq", "url": "https://docs.google.com/document/d/1m2_3GANojUKjH1Knml_4LHd6AAvsuS0je3cUs1MUq8s/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "095/KPK-HR.LTI/VII/2026--SIGNED--PKT --Najmi.pdf", "url": "https://drive.google.com/file/d/1LOXPnVRpQVmCA-ctkusdszjf_UNH_brA/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKT - Hilman Hidayah", "url": "https://docs.google.com/document/d/1yXFyoCKuQWPi6iIQvAVQjDPrdiQQ-nwJLZD0hNIzKmg/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKT - Syafiq Al Ahzar Al Bahreisy", "url": "https://docs.google.com/document/d/1r55qyFNDyaWmZNRH2IPtWzasUtOHNmKf2VI8S3aTg-c/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Zakiyatun Nisa.pdf", "url": "https://drive.google.com/file/d/1xLI6ahI3LeuG8jpEgqVkoti49aQXZG1G/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Mukhlis Ridwanulloh.docx", "url": "https://drive.google.com/file/d/1cV8rjzO5EasQl_Md6NJMhDAh5nf5iwmy/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Radian Syahputra.docx", "url": "https://drive.google.com/file/d/1CadiW1W_uaxMSiNlPh6pDI0-1B0wmZSD/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Sukiman Firdaus.docx", "url": "https://drive.google.com/file/d/12kTOlv7GBnRPrO_0hxcQiLvVPAAX-Epv/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Romansa Bakti.docx", "url": "https://drive.google.com/file/d/1kNSTd5dOOFaCBuX-eUae5uD38P9TpBoy/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Syafiq.pdf", "url": "https://drive.google.com/file/d/10NusQCTy9SvJxAH_Me9t-KRmBLCTkvCl/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Mucklis Mohamdi.pdf", "url": "https://drive.google.com/file/d/1mTZJ1bp4Z5IyKSMfsAin-g2QNTW2qeE6/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Risa.pdf", "url": "https://drive.google.com/file/d/1a2GsnGaLKMS8PQTd3uEViPzHdIj-4Bbc/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Dinnar.pdf", "url": "https://drive.google.com/file/d/1H0doDAdzCX072xVUpVxP4M5LOONzujCv/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKT--Hanna.pdf", "url": "https://drive.google.com/file/d/18AYXou-KcQfkVKIA1vExL_iEcOKACJU5/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Zhofarina Hibatillah.docx", "url": "https://drive.google.com/file/d/159E6bdzTqRHTyjBXLPwy2Y1xFHcjDcmO/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Uus Gunawan.docx", "url": "https://drive.google.com/file/d/1W5lnXxyH87CgcBCs0q33uWl3yvBL4yE6/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Jamaluddin Abdul Aziz.docx", "url": "https://drive.google.com/file/d/1dXqkMOE4yQWMTUEdF1qyRjdlvchfCwAL/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Dio Alfareza Pratama.docx", "url": "https://drive.google.com/file/d/1I3QPE_TsOz3_iohjaKzL7RQJfLIIW-xV/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Dini Nurmalati.docx", "url": "https://drive.google.com/file/d/1ExAk3iqhcOVc4APTymsUZaMFh09GsjvT/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Benazir Desytta Rakhmaniah.docx", "url": "https://drive.google.com/file/d/1p6itGM18FYm84qltjDUL5cj4nKRda2Lm/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "DOCX", "status": "Arsip Lama", "name": "PKT - Abdurrohman.docx", "url": "https://drive.google.com/file/d/1RGOWdKV8BNk4BhAdVboj2g7oBUnJTYX4/view?usp=drivesdk"}, {"cat": "PKT", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "19. Akad Karyawan Tetap - Lingga", "url": "https://docs.google.com/document/d/1SWaZc5u7_1ZkBYfcMke_3N-ZuhXA858OSsSNJwornFI/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKT_LAMA", "fmt": "DOCX", "status": "Arsip Lama", "name": "10. akad Karyawan Tetap - Riki Ahmad.docx", "url": "https://drive.google.com/file/d/1u79cREgwY4SnUdQnLkIiG_YU8xdkr6Yb/view?usp=drivesdk"}, {"cat": "PKT_LAMA", "fmt": "DOCX", "status": "Arsip Lama", "name": "14. akad Karyawan Tetap - Tenny Octaviani.docx", "url": "https://drive.google.com/file/d/1y0aivtUZgv1AG0hfeSk8NZydHGkpnFme/view?usp=drivesdk"}, {"cat": "PKT_LAMA", "fmt": "DOCX", "status": "Arsip Lama", "name": "3. akad Karyawan Tetap - Dela Natalia.docx", "url": "https://drive.google.com/file/d/145sVuFJs51jsvmMQAFAbFO_LoNMs0NQq/view?usp=drivesdk"}, {"cat": "PKT_LAMA", "fmt": "DOCX", "status": "Arsip Lama", "name": "4. akad Karyawan Tetap - Detty Mardianty.docx", "url": "https://drive.google.com/file/d/1q3WyLArKUE254ngWcmMlOXtV4YO7H_I1/view?usp=drivesdk"}, {"cat": "PKT_LAMA", "fmt": "DOCX", "status": "Arsip Lama", "name": "11. akad Karyawan Tetap - Riza.docx", "url": "https://drive.google.com/file/d/12t27s9X32ayFlI2FYA2aC6rHbjcDuO2Y/view?usp=drivesdk"}, {"cat": "PKK", "fmt": "Google Docs", "status": "Template", "name": "DRAFT--PKK", "url": "https://docs.google.com/document/d/1WdfcyTLT7dDrGhDl2GfGbh7vYxSEAqKm1wnZbEjBMdk/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKK", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "Copy of PKK--Nisa", "url": "https://docs.google.com/document/d/14QUQUWTRlgVlfTgKuEDtGgeDSgvgyEgA6QOCvz5tMGI/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKK", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKK--Nisa", "url": "https://docs.google.com/document/d/19n-ue1NI5kk3INvKH-7GTYuMTVvWaW_PXS6inqFa1JY/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKK", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKK--Jamaluddin--01012024.pdf", "url": "https://drive.google.com/file/d/1vuuZjW_HtAhCCJx-B5DlnAluZpasAInl/view?usp=drivesdk"}, {"cat": "PKK", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKK--Jamaluddin--15072024.pdf", "url": "https://drive.google.com/file/d/1UC4WGBNmYSqO8OCfGm65bHA00JAysfyf/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "100/KPK-HR.LTI/IX/2026--SIGNED--PKP--Aghistna.pdf", "url": "https://drive.google.com/file/d/1uCpooAVtdAcaUNZHOXQsXY4vGUJmjdy4/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "101/KPK-HR.LTI/IX/2026--SIGNED--PKP--Susan.pdf", "url": "https://drive.google.com/file/d/1v71PaA2xkthEcBruFIEau8nJqsETLQaQ/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKP - Aghistna", "url": "https://docs.google.com/document/d/1-jnTgJt7eXICOciegroqmjYVozgU9NONpaN_7YGdC5Y/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKP - Susan", "url": "https://docs.google.com/document/d/1ky12lmOjhjWSYA1v1TqtiXiKRZUuQjylGRjE2mhiLqY/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "PKP--Ajeng", "url": "https://docs.google.com/document/d/1fV0kgLkZwaxdriH-qd7sCcjInJ_6yU3hviqfZd3qcBs/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "Draft--PKP--Yusuf", "url": "https://docs.google.com/document/d/1VuYmpdBwmx_1BLQz7kVYDKDQ4u35jXu1ZuNITQdsxsk/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Template", "name": "0. TEMPLATE Ver.2 - Perjanjian Kerja Percobaan", "url": "https://docs.google.com/document/d/1wqdiBtHybhrKYQjvCqfzh2hn0VbpCudpKJn9z3VgHj4/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "097/KPK-HR.LTI/VII/2026--SIGNED--PKP--Warsa", "url": "https://drive.google.com/file/d/19e0EDzDsSrN5F_g2KdUwjWvL2msxS9cV/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "096/KPK-HR.LTI/VII/2026--SIGNED--PKP--Ajeng.pdf", "url": "https://drive.google.com/file/d/1W7awUOLzygzZI_p_J66FzwjkHlMDxH7D/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Devia Ferdiansyah", "url": "https://docs.google.com/document/d/1pS4fXByxSMK2wruI74YhlHnXp6X8coQVnFckNU_WdfI/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Slamet Riyadi", "url": "https://docs.google.com/document/d/1WeuCOCeyzfqm9G53ke4mzDq0priAnHN_MJClRhciDCc/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Syafiq Al Azhar", "url": "https://docs.google.com/document/d/1kHpPn0g10T7RG_Ar2CoaCR_vhO4pgBAvP7l6a8XlKug/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Ust. Faishal", "url": "https://docs.google.com/document/d/1UAljT906xy65yf2Zq3NS38kOPGtn2b6CIFvaimsEpL4/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Deni Kurniawan", "url": "https://docs.google.com/document/d/10qd18kXnOA-XZU20FDTwaWaBiHgntaz7MbRmWsjuMI0/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Shanayah.pdf", "url": "https://drive.google.com/file/d/1aqhY_J1cZLY54KBvYNGVkTlkGxFNZHE9/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "4. PKP - Dinnar.pdf", "url": "https://drive.google.com/file/d/1vWUcfUdqZ77g-9zQ-mSteNO1GQOyQc46/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Intan", "url": "https://docs.google.com/document/d/11eOcEDMgmcJVgUP_BoogyJz_-AKIuDYkaGivvXsj3Uo/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "DRAFT--PKP--Mikyal", "url": "https://docs.google.com/document/d/1K-bZulmdFVPiVW7_EYVhJ0pE0wR9TOrce1EsY8OvtOE/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Aktif/Draf", "name": "1. PKP - A Agus Taufik", "url": "https://docs.google.com/document/d/1EeHczKblCWIw2m0-dzAjkY14Fkh305Qm6Rk8ROAznJ8/edit?usp=drivesdk&ouid=109196323709797813083"}, {"cat": "PKP", "fmt": "DOCX", "status": "Arsip Lama", "name": "3. PKP - Jafar Sidiq.docx", "url": "https://drive.google.com/file/d/1SW2OJaJqka6r5BYKv7LOAzCXuQuSQBWU/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "PKP_Shanaya.pdf", "url": "https://drive.google.com/file/d/1vc0SszesBRewk6E5Ldk7ugYF7LUbnboF/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "PKP - DEVIA FERDIANSYAH.pdf", "url": "https://drive.google.com/file/d/1MwPLX5nY1G5zudXY8dEHZFY10PT5bogM/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "PKP - SLAMET RIYADI.pdf", "url": "https://drive.google.com/file/d/1MwhRLEzN86F4v1JavoRamTOfK1rwwQZC/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "PKP - SYAFIQ AL AZHAR.pdf", "url": "https://drive.google.com/file/d/1MDZHunXUDe8rbfsf-DPdBZlWFZhByZI5/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Deni Kurniawan.pdf", "url": "https://drive.google.com/file/d/1FpgsVnZpLJ-anWjntKDkFbDqFLYa9b3_/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Mikyal Adakwani Z.pdf", "url": "https://drive.google.com/file/d/15wvtB2WW2z_gU84xNZ0OmM6KLA2H5gsw/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Intan Nurhayati.pdf", "url": "https://drive.google.com/file/d/1sGv_cfAGNmZK0Tn9k2eKFn86E8iI_MNv/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Ayu Wulandari.pdf", "url": "https://drive.google.com/file/d/1bRBwt_SA7AJy4pFmb7jn8sTf70ws8Qk4/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Lilis Andriani.pdf", "url": "https://drive.google.com/file/d/1J2RP8D_YrG5GoUWbNQhCscsSaRcxrqJF/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Annisa Bagja.pdf", "url": "https://drive.google.com/file/d/1xnYo_aDMTxzTFMAc1K6iOSUE5s8jzCtC/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Actarina Georgianti.pdf", "url": "https://drive.google.com/file/d/1farFWvbJnRHgm_UPYNwyOmGHWWi_DWHr/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Tri Wibowo.pdf", "url": "https://drive.google.com/file/d/1Js2QuWkhm_qaAzrIbqupwvuSkaISe46T/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Syafa.pdf", "url": "https://drive.google.com/file/d/1EM-hxI-ZiHUHQD1bbdOgCD5UMAYR--co/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "PDF", "status": "SIGNED", "name": "SIGNED--PKP--Yustika.pdf", "url": "https://drive.google.com/file/d/13noGraA0mCUXfvQne2-kJ1PqmXYv9sOd/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "DOCX", "status": "Arsip Lama", "name": "2. PKP - Ujang Sumarna.docx", "url": "https://drive.google.com/file/d/1gQkDdLcrBA7S6DNhYUtsyLCmhGja9eAY/view?usp=drivesdk"}, {"cat": "PKP", "fmt": "Google Docs", "status": "Template", "name": "0. TEMPLATE - Perjanjian Kerja Percobaan", "url": "https://docs.google.com/document/d/1mMXZiAtCedQO5ydmm2jTccsuprS_lYTwumkY_fTcKmw/edit?usp=drivesdk&ouid=109196323709797813083"}];
+  window._ltiAkadState = { cat: 'ALL', status: 'ALL', q: '' };
+  window.LTI_RIIL_KONTRAK_SNAPSHOT_ = [{"no": 1, "nama": "ABDUROCHMAN", "panggilan": "MAMAN", "jabatan": "SEKRETARIS", "divisi": "YYS", "tgl_gabung": "2018-07-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Abdurrohman.docx", "akad_url": "https://drive.google.com/file/d/1RGOWdKV8BNk4BhAdVboj2g7oBUnJTYX4/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 2, "nama": "AGHISTNA PUTRI DINA ARDIYANTO", "panggilan": "AGIS", "jabatan": "CRM", "divisi": "LTI CARE", "tgl_gabung": "2026-09-21", "status_sheet": "PKWTT", "akad_cat": "PKP", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "100/KPK-HR.LTI/IX/2026--SIGNED--PKP--Aghistna.pdf", "akad_url": "https://drive.google.com/file/d/1uCpooAVtdAcaUNZHOXQsXY4vGUJmjdy4/view?usp=drivesdk", "mismatch": "Sheet PKWTT, tapi file akad terbaru di Drive masih PKP.", "is_mismatch": true}, {"no": 3, "nama": "AJENG NURHALIZA", "panggilan": "AJENG", "jabatan": "ADMIN PELAYANAN", "divisi": "LTI QURAN", "tgl_gabung": "2026-07-07", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "105/KPK-HR.LTI/X/2026--SIGNED--PKT--Ajeng.pdf", "akad_url": "https://drive.google.com/file/d/1KU_rBVblnBG9cJO-apUPE2xgQ3PEHRzY/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 4, "nama": "AYU WULANDARI", "panggilan": "AYU", "jabatan": "ADMIN KEUANGAN", "divisi": "LTI QURAN", "tgl_gabung": "2023-12-01", "status_sheet": "PKWTT", "akad_cat": "PKP", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "SIGNED--PKP--Ayu Wulandari.pdf", "akad_url": "https://drive.google.com/file/d/1bRBwt_SA7AJy4pFmb7jn8sTf70ws8Qk4/view?usp=drivesdk", "mismatch": "Sheet PKWTT, tapi file akad terbaru di Drive masih PKP.", "is_mismatch": true}, {"no": 5, "nama": "BARKAH TRISTAN", "panggilan": "TRISTAN", "jabatan": "STAFF", "divisi": "LTI QURAN", "tgl_gabung": "2026-08-03", "status_sheet": "PKWT", "akad_cat": "BELUM", "akad_status": "", "akad_fmt": "", "akad_name": "", "akad_url": "", "mismatch": "Belum ditemukan file akad di folder Pengangkatan Karyawan.", "is_mismatch": false}, {"no": 6, "nama": "BENAZIR DESYTTA RAKHMANIAH", "panggilan": "BEN", "jabatan": "BENDAHARA & HRD YAYASAN", "divisi": "YYS", "tgl_gabung": "2021-12-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Benazir Desytta Rakhmaniah.docx", "akad_url": "https://drive.google.com/file/d/1p6itGM18FYm84qltjDUL5cj4nKRda2Lm/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 7, "nama": "LILIS ANDRIANI", "panggilan": "LILIS", "jabatan": "STAFF", "divisi": "YYS", "tgl_gabung": "2023-12-01", "status_sheet": "PKWTT", "akad_cat": "PKP", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "SIGNED--PKP--Lilis Andriani.pdf", "akad_url": "https://drive.google.com/file/d/1J2RP8D_YrG5GoUWbNQhCscsSaRcxrqJF/view?usp=drivesdk", "mismatch": "Sheet PKWTT, tapi file akad terbaru di Drive masih PKP.", "is_mismatch": true}, {"no": 8, "nama": "MAGHFIRA SALEKHA YASMIN", "panggilan": "IYAS", "jabatan": "ADMIN", "divisi": "LTI CARE", "tgl_gabung": "2022-09-01", "status_sheet": "PKWTT", "akad_cat": "BELUM", "akad_status": "", "akad_fmt": "", "akad_name": "", "akad_url": "", "mismatch": "Belum ditemukan file akad di folder Pengangkatan Karyawan.", "is_mismatch": false}, {"no": 9, "nama": "MUKHLIS RIDWANULLOH", "panggilan": "RIDWAN", "jabatan": "KEPALA DIVISI", "divisi": "LTI CARE", "tgl_gabung": "2021-06-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Mukhlis Ridwanulloh.docx", "akad_url": "https://drive.google.com/file/d/1cV8rjzO5EasQl_Md6NJMhDAh5nf5iwmy/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 10, "nama": "MUTIARA ANDINI DERMAWAN", "panggilan": "Muti", "jabatan": "CRM", "divisi": "LTI CARE", "tgl_gabung": "2026-01-19", "status_sheet": "PKWT", "akad_cat": "PKT", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "SIGNED--PKT--Mutiara Andini.pdf", "akad_url": "https://drive.google.com/file/d/1fHPP26qM787Fw_Uvj7YOy8LJvGCvvX0P/view?usp=drivesdk", "mismatch": "Sheet PKWT, tapi di Drive sudah PKT Signed — perbarui kolom Sheet ke PKWTT.", "is_mismatch": true}, {"no": 11, "nama": "NAJMI BADRUSSALAM AHMAD", "panggilan": "NAJMI", "jabatan": "STAF", "divisi": "LTI CARE", "tgl_gabung": "2025-07-22", "status_sheet": "PKWT", "akad_cat": "PKT", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "095/KPK-HR.LTI/VII/2026--SIGNED--PKT --Najmi.pdf", "akad_url": "https://drive.google.com/file/d/1LOXPnVRpQVmCA-ctkusdszjf_UNH_brA/view?usp=drivesdk", "mismatch": "Sheet PKWT, tapi di Drive sudah PKT Signed — perbarui kolom Sheet ke PKWTT.", "is_mismatch": true}, {"no": 12, "nama": "NATHAN MELANTRA SUTRA", "panggilan": "NATHAN", "jabatan": "STAFF", "divisi": "HRD", "tgl_gabung": "2026-08-03", "status_sheet": "PKWTT", "akad_cat": "BELUM", "akad_status": "", "akad_fmt": "", "akad_name": "", "akad_url": "", "mismatch": "Belum ditemukan file akad di folder Pengangkatan Karyawan.", "is_mismatch": false}, {"no": 13, "nama": "RADIAN SYAHPUTRA", "panggilan": "RADIAN", "jabatan": "KEPALA DIVISI", "divisi": "LTI QURAN", "tgl_gabung": "2020-10-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Radian Syahputra.docx", "akad_url": "https://drive.google.com/file/d/1CadiW1W_uaxMSiNlPh6pDI0-1B0wmZSD/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 14, "nama": "ROMANSA BAKTI", "panggilan": "ROMAN", "jabatan": "KEPALA DIVISI", "divisi": "LTI MEDIA", "tgl_gabung": "2020-12-20", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Romansa Bakti.docx", "akad_url": "https://drive.google.com/file/d/1kNSTd5dOOFaCBuX-eUae5uD38P9TpBoy/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 15, "nama": "SINTA APRILIA PRATIWI", "panggilan": "SINTA", "jabatan": "ADMIN CLOSING", "divisi": "LTI QURAN", "tgl_gabung": "2022-04-03", "status_sheet": "PKWTT", "akad_cat": "BELUM", "akad_status": "", "akad_fmt": "", "akad_name": "", "akad_url": "", "mismatch": "Belum ditemukan file akad di folder Pengangkatan Karyawan.", "is_mismatch": false}, {"no": 16, "nama": "SUKIMAN FIRDAUS", "panggilan": "IMAN", "jabatan": "PENGAWAS", "divisi": "YYS", "tgl_gabung": "2015-01-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Sukiman Firdaus.docx", "akad_url": "https://drive.google.com/file/d/12kTOlv7GBnRPrO_0hxcQiLvVPAAX-Epv/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 17, "nama": "SUSAN SUSANTI", "panggilan": "SUSAN", "jabatan": "CRM", "divisi": "LTI CARE", "tgl_gabung": "2026-10-01", "status_sheet": "PKWTT", "akad_cat": "PKP", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "101/KPK-HR.LTI/IX/2026--SIGNED--PKP--Susan.pdf", "akad_url": "https://drive.google.com/file/d/1v71PaA2xkthEcBruFIEau8nJqsETLQaQ/view?usp=drivesdk", "mismatch": "Sheet PKWTT, tapi file akad terbaru di Drive masih PKP.", "is_mismatch": true}, {"no": 18, "nama": "TEDY RISWANDI", "panggilan": "TEDY", "jabatan": "STAF", "divisi": "LTI QURAN", "tgl_gabung": "2025-07-22", "status_sheet": "PKWT", "akad_cat": "PKT", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "091/KPK-HR.LTI/VII/2026--SIGNED--PKT--Tedy.pdf", "akad_url": "https://drive.google.com/file/d/1yzWhtekadPLsKamvsiaPBe_wDwA_Y74l/view?usp=drivesdk", "mismatch": "Sheet PKWT, tapi di Drive sudah PKT Signed — perbarui kolom Sheet ke PKWTT.", "is_mismatch": true}, {"no": 19, "nama": "UUS GENIUS USMAN", "panggilan": "ABU FIKRI", "jabatan": "KETUA YAYASAN", "divisi": "YYS", "tgl_gabung": "2018-07-01", "status_sheet": "PKWTT", "akad_cat": "BELUM", "akad_status": "", "akad_fmt": "", "akad_name": "", "akad_url": "", "mismatch": "Pengurus / Ketua Yayasan — tidak wajib akad staf.", "is_mismatch": false}, {"no": 20, "nama": "UUS GUNAWAN", "panggilan": "UUS", "jabatan": "STAF RUMAH TANGGA", "divisi": "YYS", "tgl_gabung": "2014-12-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Uus Gunawan.docx", "akad_url": "https://drive.google.com/file/d/1W5lnXxyH87CgcBCs0q33uWl3yvBL4yE6/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 21, "nama": "WARSA", "panggilan": "WARSA", "jabatan": "STAFF KEAMANAN", "divisi": "YYS", "tgl_gabung": "", "status_sheet": "PKWT", "akad_cat": "PKT", "akad_status": "Aktif/Draf", "akad_fmt": "Google Docs", "akad_name": "PKT - Warsa", "akad_url": "https://docs.google.com/document/d/14xZvb051umuk9jtVi1onw_1UWhi8GE5rCFScq8Qu4So/edit?usp=drivesdk&ouid=109196323709797813083", "mismatch": "Sheet PKWT, ada draf PKT (dan PKP Signed sebelumnya) di Drive.", "is_mismatch": true}, {"no": 22, "nama": "YUSUF SATRIA GUMATI", "panggilan": "YUSUF", "jabatan": "STAFF", "divisi": "LTI MEDIA", "tgl_gabung": "2026-07-02", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "SIGNED", "akad_fmt": "PDF", "akad_name": "106/KPK-HR.LTI/X/2026--SIGNED--PKT--Yusuf.pdf", "akad_url": "https://drive.google.com/file/d/1TFMT1DFTPiDi6FKCFQxxOzTqDpgKLp_X/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}, {"no": 23, "nama": "ZAENAL ARRAHMAN", "panggilan": "ZAE", "jabatan": "STAF", "divisi": "LTI CARE", "tgl_gabung": "2023-01-09", "status_sheet": "PKWTT", "akad_cat": "BELUM", "akad_status": "", "akad_fmt": "", "akad_name": "", "akad_url": "", "mismatch": "Belum ditemukan file akad di folder Pengangkatan Karyawan.", "is_mismatch": false}, {"no": 24, "nama": "ZHOFARINA HIBATILLAH", "panggilan": "ZHO/ZHOFA", "jabatan": "STAF KEUANGAN YAYASAN", "divisi": "YYS", "tgl_gabung": "2020-09-01", "status_sheet": "PKWTT", "akad_cat": "PKT", "akad_status": "Arsip Lama", "akad_fmt": "DOCX", "akad_name": "PKT - Zhofarina Hibatillah.docx", "akad_url": "https://drive.google.com/file/d/159E6bdzTqRHTyjBXLPwy2Y1xFHcjDcmO/view?usp=drivesdk", "mismatch": "", "is_mismatch": false}];
+window._ltiRiilState = window._ltiRiilState || { filter: 'ALL', q: '' };
+
+window.renderLtiRiilKontrakSection_ = function() {
+  var rows = window.LTI_RIIL_KONTRAK_SNAPSHOT_ || [];
+  var st = window._ltiRiilState || { filter: 'ALL', q: '' };
+  var ql = String(st.q || '').toLowerCase().trim();
+  var cnt = function(fn) { return rows.filter(fn).length; };
+  var nTotal = rows.length;
+  var nSheetPkwtt = cnt(function(x) { return x.status_sheet === 'PKWTT'; });
+  var nSheetPkwt  = cnt(function(x) { return x.status_sheet === 'PKWT'; });
+  var nPkt   = cnt(function(x) { return x.akad_cat === 'PKT'; });
+  var nPkk   = cnt(function(x) { return x.akad_cat === 'PKK'; });
+  var nPkp   = cnt(function(x) { return x.akad_cat === 'PKP'; });
+  var nBelum = cnt(function(x) { return x.akad_cat === 'BELUM'; });
+  var nMis   = cnt(function(x) { return !!x.is_mismatch; });
+
+  var filtered = rows.filter(function(r) {
+    if (st.filter === 'PKT' && r.akad_cat !== 'PKT') return false;
+    if (st.filter === 'PKK' && r.akad_cat !== 'PKK') return false;
+    if (st.filter === 'PKP' && r.akad_cat !== 'PKP') return false;
+    if (st.filter === 'BELUM' && r.akad_cat !== 'BELUM') return false;
+    if (st.filter === 'MISMATCH' && !r.is_mismatch) return false;
+    if (st.filter === 'SHEET_PKWT' && r.status_sheet !== 'PKWT') return false;
+    if (ql) {
+      var hay = [r.nama, r.panggilan, r.divisi, r.jabatan, r.status_sheet, r.akad_cat, r.akad_name, r.mismatch].join(' ').toLowerCase();
+      if (hay.indexOf(ql) === -1) return false;
+    }
+    return true;
+  });
+
+  var pill = function(active, txt, val, tone) {
+    var base = active
+      ? (tone === 'amber' ? 'bg-amber-600 text-white border-amber-600' : 'bg-[#0f3d3e] text-white border-[#0f3d3e]')
+      : (tone === 'amber' ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50');
+    return '<button type="button" data-riil-filter="' + val + '" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition whitespace-nowrap ' + base + '">' + txt + '</button>';
+  };
+
+  var badgeSheet = function(s) {
+    if (s === 'PKWTT') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">PKWTT</span>';
+    if (s === 'PKWT')  return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">PKWT</span>';
+    return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">' + escapeHtml(s || '-') + '</span>';
+  };
+
+  var badgeDrive = function(r) {
+    if (r.akad_cat === 'PKT') {
+      var sub = r.akad_status === 'SIGNED' ? 'PDF Signed' : (r.akad_status === 'Aktif/Draf' ? 'Draf' : 'DOCX Lama');
+      return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">PKT &bull; ' + escapeHtml(sub) + '</span>';
+    }
+    if (r.akad_cat === 'PKK') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">PKK</span>';
+    if (r.akad_cat === 'PKP') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">PKP &bull; Signed</span>';
+    return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Belum Ada File</span>';
+  };
+
+  return (
+    '<div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden mb-4">' +
+      '<div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">' +
+        '<div>' +
+          '<h3 class="text-sm font-bold text-slate-800">Data Pegawai Riil Aktif Berdasarkan Status Kontrak</h3>' +
+          '<p class="text-[11px] text-slate-500"><strong>' + nTotal + ' staf aktif</strong> dari tab <code>Data Pegawai</code> (<code>Absensi Staf LTI_102025-Current</code>, per 30 Des 2026) dicocokkan dengan 78 file akad Google Drive.</p>' +
+        '</div>' +
+        '<a href="https://docs.google.com/spreadsheets/d/1gkPdJqvbBa7mP7kbcz1MqsJrpRJ8FsGIRnGtTPAGHS0/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Buka Sheet Data Pegawai &#8599;</a>' +
+      '</div>' +
+      '<div class="p-4 space-y-3">' +
+        '<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">' +
+          '<div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50"><div class="text-[10px] uppercase tracking-wide text-slate-500 font-semibold">Pegawai Aktif</div><div class="text-lg font-bold text-slate-800">' + nTotal + '</div><div class="text-[10px] text-slate-500">Sheet: ' + nSheetPkwtt + ' PKWTT &bull; ' + nSheetPkwt + ' PKWT</div></div>' +
+          '<div class="rounded-lg border border-emerald-200 p-2.5 bg-emerald-50/60"><div class="text-[10px] uppercase tracking-wide text-emerald-700 font-semibold">Tetap (PKT Drive)</div><div class="text-lg font-bold text-emerald-800">' + nPkt + '</div><div class="text-[10px] text-emerald-700">13 final/arsip &bull; 1 draf</div></div>' +
+          '<div class="rounded-lg border border-sky-200 p-2.5 bg-sky-50/60"><div class="text-[10px] uppercase tracking-wide text-sky-700 font-semibold">Kontrak (PKK Drive)</div><div class="text-lg font-bold text-sky-800">' + nPkk + '</div><div class="text-[10px] text-sky-700">Aktif (2 arsip lama)</div></div>' +
+          '<div class="rounded-lg border border-indigo-200 p-2.5 bg-indigo-50/60"><div class="text-[10px] uppercase tracking-wide text-indigo-700 font-semibold">Percobaan (PKP Drive)</div><div class="text-lg font-bold text-indigo-800">' + nPkp + '</div><div class="text-[10px] text-indigo-700">Semua PDF Signed</div></div>' +
+          '<div class="rounded-lg border border-rose-200 p-2.5 bg-rose-50/60"><div class="text-[10px] uppercase tracking-wide text-rose-700 font-semibold">Belum Ada File</div><div class="text-lg font-bold text-rose-800">' + nBelum + '</div><div class="text-[10px] text-rose-700">Termasuk Ketua YYS</div></div>' +
+          '<div class="rounded-lg border border-amber-200 p-2.5 bg-amber-50/70"><div class="text-[10px] uppercase tracking-wide text-amber-800 font-semibold">Beda Sheet vs Drive</div><div class="text-lg font-bold text-amber-900">' + nMis + '</div><div class="text-[10px] text-amber-800">Perlu sinkron status</div></div>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            pill(st.filter === 'ALL', 'Semua (' + nTotal + ')', 'ALL') +
+            pill(st.filter === 'PKT', 'PKT Drive (' + nPkt + ')', 'PKT') +
+            pill(st.filter === 'PKK', 'PKK Drive (' + nPkk + ')', 'PKK') +
+            pill(st.filter === 'PKP', 'PKP Drive (' + nPkp + ')', 'PKP') +
+            pill(st.filter === 'BELUM', 'Belum Ada Akad (' + nBelum + ')', 'BELUM') +
+            pill(st.filter === 'SHEET_PKWT', 'PKWT di Sheet (' + nSheetPkwt + ')', 'SHEET_PKWT') +
+            pill(st.filter === 'MISMATCH', 'Beda Status (' + nMis + ')', 'MISMATCH', 'amber') +
+          '</div>' +
+          '<input id="riilSearchInput" type="text" value="' + escapeHtml(st.q || '') + '" placeholder="Cari nama / divisi..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-full sm:w-52" />' +
+        '</div>' +
+        '<div class="overflow-x-auto max-h-96 rounded-lg border border-slate-200">' +
+          '<table class="w-full text-xs text-left">' +
+            '<thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">' +
+              '<tr><th class="px-3 py-2 w-9">No</th><th class="px-3 py-2">Pegawai</th><th class="px-3 py-2">Divisi / Jabatan</th><th class="px-3 py-2">Sheet</th><th class="px-3 py-2">Akad di Drive</th><th class="px-3 py-2">Catatan / Link</th></tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-slate-100">' +
+              (filtered.map(function(r, idx) {
+                var rowBg = r.is_mismatch ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50';
+                var noteHtml = r.mismatch
+                  ? '<div class="text-[11px] ' + (r.is_mismatch ? 'text-amber-800 font-medium' : 'text-slate-500') + '">' + escapeHtml(r.mismatch) + '</div>'
+                  : '';
+                var linkHtml = r.akad_url
+                  ? '<a href="' + escapeHtml(r.akad_url) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 mt-0.5 text-[11px] font-semibold text-teal-700 hover:underline break-all">' + escapeHtml(r.akad_name) + ' &#8599;</a>'
+                  : '<span class="text-[11px] text-slate-400">&mdash;</span>';
+                return '<tr class="' + rowBg + '">' +
+                  '<td class="px-3 py-2 text-slate-500 align-top">' + (idx + 1) + '</td>' +
+                  '<td class="px-3 py-2 align-top"><div class="font-semibold text-slate-800">' + escapeHtml(r.nama) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(r.panggilan || '') + (r.tgl_gabung ? ' &bull; Gabung ' + escapeHtml(r.tgl_gabung) : '') + '</div></td>' +
+                  '<td class="px-3 py-2 align-top"><div class="font-medium text-slate-700">' + escapeHtml(r.divisi || '-') + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(r.jabatan || '-') + '</div></td>' +
+                  '<td class="px-3 py-2 whitespace-nowrap align-top">' + badgeSheet(r.status_sheet) + '</td>' +
+                  '<td class="px-3 py-2 whitespace-nowrap align-top">' + badgeDrive(r) + '</td>' +
+                  '<td class="px-3 py-2 align-top">' + noteHtml + linkHtml + '</td>' +
+                '</tr>';
+              }).join('') || '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada pegawai yang cocok dengan filter.</td></tr>') +
+            '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>' +
+    '</div>'
+  );
+};
+
+window.renderLtiAkadPegawaiPanel_ = function() {
+    var box = document.getElementById('ltiAkadPegawaiPanel');
+    if (!box) return;
+    var st = window._ltiAkadState || { cat: 'ALL', status: 'ALL', q: '' };
+    var all = window.LTI_AKAD_FILES_ || [];
+    var catLabel = { PKT: 'PKT (Tetap)', PKT_LAMA: 'Pegawai Lama', PKK: 'PKK (Kontrak)', PKP: 'PKP (Percobaan)' };
+    var ql = String(st.q || '').toLowerCase().trim();
+    var filtered = all.filter(function(f) {
+      if (st.cat !== 'ALL' && f.cat !== st.cat) return false;
+      if (st.status !== 'ALL' && f.status !== st.status) return false;
+      if (ql && String(f.name || '').toLowerCase().indexOf(ql) === -1 && String(catLabel[f.cat] || '').toLowerCase().indexOf(ql) === -1) return false;
+      return true;
+    });
+    var cntCat = function(c) { return all.filter(function(x) { return c === 'ALL' ? true : x.cat === c; }).length; };
+    var cntSt  = function(s) { return all.filter(function(x) { return s === 'ALL' ? true : x.status === s; }).length; };
+    var fmtBadge = function(fmt) {
+      if (fmt === 'PDF') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">PDF</span>';
+      if (fmt === 'Google Docs') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Docs</span>';
+      return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">DOCX</span>';
+    };
+    var stBadge = function(s) {
+      if (s === 'SIGNED') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">PDF Signed</span>';
+      if (s === 'Template') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Template</span>';
+      if (s === 'Aktif/Draf') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">Aktif / Draf</span>';
+      return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Arsip Lama</span>';
+    };
+    var pill = function(active, txt, attrs) {
+      return '<button type="button" ' + attrs + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition whitespace-nowrap ' +
+        (active ? 'bg-[#0f3d3e] text-white border-[#0f3d3e]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">' + txt + '</button>';
+    };
+
+    box.innerHTML =
+      (typeof window.renderLtiRiilKontrakSection_ === 'function' ? window.renderLtiRiilKontrakSection_() : '') +
+      '<div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">' +
+        '<div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">' +
+          '<div>' +
+            '<h3 class="text-sm font-bold text-slate-800">Rincian Jenis Surat Pengangkatan Karyawan LTI</h3>' +
+            '<p class="text-[11px] text-slate-500">3 jenis akad (PKT, PKK, PKP) &bull; 5 format template + 3 Template Usulan &bull; <strong>78 file</strong> terhubung ke Google Drive</p>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            '<a href="https://drive.google.com/drive/folders/1jQj6v-jR3snOtL0Teg9Ju8e065s2hcuM" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0f3d3e] text-white hover:opacity-90">Folder Induk &#8599;</a>' +
+            '<a href="https://drive.google.com/drive/folders/1n7e5QQmMrav_ScZziwmDuoroi40Yqpy9" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">PKT &#8599;</a>' +
+            '<a href="https://drive.google.com/drive/folders/1fnCNPRMARkLAU-U75ZbvuasbSvZoDVM2" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">PKK &#8599;</a>' +
+            '<a href="https://drive.google.com/drive/folders/1OLNbCk3WFbzmZMsA2AbVEcvWsYyeCKxE" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">PKP &#8599;</a>' +
+            '<a href="https://drive.google.com/drive/folders/1pgS4SepoysrOfJx3zLdzE_BvnUc5niYa" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100">Arsip PDF Otomatis &#8599;</a>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="p-4 space-y-4">' +
+          '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">' +
+            '<div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50"><div class="text-[11px] text-slate-500">PKT (Tetap)</div><div class="text-lg font-bold text-slate-800">32 <span class="text-[11px] font-medium text-slate-500">+ 5 lama</span></div></div>' +
+            '<div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50"><div class="text-[11px] text-slate-500">PKK (Kontrak)</div><div class="text-lg font-bold text-slate-800">5 <span class="text-[11px] font-medium text-slate-500">file</span></div></div>' +
+            '<div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50"><div class="text-[11px] text-slate-500">PKP (Percobaan)</div><div class="text-lg font-bold text-slate-800">36 <span class="text-[11px] font-medium text-slate-500">&bull; 2 versi</span></div></div>' +
+            '<div class="rounded-lg border border-emerald-200 p-2.5 bg-emerald-50/70"><div class="text-[11px] text-emerald-700">Total PDF Signed</div><div class="text-lg font-bold text-emerald-800">34 <span class="text-[11px] font-medium text-emerald-700">siap arsip</span></div></div>' +
+          '</div>' +
+
+          '<div class="overflow-x-auto rounded-lg border border-slate-200">' +
+            '<table class="w-full text-xs text-left">' +
+              '<thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">' +
+                '<tr><th class="px-3 py-2">Template / Format</th><th class="px-3 py-2 text-center">Pasal</th><th class="px-3 py-2">Ringkasan Utama</th><th class="px-3 py-2 text-right">Tautan</th></tr>' +
+              '</thead>' +
+              '<tbody class="divide-y divide-slate-100">' +
+                '<tr><td class="px-3 py-2 font-semibold">PKT — Karyawan Tetap</td><td class="px-3 py-2 text-center">10</td><td class="px-3 py-2 text-slate-600">Waktu tidak tertentu, klausa gaji darurat tgl 10, resign H-30, cuti &amp; musyawarah syariah.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1tTOAjSB8V25OfgB3T0Tv2Sb6m75iWLQlel-HoTmlyWo/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener" class="text-teal-700 hover:underline font-semibold">Buka Template &#8599;</a></td></tr>' +
+                '<tr class="bg-emerald-50/30"><td class="px-3 py-2 font-semibold">PKT Khusus / CRM (14 Pasal)<div class="text-[10px] font-normal text-slate-500">Contoh: PKT - Mutiara Andini</div></td><td class="px-3 py-2 text-center font-bold text-emerald-800">14</td><td class="px-3 py-2 text-slate-600">Masa 1 thn (3 bln percobaan), ruang lingkup CRM, jam kerja, tunjangan/lembur/bonus 2%, evaluasi 4 indikator, etika &amp; larangan rekening pribadi.</td><td class="px-3 py-2 text-right whitespace-nowrap space-x-2"><a href="https://docs.google.com/document/d/1ClyzE09MRfeu0wZ4yrZ8cTFVwBHReZvh1kyjOzpmR6s/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener" class="text-teal-700 hover:underline font-semibold">Docs &#8599;</a><a href="https://drive.google.com/file/d/1fHPP26qM787Fw_Uvj7YOy8LJvGCvvX0P/view?usp=drivesdk" target="_blank" rel="noopener" class="text-rose-700 hover:underline font-semibold">PDF &#8599;</a></td></tr>' +
+                '<tr><td class="px-3 py-2 font-semibold">PKK — Karyawan Kontrak</td><td class="px-3 py-2 text-center">3</td><td class="px-3 py-2 text-slate-600">Berbatas waktu, WFH/WFO, target &amp; evaluasi bulanan, bayar tgl 1&ndash;2.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1WdfcyTLT7dDrGhDl2GfGbh7vYxSEAqKm1wnZbEjBMdk/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener" class="text-teal-700 hover:underline font-semibold">Buka Template &#8599;</a></td></tr>' +
+                '<tr><td class="px-3 py-2 font-semibold">PKP Ver.2 — Percobaan (Baru)</td><td class="px-3 py-2 text-center">3</td><td class="px-3 py-2 text-slate-600">Pokok + bonus target + simulasi &amp; insentif ELBIZ, pemutusan tanpa kompensasi.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1wqdiBtHybhrKYQjvCqfzh2hn0VbpCudpKJn9z3VgHj4/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener" class="text-teal-700 hover:underline font-semibold">Buka Template &#8599;</a></td></tr>' +
+                '<tr><td class="px-3 py-2 font-semibold">PKP Ver.1 — Percobaan (Lama)</td><td class="px-3 py-2 text-center">8</td><td class="px-3 py-2 text-slate-600">Gaji bertahap bln 1&ndash;3, 7 larangan, SP1&ndash;SP3, penalti resign, rangkap 2 bermeterai.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1mMXZiAtCedQO5ydmm2jTccsuprS_lYTwumkY_fTcKmw/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener" class="text-teal-700 hover:underline font-semibold">Buka Template &#8599;</a></td></tr>' +
+                '<tr class="bg-slate-100/90"><td colspan="4" class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#0f3d3e]">Template Usulan (Rekomendasi Baku Yayasan LTI)</td></tr>' +
+                '<tr class="bg-teal-50/35"><td class="px-3 py-2 font-semibold text-[#0f3d3e]">Usulan PKT — Karyawan Tetap (PKWTT)<div class="text-[10px] font-normal text-slate-500">Gabungan PKT 10 Pasal &amp; 14 Pasal (rapih)</div></td><td class="px-3 py-2 text-center font-bold text-[#0f3d3e]">12</td><td class="px-3 py-2 text-slate-700">1) Lingkup; 2) Masa tidak tertentu; 3) Jabatan &amp; Job Desc; 4) Jam kerja WFO/WFH; 5) Upah/tunjangan/lembur &amp; darurat tgl 10; 6) Evaluasi &amp; bonus; 7) Kewajiban Pihak 1; 8) Kewajiban Pihak 2 &amp; kerahasiaan; 9) Hak &amp; cuti (1 thn); 10) Etika Islami &amp; larangan rekening pribadi; 11) Resign H-30 &amp; cidera janji; 12) Penutup &amp; musyawarah syariah.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1ReCLC0RUpPQYHBvnaDB0FAayoNmnu4a-c9dwL8VVldo/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition">Buka Usulan &#8599;</a></td></tr>' +
+                '<tr class="bg-sky-50/35"><td class="px-3 py-2 font-semibold text-sky-900">Usulan PKK — Karyawan Kontrak (PKWT)<div class="text-[10px] font-normal text-slate-500">Penguatan dari PKK 3 Pasal</div></td><td class="px-3 py-2 text-center font-bold text-sky-900">10</td><td class="px-3 py-2 text-slate-700">1) Lingkup PKWT; 2) Jangka waktu &amp; perpanjangan tertulis; 3) Tugas &amp; pola WFO/WFH; 4) Upah/insentif target &amp; jadwal bayar; 5) Evaluasi KPI bulanan; 6) Kewajiban &amp; kerahasiaan data; 7) Hak para pihak; 8) Etika &amp; larangan rekening pribadi; 9) Pengakhiran dini/resign &amp; cidera janji; 10) Penutup &amp; musyawarah syariah.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1kPIGFUwji5JL1TJFAnJq0ketnIJeEQb3GNXK2-MhYxk/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">Buka Usulan &#8599;</a></td></tr>' +
+                '<tr class="bg-indigo-50/35"><td class="px-3 py-2 font-semibold text-indigo-900">Usulan PKP — Karyawan Percobaan<div class="text-[10px] font-normal text-slate-500">Gabungan PKP Ver.1 &amp; Ver.2</div></td><td class="px-3 py-2 text-center font-bold text-indigo-900">8</td><td class="px-3 py-2 text-slate-700">1) Tujuan masa percobaan; 2) Durasi maks. 3 bln &amp; keputusan pengangkatan; 3) Tugas &amp; jadwal kerja; 4) Upah proporsional &amp; insentif target; 5) Indikator evaluasi bulanan; 6) Tata tertib, kerahasiaan &amp; SP1&ndash;SP3; 7) Pemutusan dini &amp; pengembalian inventaris; 8) Penutup &amp; musyawarah syariah.</td><td class="px-3 py-2 text-right whitespace-nowrap"><a href="https://docs.google.com/document/d/1gjmIyoTdQCtNZjJDuP7PwCqqURexZN-58XzwJxS_wng/edit?usp=drivesdk&ouid=109196323709797813083" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">Buka Usulan &#8599;</a></td></tr>' +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              pill(st.cat === 'ALL', 'Semua (' + cntCat('ALL') + ')', 'data-akad-cat="ALL"') +
+              pill(st.cat === 'PKT', 'PKT (' + cntCat('PKT') + ')', 'data-akad-cat="PKT"') +
+              pill(st.cat === 'PKT_LAMA', 'Pegawai Lama (' + cntCat('PKT_LAMA') + ')', 'data-akad-cat="PKT_LAMA"') +
+              pill(st.cat === 'PKK', 'PKK (' + cntCat('PKK') + ')', 'data-akad-cat="PKK"') +
+              pill(st.cat === 'PKP', 'PKP (' + cntCat('PKP') + ')', 'data-akad-cat="PKP"') +
+            '</div>' +
+            '<input id="akadSearchInput" type="text" value="' + escapeHtml(st.q || '') + '" placeholder="Cari nama file / staf..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-full sm:w-56" />' +
+          '</div>' +
+
+          '<div class="flex flex-wrap gap-1.5">' +
+            pill(st.status === 'ALL', 'Semua Status', 'data-akad-st="ALL"') +
+            pill(st.status === 'Template', 'Template (' + cntSt('Template') + ')', 'data-akad-st="Template"') +
+            pill(st.status === 'Aktif/Draf', 'Aktif/Draf (' + cntSt('Aktif/Draf') + ')', 'data-akad-st="Aktif/Draf"') +
+            pill(st.status === 'Arsip Lama', 'Arsip Lama (' + cntSt('Arsip Lama') + ')', 'data-akad-st="Arsip Lama"') +
+            pill(st.status === 'SIGNED', 'PDF Signed (' + cntSt('SIGNED') + ')', 'data-akad-st="SIGNED"') +
+          '</div>' +
+
+          '<div class="overflow-x-auto max-h-96 rounded-lg border border-slate-200">' +
+            '<table class="w-full text-xs text-left">' +
+              '<thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">' +
+                '<tr><th class="px-3 py-2 w-10">No</th><th class="px-3 py-2">Jenis</th><th class="px-3 py-2">Format</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Nama File</th><th class="px-3 py-2 text-right">Drive</th></tr>' +
+              '</thead>' +
+              '<tbody class="divide-y divide-slate-100">' +
+                (filtered.map(function(f, idx) {
+                  return '<tr class="hover:bg-slate-50">' +
+                    '<td class="px-3 py-2 text-slate-500">' + (idx + 1) + '</td>' +
+                    '<td class="px-3 py-2 whitespace-nowrap font-medium text-slate-700">' + escapeHtml(catLabel[f.cat] || f.cat) + '</td>' +
+                    '<td class="px-3 py-2 whitespace-nowrap">' + fmtBadge(f.fmt) + '</td>' +
+                    '<td class="px-3 py-2 whitespace-nowrap">' + stBadge(f.status) + '</td>' +
+                    '<td class="px-3 py-2 text-slate-800 break-words">' + escapeHtml(f.name) + '</td>' +
+                    '<td class="px-3 py-2 text-right whitespace-nowrap"><a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold text-[11px]">Buka &#8599;</a></td>' +
+                  '</tr>';
+                }).join('') || '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada file yang cocok dengan filter.</td></tr>') +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    box.querySelectorAll('[data-riil-filter]').forEach(function(b) {
+      b.onclick = function() { window._ltiRiilState.filter = b.getAttribute('data-riil-filter'); window.renderLtiAkadPegawaiPanel_(); };
+    });
+    var rinp = document.getElementById('riilSearchInput');
+    if (rinp) {
+      rinp.addEventListener('input', function(e) {
+        window._ltiRiilState.q = e.target.value;
+        var pos = rinp.selectionStart || 0;
+        window.renderLtiAkadPegawaiPanel_();
+        var rinp2 = document.getElementById('riilSearchInput');
+        if (rinp2) { rinp2.focus(); try { rinp2.setSelectionRange(pos, pos); } catch (_e) {} }
+      });
+    }
+    box.querySelectorAll('[data-akad-cat]').forEach(function(b) {
+      b.onclick = function() { window._ltiAkadState.cat = b.getAttribute('data-akad-cat'); window.renderLtiAkadPegawaiPanel_(); };
+    });
+    box.querySelectorAll('[data-akad-st]').forEach(function(b) {
+      b.onclick = function() { window._ltiAkadState.status = b.getAttribute('data-akad-st'); window.renderLtiAkadPegawaiPanel_(); };
+    });
+    var inp = document.getElementById('akadSearchInput');
+    if (inp) {
+      inp.addEventListener('input', function(e) {
+        window._ltiAkadState.q = e.target.value;
+        var pos = inp.selectionStart || 0;
+        window.renderLtiAkadPegawaiPanel_();
+        var inp2 = document.getElementById('akadSearchInput');
+        if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_e) {} }
+      });
+    }
+  };
+
  function renderPegawai(el) {
+ const subTab = state.pegawaiSubTab === 'kontrak' ? 'kontrak' : 'biodata';
  const q = state.searchPegawai.toLowerCase();
  const list = RAW_DATA.pegawai.filter(p => !q || p.nama.toLowerCase().includes(q) || p.panggilan.toLowerCase().includes(q));
  const ikhwan = RAW_DATA.pegawai.filter(p => p.gender === 'L').length;
  const akhwat = RAW_DATA.pegawai.filter(p => p.gender === 'P').length;
+ const totalAkad = Array.isArray(window.LTI_AKAD_FILES_) ? window.LTI_AKAD_FILES_.length : 78;
 
- el.innerHTML = `
+ const tabHeaderHtml = `
+ <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm p-1.5 mb-4 flex flex-wrap gap-1.5">
+ <button type="button" id="pegSubTabBiodata" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${subTab === 'biodata' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+ <span>Data Pegawai</span>
+ <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'biodata' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${RAW_DATA.pegawai.length}</span>
+ </button>
+ <button type="button" id="pegSubTabKontrak" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${subTab === 'kontrak' ? 'bg-[#0f3d3e] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+ <span>Rincian Kontrak</span>
+ <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'kontrak' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${totalAkad}</span>
+ </button>
+ </div>
+ `;
+
+ if (subTab === 'kontrak') {
+ el.innerHTML = tabHeaderHtml + `<div id="ltiAkadPegawaiPanel"></div>`;
+ if (typeof window.renderLtiAkadPegawaiPanel_ === 'function') {
+  window.renderLtiAkadPegawaiPanel_();
+ }
+ } else {
+ el.innerHTML = tabHeaderHtml + `
  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
  <div class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm">
  <h3 class="text-sm font-semibold text-slate-800 mb-3">Komposisi Gender (${RAW_DATA.pegawai.length} Staf)</h3>
@@ -8573,15 +8860,23 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  </div>
  </div>
  `;
- document.getElementById('pegawaiSearchInput').addEventListener('input', e => { state.searchPegawai = e.target.value; renderWithFocus('pegawaiSearchInput'); });
- state.charts.push(new Chart(document.getElementById('chartGender'), {
- type: 'doughnut',
- data: {
- labels: RAW_DATA.pegawai.length ? [`Ikhwan (L): ${ikhwan}`, `Akhwat (P): ${akhwat}`] : ['Belum ada data'],
- datasets: [{ data: RAW_DATA.pegawai.length ? [ikhwan, akhwat] : [1], backgroundColor: RAW_DATA.pegawai.length ? ['#0f766e', '#ec4899'] : ['#e2e8f0'] }]
- },
- options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { position: 'bottom' } } }
- }));
+ const sInp = document.getElementById('pegawaiSearchInput');
+ if (sInp) sInp.addEventListener('input', e => { state.searchPegawai = e.target.value; renderWithFocus('pegawaiSearchInput'); });
+ const cEl = document.getElementById('chartGender');
+ if (cEl) {
+  state.charts.push(new Chart(cEl, {
+  type: 'doughnut',
+  data: {
+  labels: RAW_DATA.pegawai.length ? [`Ikhwan (L): ${ikhwan}`, `Akhwat (P): ${akhwat}`] : ['Belum ada data'],
+  datasets: [{ data: RAW_DATA.pegawai.length ? [ikhwan, akhwat] : [1], backgroundColor: RAW_DATA.pegawai.length ? ['#0f766e', '#ec4899'] : ['#e2e8f0'] }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { position: 'bottom' } } }
+  }));
+ }
+ }
+
+ document.getElementById('pegSubTabBiodata')?.addEventListener('click', () => { state.pegawaiSubTab = 'biodata'; renderPegawai(el); });
+ document.getElementById('pegSubTabKontrak')?.addEventListener('click', () => { state.pegawaiSubTab = 'kontrak'; renderPegawai(el); });
  }
 
  function renderJadwal(el) {
