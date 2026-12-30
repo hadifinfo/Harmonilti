@@ -6108,10 +6108,35 @@
           signerRole: signerRoleVal,
           editedBy: pembuatVal
         };
+        // Deteksi status TTD / Paraf / Stempel langsung dari DOM aktif sebelum disimpan
+        var _liveHasTtd1 = Boolean(prevElNow.querySelector('img.se-sig-ttd, img.se-sig-paraf, img[alt*="Tanda Tangan Resmi"], img[alt*="TTD Pimpinan"], img[alt*="Paraf"]'));
+        var _liveHasStamp = Boolean(prevElNow.querySelector('img.se-sig-stamp, img[alt*="Stempel"], img[alt*="stamp"]'));
+        var _liveHasTtd2 = Boolean(prevElNow.querySelector('img.se-emp-sig-img, img[alt*="Tanda Tangan Karyawan"], img[alt*="Tanda Tangan Pihak"]'));
+        var _liveChkTtd = Boolean(document.getElementById('seChkTtd') && document.getElementById('seChkTtd').checked);
+        var _liveChkParaf = Boolean(document.getElementById('seChkParaf') && document.getElementById('seChkParaf').checked);
+        var _liveChkStamp = Boolean(document.getElementById('seChkStamp') && document.getElementById('seChkStamp').checked);
+        if (_liveChkTtd || _liveChkParaf) _liveHasTtd1 = true;
+        if (_liveChkStamp) _liveHasStamp = true;
+
         try {
           var map = readSavedEdits_();
           map[nomor] = payload;
-          localStorage.setItem(SAVED_EDIT_KEY, JSON.stringify(map));
+          try {
+            localStorage.setItem(SAVED_EDIT_KEY, JSON.stringify(map));
+          } catch (errQ1) {
+            // Jika localStorage penuh, bersihkan draf lama selain nomor aktif lalu coba simpan ulang
+            var _keepKeys = Object.keys(map).sort(function(a, b) {
+              return Number((map[b] && map[b].savedAt) || 0) - Number((map[a] && map[a].savedAt) || 0);
+            }).slice(0, 5);
+            if (_keepKeys.indexOf(nomor) === -1) _keepKeys.unshift(nomor);
+            var _trimmedMap = {};
+            _keepKeys.forEach(function(k) { if (map[k]) _trimmedMap[k] = map[k]; });
+            try {
+              localStorage.setItem(SAVED_EDIT_KEY, JSON.stringify(_trimmedMap));
+            } catch (errQ2) {
+              console.warn('localStorage save full edit tetap penuh:', errQ2);
+            }
+          }
         } catch (errLocal) {
           console.warn('localStorage save full edit gagal:', errLocal);
         }
@@ -6126,7 +6151,7 @@
             if (typeof saveRecords === 'function') saveRecords();
           }
         }
-        // Sinkronkan balik hasil edit ke baris Antrean TTD (lti_review_queue_v1)
+        // Sinkronkan metadata & status TTD/Stempel ringan ke baris Antrean TTD (tanpa menduplikasi HTML base64 raksasa)
         try {
           var _qKey = 'lti_review_queue_v1';
           var _qArr = JSON.parse(localStorage.getItem(_qKey) || '[]') || [];
@@ -6135,10 +6160,18 @@
             if (perihalVal) _qArr[_qIdx].perihal = perihalVal;
             if (pembuatVal) _qArr[_qIdx].pembuat = pembuatVal;
             if (tujuanVal) _qArr[_qIdx].pihak = tujuanVal;
-            _qArr[_qIdx].isiSuratHtml = cleanedHtml;
-            _qArr[_qIdx].isiSurat = String(prevElNow.innerText || '').trim();
+            _qArr[_qIdx].isiSuratHtml = '';
+            _qArr[_qIdx].isiSurat = String(prevElNow.innerText || '').trim().slice(0, 4000);
+            _qArr[_qIdx]._hasTtd1 = _liveHasTtd1;
+            _qArr[_qIdx]._hasStamp = _liveHasStamp;
+            _qArr[_qIdx]._hasTtd2 = _liveHasTtd2;
             _qArr[_qIdx].updatedAt = Date.now();
-            localStorage.setItem(_qKey, JSON.stringify(_qArr));
+            try {
+              localStorage.setItem(_qKey, JSON.stringify(_qArr));
+            } catch (_eQFull) {
+              var _slimArr = _qArr.map(function(x) { return Object.assign({}, x, { isiSuratHtml: '' }); });
+              localStorage.setItem(_qKey, JSON.stringify(_slimArr));
+            }
             if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
           }
         } catch (_eQSync) {}
@@ -6955,7 +6988,10 @@
   function hasRealImgSrc_(img) {
     if (!img) return false;
     var s = String(img.getAttribute('src') || '').trim();
-    return s.length > 20 && (/^data:image\//i.test(s) || /^https?:\/\//i.test(s));
+    if (s.length > 20 && (/^data:image\//i.test(s) || /^https?:\/\//i.test(s))) return true;
+    // Terima penanda gambar hasil sinkronisasi Sheet (base64 dipangkas agar muat batas 50rb karakter)
+    if (img.getAttribute('data-se-stripped-img') === '1') return true;
+    return false;
   }
   function checkSignCompleteness_(item) {
     var htmlBody = getDraftHtml_(item.nomor) || item.isiSuratHtml || '';
@@ -6964,9 +7000,9 @@
     }
     var doc = null;
     try { doc = new DOMParser().parseFromString(htmlBody, 'text/html'); } catch (_e) {}
-    var hasTtd1 = false;
-    var hasStamp = false;
-    var hasTtd2 = false;
+    var hasTtd1 = Boolean(item && item._hasTtd1);
+    var hasStamp = Boolean(item && item._hasStamp);
+    var hasTtd2 = Boolean(item && item._hasTtd2);
     var needsTtd2 = /se-emp-sig-space|Pihak\s+Kedua/i.test(htmlBody);
     if (doc) {
       var imgs = doc.querySelectorAll('img');
