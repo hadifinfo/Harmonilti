@@ -1038,6 +1038,103 @@
             </div>
             <span id="seAssetHint" class="text-[10px] font-medium text-emerald-700">Memuat aset pengesahan...</span>
           </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-[10px] font-semibold text-slate-600 mr-1">Model TTD:</span>
+            <button id="seBtnModeAuto" type="button" data-se-sign-mode="auto" class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-emerald-700 text-white border-emerald-700">
+              1. Otomatis (Online)
+            </button>
+            <button id="seBtnModeManual" type="button" data-se-sign-mode="manual" class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50">
+              2. Manual (File / Drive)
+            </button>
+            <button id="seBtnModeDraw" type="button" data-se-sign-mode="draw" class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50">
+              3. TTD Layar (Kanvas)
+            </button>
+          </div>
+          <div id="seManualAssetsBox" class="hidden p-2.5 rounded-xl bg-white border border-emerald-200/90 space-y-2">
+            <div class="text-[10.5px] text-slate-600 leading-snug">
+              Pilih sumber gambar: dari <strong>Perangkat</strong> (PNG/JPG/WEBP, maks 1,5 MB) atau <strong>Google Drive</strong> (tempel link/ID file dengan akses <em>Siapa saja yang memiliki link</em>). Kosongkan centang bila ingin TTD basah di kertas.
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <span class="text-[10.5px] font-bold text-slate-700">Paraf HRD</span>
+                    <span id="seManualStatusParaf" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <label class="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold cursor-pointer">
+                      Perangkat
+                      <input id="seFileManualParaf" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                    </label>
+                    <button id="seDriveToggleParaf" type="button" class="px-2 py-1 rounded-md bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 text-[10px] font-semibold">Drive</button>
+                    <button id="seClearManualParaf" type="button" class="hidden px-1.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-semibold">Hapus</button>
+                  </div>
+                </div>
+                <div id="seDriveRowParaf" class="hidden flex items-center gap-1.5">
+                  <input id="seDriveInputParaf" type="text" placeholder="Tempel link Google Drive atau ID file Paraf..." class="flex-1 min-w-0 px-2 py-1 text-[10.5px] rounded-md border border-slate-300 bg-white focus:ring-2 focus:ring-sky-500/30" />
+                  <button id="seDriveApplyParaf" type="button" class="px-2.5 py-1 rounded-md bg-sky-700 hover:bg-sky-800 text-white text-[10px] font-semibold">Pakai</button>
+                </div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <span class="text-[10.5px] font-bold text-slate-700">TTD Resmi</span>
+                    <span id="seManualStatusTtd" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <label class="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold cursor-pointer">
+                      Perangkat
+                      <input id="seFileManualTtd" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                    </label>
+                    <button id="seDriveToggleTtd" type="button" class="px-2 py-1 rounded-md bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 text-[10px] font-semibold">Drive</button>
+                    <button id="seClearManualTtd" type="button" class="hidden px-1.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-semibold">Hapus</button>
+                  </div>
+                </div>
+                <div id="seDriveRowTtd" class="hidden flex items-center gap-1.5">
+                  <input id="seDriveInputTtd" type="text" placeholder="Tempel link Google Drive atau ID file TTD..." class="flex-1 min-w-0 px-2 py-1 text-[10.5px] rounded-md border border-slate-300 bg-white focus:ring-2 focus:ring-sky-500/30" />
+                  <button id="seDriveApplyTtd" type="button" class="px-2.5 py-1 rounded-md bg-sky-700 hover:bg-sky-800 text-white text-[10px] font-semibold">Pakai</button>
+                </div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="min-w-0">
+                    <span class="text-[10.5px] font-bold text-slate-700">Stempel LTI</span>
+                    <span id="seManualStatusStamp" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <label class="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold cursor-pointer">
+                      Perangkat
+                      <input id="seFileManualStamp" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                    </label>
+                    <button id="seDriveToggleStamp" type="button" class="px-2 py-1 rounded-md bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 text-[10px] font-semibold">Drive</button>
+                    <button id="seClearManualStamp" type="button" class="hidden px-1.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-semibold">Hapus</button>
+                  </div>
+                </div>
+                <div id="seDriveRowStamp" class="hidden flex items-center gap-1.5">
+                  <input id="seDriveInputStamp" type="text" placeholder="Tempel link Google Drive atau ID file Stempel..." class="flex-1 min-w-0 px-2 py-1 text-[10.5px] rounded-md border border-slate-300 bg-white focus:ring-2 focus:ring-sky-500/30" />
+                  <button id="seDriveApplyStamp" type="button" class="px-2.5 py-1 rounded-md bg-sky-700 hover:bg-sky-800 text-white text-[10px] font-semibold">Pakai</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="seDrawAssetsBox" class="hidden p-2.5 rounded-xl bg-white border border-teal-200 space-y-2">
+            <div class="text-[10.5px] text-slate-600 leading-snug">
+              Goreskan <strong>TTD Resmi</strong> atau <strong>Paraf HRD</strong> langsung di layar (sentuh/mouse) seperti tanda tangan pihak kedua. Hasilnya tersimpan di perangkat ini dan ikut tercetak/PDF.
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="seBtnDrawTtd" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition shadow-sm">
+                <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                <span>Gores TTD Resmi</span>
+              </button>
+              <button id="seBtnDrawParaf" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 text-[11px] font-semibold transition">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                <span>Gores Paraf HRD</span>
+              </button>
+              <button id="seBtnClearDrawTtd" type="button" class="hidden px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-semibold">Hapus TTD</button>
+              <button id="seBtnClearDrawParaf" type="button" class="hidden px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-semibold">Hapus Paraf</button>
+            </div>
+            <div id="seDrawStatusText" class="text-[10px] text-slate-500">Belum ada goresan TTD/Paraf tersimpan.</div>
+          </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700">
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
               <input id="seChkParaf" type="checkbox" class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
@@ -5192,6 +5289,28 @@
 
   <script>
     (function () {
+      const SE_SIGN_MODE_KEY = 'lti_se_sign_mode_v1';
+      const SE_MANUAL_ASSETS_KEY = 'lti_se_manual_assets_v1';
+      const SE_DRAWN_ASSETS_KEY = 'lti_se_drawn_assets_v1';
+      const seAuthAuto = {
+        paraf: '',
+        ttd: '',
+        stamp: '',
+        canUseTtd: false,
+        loaded: false,
+      };
+      const seAuthManual = {
+        paraf: '',
+        ttd: '',
+        stamp: '',
+        parafSrc: '',
+        ttdSrc: '',
+        stampSrc: '',
+      };
+      const seAuthDrawn = {
+        paraf: '',
+        ttd: '',
+      };
       const seAuth = {
         paraf: '',
         ttd: '',
@@ -5199,6 +5318,148 @@
         canUseTtd: false,
         loaded: false,
       };
+      let seSignMode = 'auto';
+      try {
+        const savedMode = localStorage.getItem(SE_SIGN_MODE_KEY);
+        if (savedMode === 'manual' || savedMode === 'auto' || savedMode === 'draw') seSignMode = savedMode;
+        const savedManual = JSON.parse(localStorage.getItem(SE_MANUAL_ASSETS_KEY) || '{}');
+        if (savedManual && typeof savedManual === 'object') {
+          seAuthManual.paraf = String(savedManual.paraf || '');
+          seAuthManual.ttd = String(savedManual.ttd || '');
+          seAuthManual.stamp = String(savedManual.stamp || '');
+          seAuthManual.parafSrc = String(savedManual.parafSrc || '');
+          seAuthManual.ttdSrc = String(savedManual.ttdSrc || '');
+          seAuthManual.stampSrc = String(savedManual.stampSrc || '');
+        }
+        const savedDrawn = JSON.parse(localStorage.getItem(SE_DRAWN_ASSETS_KEY) || '{}');
+        if (savedDrawn && typeof savedDrawn === 'object') {
+          seAuthDrawn.paraf = String(savedDrawn.paraf || '');
+          seAuthDrawn.ttd = String(savedDrawn.ttd || '');
+        }
+      } catch (e) {}
+
+      function extractDriveFileId_(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        let m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+        if (m) return m[1];
+        m = s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+        if (m) return m[1];
+        if (/^[a-zA-Z0-9_-]{15,}$/.test(s)) return s;
+        return '';
+      }
+
+      function saveSeManualAssets_() {
+        try {
+          localStorage.setItem(SE_MANUAL_ASSETS_KEY, JSON.stringify({
+            paraf: seAuthManual.paraf || '',
+            ttd: seAuthManual.ttd || '',
+            stamp: seAuthManual.stamp || '',
+            parafSrc: seAuthManual.parafSrc || '',
+            ttdSrc: seAuthManual.ttdSrc || '',
+            stampSrc: seAuthManual.stampSrc || '',
+          }));
+          return true;
+        } catch (e) {
+          showSeVerifyStatus_('err', 'Gagal menyimpan gambar di browser (penyimpanan penuh). Gunakan gambar PNG lebih kecil atau link Google Drive.');
+          return false;
+        }
+      }
+
+      function saveSeDrawnAssets_() {
+        try {
+          localStorage.setItem(SE_DRAWN_ASSETS_KEY, JSON.stringify({
+            paraf: seAuthDrawn.paraf || '',
+            ttd: seAuthDrawn.ttd || '',
+          }));
+          return true;
+        } catch (e) {
+          showSeVerifyStatus_('err', 'Gagal menyimpan goresan TTD di browser.');
+          return false;
+        }
+      }
+
+      function renderSeSignModeUi_() {
+        const mode = seSignMode;
+        const activeCls = 'px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-emerald-700 text-white border-emerald-700';
+        const idleCls = 'px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50';
+        const btnAuto = document.getElementById('seBtnModeAuto');
+        const btnManual = document.getElementById('seBtnModeManual');
+        const btnDraw = document.getElementById('seBtnModeDraw');
+        const manualBox = document.getElementById('seManualAssetsBox');
+        const drawBox = document.getElementById('seDrawAssetsBox');
+        const btnRefresh = document.getElementById('seBtnRefreshAssets');
+        if (btnAuto) btnAuto.className = mode === 'auto' ? activeCls : idleCls;
+        if (btnManual) btnManual.className = mode === 'manual' ? activeCls : idleCls;
+        if (btnDraw) btnDraw.className = mode === 'draw' ? 'px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-teal-700 text-white border-teal-700' : idleCls;
+        if (manualBox) manualBox.classList.toggle('hidden', mode !== 'manual');
+        if (drawBox) drawBox.classList.toggle('hidden', mode !== 'draw');
+        if (btnRefresh) btnRefresh.classList.toggle('hidden', mode !== 'auto');
+
+        [
+          ['paraf', 'parafSrc', 'seManualStatusParaf', 'seClearManualParaf'],
+          ['ttd', 'ttdSrc', 'seManualStatusTtd', 'seClearManualTtd'],
+          ['stamp', 'stampSrc', 'seManualStatusStamp', 'seClearManualStamp'],
+        ].forEach(([key, srcKey, statusId, clearId]) => {
+          const has = Boolean(seAuthManual[key]);
+          const st = document.getElementById(statusId);
+          const clr = document.getElementById(clearId);
+          if (st) {
+            if (!has) {
+              st.textContent = 'Kosong';
+              st.className = 'ml-1.5 text-[9.5px] text-slate-500';
+            } else {
+              st.textContent = seAuthManual[srcKey] === 'drive' ? 'Tersimpan (Drive)' : 'Tersimpan (Perangkat)';
+              st.className = 'ml-1.5 text-[9.5px] font-semibold text-emerald-700';
+            }
+          }
+          if (clr) clr.classList.toggle('hidden', !has);
+        });
+
+        const clrDrawTtd = document.getElementById('seBtnClearDrawTtd');
+        const clrDrawParaf = document.getElementById('seBtnClearDrawParaf');
+        const drawSt = document.getElementById('seDrawStatusText');
+        if (clrDrawTtd) clrDrawTtd.classList.toggle('hidden', !seAuthDrawn.ttd);
+        if (clrDrawParaf) clrDrawParaf.classList.toggle('hidden', !seAuthDrawn.paraf);
+        if (drawSt) {
+          const parts = [];
+          if (seAuthDrawn.ttd) parts.push('TTD Resmi');
+          if (seAuthDrawn.paraf) parts.push('Paraf HRD');
+          drawSt.textContent = parts.length
+            ? 'Goresan tersimpan: ' + parts.join(' & ')
+            : 'Belum ada goresan TTD/Paraf tersimpan.';
+          drawSt.className = parts.length ? 'text-[10px] font-semibold text-teal-800' : 'text-[10px] text-slate-500';
+        }
+      }
+
+      function applySeSignMode_(persist) {
+        if (persist) {
+          try { localStorage.setItem(SE_SIGN_MODE_KEY, seSignMode); } catch (e) {}
+        }
+        if (seSignMode === 'manual') {
+          seAuth.paraf = seAuthManual.paraf;
+          seAuth.ttd = seAuthManual.ttd;
+          seAuth.stamp = seAuthManual.stamp;
+          seAuth.canUseTtd = Boolean(seAuthManual.ttd);
+          seAuth.loaded = true;
+        } else if (seSignMode === 'draw') {
+          seAuth.paraf = seAuthDrawn.paraf;
+          seAuth.ttd = seAuthDrawn.ttd;
+          seAuth.stamp = seAuthManual.stamp || seAuthAuto.stamp || '';
+          seAuth.canUseTtd = Boolean(seAuthDrawn.ttd);
+          seAuth.loaded = true;
+        } else {
+          seAuth.paraf = seAuthAuto.paraf;
+          seAuth.ttd = seAuthAuto.ttd;
+          seAuth.stamp = seAuthAuto.stamp;
+          seAuth.canUseTtd = seAuthAuto.canUseTtd;
+          seAuth.loaded = seAuthAuto.loaded;
+        }
+        renderSeSignModeUi_();
+        buildSeAssetHint_();
+        syncSeMutualParafTtd_();
+        window.updateSeAuthVisuals_();
+      }
       const seVerifyByNomor = {};
       let seActiveVerify = null;
       const seQrDataUrlCache = {};
@@ -5267,21 +5528,43 @@
             lblTtd.classList.toggle('cursor-not-allowed', !allowed);
           }
           if (noteTtd) {
-            noteTtd.textContent = allowed ? '' : (seAuth.loaded ? '(Khusus Master)' : '');
+            if (allowed) {
+              noteTtd.textContent = '';
+            } else if (seSignMode === 'manual') {
+              noteTtd.textContent = '(Upload / link Drive)';
+            } else if (seSignMode === 'draw') {
+              noteTtd.textContent = '(Gores TTD di layar)';
+            } else {
+              noteTtd.textContent = seAuthAuto.loaded
+                ? (seAuthAuto.ttd ? '(Khusus Master)' : '(Aset server belum ada)')
+                : '';
+            }
           }
         }
         if (!hint) return;
-        if (!seAuth.loaded) {
-          hint.textContent = 'Menunggu aset dari Harmoni...';
-          return;
-        }
         const avail = [];
         if (seAuth.paraf) avail.push('Paraf');
         if (seAuth.ttd) avail.push('TTD');
         if (seAuth.stamp) avail.push('Stempel');
+        if (seSignMode === 'manual') {
+          hint.textContent = avail.length
+            ? 'Manual: ' + avail.join(' • ')
+            : 'Manual: kosong (TTD basah)';
+          return;
+        }
+        if (seSignMode === 'draw') {
+          hint.textContent = avail.length
+            ? 'Kanvas: ' + avail.join(' • ')
+            : 'Kanvas: belum digores';
+          return;
+        }
+        if (!seAuthAuto.loaded) {
+          hint.textContent = 'Menunggu aset dari Harmoni...';
+          return;
+        }
         hint.textContent = avail.length
-          ? 'Siap: ' + avail.join(' • ')
-          : 'Aset belum tersedia';
+          ? 'Otomatis: ' + avail.join(' • ')
+          : 'Otomatis: aset belum tersedia';
       }
 
       window.updateSeAuthVisuals_ = function () {
@@ -5450,13 +5733,12 @@
       };
 
       window.handleSeAssetsMsg_ = function (msg) {
-        seAuth.paraf = String(msg.paraf || '');
-        seAuth.ttd = String(msg.ttd || '');
-        seAuth.stamp = String(msg.stamp || '');
-        seAuth.canUseTtd = Boolean(msg.canUseTtd || seAuth.ttd);
-        seAuth.loaded = true;
-        buildSeAssetHint_();
-        window.updateSeAuthVisuals_();
+        seAuthAuto.paraf = String(msg.paraf || '');
+        seAuthAuto.ttd = String(msg.ttd || '');
+        seAuthAuto.stamp = String(msg.stamp || '');
+        seAuthAuto.canUseTtd = Boolean(msg.canUseTtd || seAuthAuto.ttd);
+        seAuthAuto.loaded = true;
+        applySeSignMode_(false);
       };
 
       window.handleSeVerifyListMsg_ = function (msg) {
@@ -5592,6 +5874,171 @@
       }
       window.syncSeMutualParafTtd_ = syncSeMutualParafTtd_;
 
+      function handleManualAssetUpload_(key, inputEl, autoChkId) {
+        const file = inputEl && inputEl.files && inputEl.files[0];
+        if (!file) return;
+        if (!/^image\/(png|jpeg|webp)$/i.test(file.type || '')) {
+          showSeVerifyStatus_('err', 'Format file harus PNG, JPG, atau WEBP.');
+          inputEl.value = '';
+          return;
+        }
+        if (file.size > 1536 * 1024) {
+          showSeVerifyStatus_('err', 'Ukuran gambar melebihi 1,5 MB. Kecilkan dulu file sebelum upload.');
+          inputEl.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          seAuthManual[key] = String(reader.result || '');
+          seAuthManual[key + 'Src'] = 'local';
+          if (saveSeManualAssets_()) {
+            const chk = document.getElementById(autoChkId);
+            if (chk) {
+              chk.disabled = false;
+              chk.checked = true;
+            }
+            applySeSignMode_(false);
+            if (chk) syncSeMutualParafTtd_(autoChkId);
+            window.updateSeAuthVisuals_();
+            showSeVerifyStatus_('ok', 'Aset manual ' + key.toUpperCase() + ' dari perangkat tersimpan dan siap dipakai.');
+          }
+          inputEl.value = '';
+        };
+        reader.onerror = () => {
+          showSeVerifyStatus_('err', 'Gagal membaca file gambar.');
+          inputEl.value = '';
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function handleManualDriveApply_(key, inputId, rowId, autoChkId) {
+        const inp = document.getElementById(inputId);
+        const raw = inp ? inp.value.trim() : '';
+        const id = extractDriveFileId_(raw);
+        if (!id) {
+          showSeVerifyStatus_('err', 'Link atau ID file Google Drive tidak valid.');
+          return;
+        }
+        const url = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1000';
+        seAuthManual[key] = url;
+        seAuthManual[key + 'Src'] = 'drive';
+        if (saveSeManualAssets_()) {
+          const row = document.getElementById(rowId);
+          if (row) row.classList.add('hidden');
+          if (inp) inp.value = '';
+          const chk = document.getElementById(autoChkId);
+          if (chk) {
+            chk.disabled = false;
+            chk.checked = true;
+          }
+          applySeSignMode_(false);
+          if (chk) syncSeMutualParafTtd_(autoChkId);
+          window.updateSeAuthVisuals_();
+          showSeVerifyStatus_('ok', 'Aset ' + key.toUpperCase() + ' dari Google Drive dipasang. Jika gambar tidak muncul, pastikan izin file di Drive: "Siapa saja yang memiliki link".');
+        }
+      }
+
+      let seDrawTarget = 'ttd';
+      let seDrawHasInk = false;
+      let seDrawing = false;
+
+      function initSeDrawCanvas_() {
+        const canvas = document.getElementById('seDrawSigCanvas');
+        const box = document.getElementById('seDrawPadBox');
+        if (!canvas || !box) return;
+        const rect = box.getBoundingClientRect();
+        const dpr = Math.max(window.devicePixelRatio || 1, 1);
+        canvas.width = Math.max(300, Math.round(rect.width * dpr));
+        canvas.height = Math.max(160, Math.round(rect.height * dpr));
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#0f172a';
+        seDrawHasInk = false;
+        const hint = document.getElementById('seDrawPadHint');
+        if (hint) hint.classList.remove('hidden');
+      }
+
+      function openSeDrawModal_(target) {
+        seDrawTarget = target === 'paraf' ? 'paraf' : 'ttd';
+        const modal = document.getElementById('seDrawSigModal');
+        const title = document.getElementById('seDrawModalTitle');
+        const sub = document.getElementById('seDrawModalSub');
+        if (title) title.textContent = seDrawTarget === 'paraf' ? 'Gores Paraf HRD (Layar Sentuh)' : 'Gores Tanda Tangan Resmi (Layar Sentuh)';
+        if (sub) sub.textContent = seDrawTarget === 'paraf' ? 'Goreskan paraf HRD di kotak putih' : 'Goreskan tanda tangan resmi di kotak putih';
+        if (modal) modal.classList.remove('hidden');
+        setTimeout(initSeDrawCanvas_, 30);
+      }
+
+      function closeSeDrawModal_() {
+        const modal = document.getElementById('seDrawSigModal');
+        if (modal) modal.classList.add('hidden');
+      }
+
+      function bindSeDrawCanvasEvents_() {
+        const canvas = document.getElementById('seDrawSigCanvas');
+        if (!canvas) return;
+        function getPos(e) {
+          const r = canvas.getBoundingClientRect();
+          const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+          return { x: pt.clientX - r.left, y: pt.clientY - r.top };
+        }
+        function start(e) {
+          e.preventDefault();
+          const ctx = canvas.getContext('2d');
+          const p = getPos(e);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          seDrawing = true;
+          seDrawHasInk = true;
+          const hint = document.getElementById('seDrawPadHint');
+          if (hint) hint.classList.add('hidden');
+        }
+        function move(e) {
+          if (!seDrawing) return;
+          e.preventDefault();
+          const ctx = canvas.getContext('2d');
+          const p = getPos(e);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+        function end() {
+          seDrawing = false;
+        }
+        canvas.addEventListener('pointerdown', start);
+        canvas.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', end);
+        canvas.addEventListener('touchstart', start, { passive: false });
+        canvas.addEventListener('touchmove', move, { passive: false });
+        window.addEventListener('touchend', end);
+
+        document.getElementById('btnCloseSeDrawModal')?.addEventListener('click', closeSeDrawModal_);
+        document.getElementById('btnSeDrawClear')?.addEventListener('click', initSeDrawCanvas_);
+        document.getElementById('btnSeDrawSave')?.addEventListener('click', () => {
+          if (!seDrawHasInk) {
+            showSeVerifyStatus_('err', 'Silakan goreskan tanda tangan terlebih dahulu.');
+            return;
+          }
+          const dataUrl = canvas.toDataURL('image/png');
+          seAuthDrawn[seDrawTarget] = dataUrl;
+          if (saveSeDrawnAssets_()) {
+            const chkId = seDrawTarget === 'paraf' ? 'seChkParaf' : 'seChkTtd';
+            const chk = document.getElementById(chkId);
+            if (chk) {
+              chk.disabled = false;
+              chk.checked = true;
+            }
+            applySeSignMode_(false);
+            if (chk) syncSeMutualParafTtd_(chkId);
+            window.updateSeAuthVisuals_();
+            showSeVerifyStatus_('ok', (seDrawTarget === 'paraf' ? 'Paraf HRD' : 'TTD Resmi') + ' hasil goresan layar tersimpan dan terpasang di surat.');
+          }
+          closeSeDrawModal_();
+        });
+      }
+
       function bindSeAuthEvents_() {
         ['seChkParaf', 'seChkTtd', 'seChkStamp'].forEach((id) => {
           document.getElementById(id)?.addEventListener('change', () => {
@@ -5599,13 +6046,75 @@
             window.updateSeAuthVisuals_();
           });
         });
+        document.getElementById('seBtnModeAuto')?.addEventListener('click', () => {
+          seSignMode = 'auto';
+          applySeSignMode_(true);
+          showSeVerifyStatus_('info', 'Model TTD: 1. Otomatis (aset online dari server/aplikasi).');
+        });
+        document.getElementById('seBtnModeManual')?.addEventListener('click', () => {
+          seSignMode = 'manual';
+          applySeSignMode_(true);
+          showSeVerifyStatus_('info', 'Model TTD: 2. Manual (pilih dari Perangkat atau link Google Drive).');
+        });
+        document.getElementById('seBtnModeDraw')?.addEventListener('click', () => {
+          seSignMode = 'draw';
+          applySeSignMode_(true);
+          showSeVerifyStatus_('info', 'Model TTD: 3. TTD Layar (gores langsung seperti pihak kedua).');
+        });
+        [
+          ['paraf', 'seFileManualParaf', 'seDriveToggleParaf', 'seDriveRowParaf', 'seDriveInputParaf', 'seDriveApplyParaf', 'seClearManualParaf', 'seChkParaf'],
+          ['ttd', 'seFileManualTtd', 'seDriveToggleTtd', 'seDriveRowTtd', 'seDriveInputTtd', 'seDriveApplyTtd', 'seClearManualTtd', 'seChkTtd'],
+          ['stamp', 'seFileManualStamp', 'seDriveToggleStamp', 'seDriveRowStamp', 'seDriveInputStamp', 'seDriveApplyStamp', 'seClearManualStamp', 'seChkStamp'],
+        ].forEach(([key, fileId, drvToggleId, drvRowId, drvInpId, drvApplyId, clearId, chkId]) => {
+          const inp = document.getElementById(fileId);
+          if (inp) inp.addEventListener('change', () => handleManualAssetUpload_(key, inp, chkId));
+          document.getElementById(drvToggleId)?.addEventListener('click', () => {
+            const row = document.getElementById(drvRowId);
+            if (row) {
+              row.classList.toggle('hidden');
+              if (!row.classList.contains('hidden')) {
+                document.getElementById(drvInpId)?.focus();
+              }
+            }
+          });
+          document.getElementById(drvApplyId)?.addEventListener('click', () => handleManualDriveApply_(key, drvInpId, drvRowId, chkId));
+          document.getElementById(clearId)?.addEventListener('click', () => {
+            seAuthManual[key] = '';
+            seAuthManual[key + 'Src'] = '';
+            saveSeManualAssets_();
+            const chk = document.getElementById(chkId);
+            if (chk) chk.checked = false;
+            applySeSignMode_(false);
+            showSeVerifyStatus_('info', 'Aset manual ' + key.toUpperCase() + ' dihapus.');
+          });
+        });
+
+        document.getElementById('seBtnDrawTtd')?.addEventListener('click', () => openSeDrawModal_('ttd'));
+        document.getElementById('seBtnDrawParaf')?.addEventListener('click', () => openSeDrawModal_('paraf'));
+        document.getElementById('seBtnClearDrawTtd')?.addEventListener('click', () => {
+          seAuthDrawn.ttd = '';
+          saveSeDrawnAssets_();
+          const chk = document.getElementById('seChkTtd');
+          if (chk) chk.checked = false;
+          applySeSignMode_(false);
+          showSeVerifyStatus_('info', 'Goresan TTD Resmi dihapus.');
+        });
+        document.getElementById('seBtnClearDrawParaf')?.addEventListener('click', () => {
+          seAuthDrawn.paraf = '';
+          saveSeDrawnAssets_();
+          const chk = document.getElementById('seChkParaf');
+          if (chk) chk.checked = false;
+          applySeSignMode_(false);
+          showSeVerifyStatus_('info', 'Goresan Paraf HRD dihapus.');
+        });
+        bindSeDrawCanvasEvents_();
+
         document.getElementById('seBtnIssueVerify')?.addEventListener('click', issueSeVerify_);
         document.getElementById('seBtnRefreshAssets')?.addEventListener('click', () => {
           showSeVerifyStatus_('info', 'Meminta ulang aset pengesahan dari server...');
           requestAssetsFromHost_(true);
         });
-        buildSeAssetHint_();
-        window.updateSeAuthVisuals_();
+        applySeSignMode_(false);
         window.applySeQrToPreview_();
         requestAssetsFromHost_(false);
         setTimeout(requestVerifyListFromHost_, 800);
@@ -9834,5 +10343,29 @@
   setTimeout(requestCurrentUser_, 1400);
 })();
 </script>
+
+  <!-- Modal TTD/Paraf Resmi di Layar Ini (Kanvas Manual) -->
+  <div id="seDrawSigModal" class="hidden fixed inset-0 z-[135] bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-teal-900 text-white">
+        <div>
+          <h3 id="seDrawModalTitle" class="text-sm font-bold">Gores Tanda Tangan Resmi (Layar Sentuh)</h3>
+          <p id="seDrawModalSub" class="text-[11px] text-teal-100 truncate">Goreskan tanda tangan resmi di kotak putih</p>
+        </div>
+        <button id="btnCloseSeDrawModal" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div id="seDrawPadBox" class="relative w-full h-56 rounded-xl border-2 border-dashed border-teal-400 bg-white overflow-hidden" style="touch-action:none;">
+          <div id="seDrawPadHint" class="absolute inset-0 flex items-center justify-center text-xs text-slate-400 pointer-events-none select-none">Sentuh &amp; tarik dengan jari / stylus / mouse</div>
+          <div class="absolute left-5 right-5 bottom-10 border-b border-slate-300 pointer-events-none"></div>
+          <canvas id="seDrawSigCanvas" class="relative z-10 w-full h-full block cursor-crosshair" style="touch-action:none;"></canvas>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnSeDrawClear" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Ulangi</button>
+          <button id="btnSeDrawSave" type="button" class="col-span-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm">Simpan &amp; Tempel ke Surat</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
