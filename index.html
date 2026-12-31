@@ -18159,6 +18159,9 @@ async function submitAdminResetPassword(e) {
     if (ev && ev.data && ev.data.type === 'LTI_BACK_TO_MAIN') {
       if (typeof switchTab === 'function') switchTab('dashboard');
     }
+    if (ev && ev.data && ev.data.type === 'LTI_GO_MAIN_TAB' && ev.data.tab) {
+      if (typeof switchTab === 'function') switchTab(ev.data.tab);
+    }
   });
   function renderBankDataLive(el) {
     if (!isTabAllowed('bank_data_live')) {
@@ -18186,7 +18189,7 @@ async function submitAdminResetPassword(e) {
         <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden fixed top-2 left-2 z-20 p-2 rounded-lg bg-[#0d3b3c] text-white shadow-md" aria-label="Buka menu">
           <i data-lucide="menu" class="w-4 h-4"></i>
         </button>
-        <iframe id="bankDataLiveFrame" src="./bank_data_live.html?v=20261231v199" title="Portal Divisi &amp; Bendahara — LTI Quran LIVE" class="w-full h-full border-0 bg-[#f4f6f5]" sandbox="allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"></iframe>
+        <iframe id="bankDataLiveFrame" src="./bank_data_live.html?v=20261231v200" title="Portal Divisi &amp; Bendahara — LTI Quran LIVE" class="w-full h-full border-0 bg-[#f4f6f5]" sandbox="allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"></iframe>
       </div>
     `;
     if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();

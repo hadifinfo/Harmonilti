@@ -101,12 +101,20 @@
     const CACHE_KEY = 'lti_quran_live_cache_v3';
 
     const NAV_GROUPS = [
-      { id: 'overview', label: 'Home', icon: 'home', items: null },
+      { id: 'overview', label: 'Ketua Yayasan', icon: 'layout-dashboard', items: null },
       {
         id: 'grp_bendahara', label: 'Bendahara', icon: 'wallet',
         items: [
-          { id: 'bendahara', label: 'Keuangan & Arus Kas', icon: 'wallet', desc: 'Pemasukan, piutang & grafik arus kas' },
-          { id: 'penggajian', label: 'Penggajian per Staf', icon: 'banknote', desc: 'Rincian ujroh & gaji diterima per orang' }
+          { id: 'bendahara', label: 'Keuangan & Arus Kas', icon: 'wallet', desc: 'Kas masuk, grafik & piutang' },
+          { id: 'riwayat_trx', label: 'Riwayat Transaksi', icon: 'history', desc: 'Gabungan transaksi Belajar & Daurah' },
+          { id: 'penggajian', label: 'Penggajian per Staf', icon: 'banknote', desc: 'Rincian ujroh & gaji per orang' }
+        ]
+      },
+      {
+        id: 'grp_hrd', label: 'HRD & Ketertiban', icon: 'shield-check',
+        items: [
+          { id: 'hrd_ketertiban', label: 'Ringkasan Ketertiban', icon: 'clipboard-check', desc: 'Kepatuhan file pengajar & tindak lanjut' },
+          { id: 'teachers', label: 'Pengajar & KBM', icon: 'graduation-cap', desc: 'Status file & log KBM lengkap' }
         ]
       },
       {
@@ -115,8 +123,7 @@
           { id: 'privat', label: 'DATABASE PRIVAT', icon: 'user', desc: 'Master siswa privat & B2B' },
           { id: 'reguler', label: 'DATABASE REGULER', icon: 'users-round', desc: 'Master siswa reguler' },
           { id: 'alerts', label: 'Tindak Lanjut', icon: 'alert-triangle', desc: 'Deposit minus & overdue' },
-          { id: 'invoices', label: 'Himpunan & Print INV', icon: 'receipt', desc: 'Arsip pembayaran & cetak invoice' },
-          { id: 'teachers', label: 'Pengajar & KBM', icon: 'graduation-cap', desc: 'Status file & log KBM pengajar' }
+          { id: 'invoices', label: 'Himpunan & Print INV', icon: 'receipt', desc: 'Arsip pembayaran & cetak invoice' }
         ]
       },
       {
@@ -140,6 +147,7 @@
       benTab: 'arus',
       openDropdown: null,
       payFilter: 'ALL',
+      trxFilter: 'ALL',
       defaultTarif: 0,
       customTarif: {}
     };
@@ -425,12 +433,47 @@
       ];
       return `
         <div class="space-y-4">
-          <div class="lti-card p-5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-extrabold text-[#0f3d3e]">Home Portal Divisi — LTI Quran</h2>
-              <p class="text-xs text-slate-500">Pilih divisi untuk langsung melihat ringkasan, laporan operasional, dan data keuangan yang dibutuhkan.</p>
+          <div class="lti-card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-[#0f3d3e]">Ringkasan Eksekutif Ketua Yayasan — LTI Quran</h2>
+                <p class="text-xs text-slate-500">Pantau kesehatan organisasi secara menyeluruh, lalu masuk ke porsi masing-masing divisi dalam satu klik.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Data Live • ${esc(state.data.updatedAt || '-')}</span>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Data Live • ${esc(state.data.updatedAt || '-')}</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+              <button type="button" data-go-tab="bendahara" class="text-left p-3 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200 transition flex items-start gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+                <span class="min-w-0">
+                  <span class="block text-xs font-extrabold text-emerald-950">1. Porsi Bendahara</span>
+                  <span class="block text-[11px] text-emerald-800/85">Kas masuk, riwayat transaksi gabungan, piutang &amp; ujroh.</span>
+                </span>
+              </button>
+              <button type="button" data-go-tab="hrd_ketertiban" class="text-left p-3 rounded-xl bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200 transition flex items-start gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+                <span class="min-w-0">
+                  <span class="block text-xs font-extrabold text-sky-950">2. Porsi HRD &amp; Ketertiban</span>
+                  <span class="block text-[11px] text-sky-800/85">Kepatuhan laporan KBM pengajar, status aktif &amp; tindak lanjut.</span>
+                </span>
+              </button>
+              <button type="button" data-go-tab="daurah" class="text-left p-3 rounded-xl bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200 transition flex items-start gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+                <span class="min-w-0">
+                  <span class="block text-xs font-extrabold text-amber-950">3. Operasional Program</span>
+                  <span class="block text-[11px] text-amber-800/85">Perkembangan siswa Privat/Reguler, Daurah &amp; KPI.</span>
+                </span>
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 pt-1 border-t border-slate-100">
+              <span class="font-bold text-[#0f3d3e]">Alur Data:</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 font-medium">Ruang Belajar &amp; Daurah</span>
+              <span>&rarr;</span>
+              <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-medium">HRD (Ketertiban &amp; KBM)</span>
+              <span>&rarr;</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-medium">Bendahara (Kas &amp; Transaksi)</span>
+              <span>&rarr;</span>
+              <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-medium">Ketua Yayasan (Evaluasi &amp; Keputusan)</span>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -485,6 +528,8 @@
               <strong>Catatan Transparansi Data Pengeluaran:</strong> Pada 2 file sumber saat ini baru tersedia data <strong>pemasukan</strong> (<code>Himpunan INV</code> &amp; <code>Copy of Penerimaan</code>) dan <strong>persiapan ujroh Daurah</strong> (<code>Ujroh Masyayikh</code>, <code>Ujroh Mutarjim</code>, <code>Ujroh Admin</code>). Jika Anda punya file kas/pengeluaran operasional &amp; tarif ujroh pengajar Privat/Reguler, kita bisa sambungkan ke tab ini agar laporan Laba/Rugi bersih otomatis terhitung.
             </div>
           </div>`;
+      } else if (state.benTab === 'riwayat') {
+        body = renderRiwayatTransaksi();
       } else if (state.benTab === 'ujroh') {
         const teachers = state.data.teachers || [];
         const tRows = teachers.filter(t => t.kbmBulanIni > 0 || t.kbmTotal > 0).map(t => `<tr class="hover:bg-slate-50"><td class="px-3 py-1.5 font-semibold">${esc(t.pengajar)}</td><td class="px-3 py-1.5 text-center font-bold text-teal-800">${t.kbmBulanIni}</td><td class="px-3 py-1.5 text-center text-slate-600">${t.kbmTotal}</td><td class="px-3 py-1.5 font-mono text-[11px] text-slate-500">${esc(t.pertemuanTerakhir || '-')}</td></tr>`).join('');
@@ -545,7 +590,7 @@
 
           <div class="lti-card overflow-hidden">
             <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap gap-1.5">
-              ${[['arus','Arus Kas & Grafik'],['ujroh','Persiapan Gaji / Ujroh'],['masuk_daurah','Pemasukan Daurah'],['piutang','Piutang & Deposit Minus']].map(([id,lbl])=>`<button type="button" data-btab="${id}" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.benTab===id?'bg-[#0f3d3e] text-white':'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">${lbl}</button>`).join('')}
+              ${[['arus','Arus Kas & Grafik'],['riwayat','Riwayat Transaksi'],['ujroh','Persiapan Gaji / Ujroh'],['masuk_daurah','Pemasukan Daurah'],['piutang','Piutang & Deposit Minus']].map(([id,lbl])=>`<button type="button" data-btab="${id}" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.benTab===id?'bg-[#0f3d3e] text-white':'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">${lbl}</button>`).join('')}
             </div>
             ${body}
           </div>
@@ -753,6 +798,231 @@
         </div>`;
     }
 
+
+    function goMainTab(tabName) {
+      try {
+        if (window.parent && window.parent !== window) {
+          if (typeof window.parent.switchTab === 'function') {
+            window.parent.switchTab(tabName);
+            return;
+          }
+          window.parent.postMessage({ type: 'LTI_GO_MAIN_TAB', tab: tabName }, '*');
+          return;
+        }
+      } catch (e) {
+        try { window.parent.postMessage({ type: 'LTI_GO_MAIN_TAB', tab: tabName }, '*'); return; } catch (_) {}
+      }
+      window.location.href = './index.html';
+    }
+
+    function buildUnifiedTransactions_() {
+      const himpItems = ((state.data && state.data.himpunanInv && state.data.himpunanInv.items) || []).map(r => ({
+        tanggal: String(r.tglTrf || r.periode || '-').trim(),
+        sumber: 'Ruang Belajar (INV)',
+        sumberKey: 'BELAJAR',
+        nama: r.tertagih || r.peserta || '-',
+        program: r.program || r.pengajar || '-',
+        metode: r.metode || '-',
+        nominal: Number(r.nominal || 0),
+        status: r.status || '-',
+        penerima: r.penerima || '-',
+        bukti: r.bukti || '',
+        ref: r.nomorInv || r.nip || ''
+      }));
+      const daurahItems = ((state.data && state.data.daurah && state.data.daurah.finance && state.data.daurah.finance.penerimaanRecent) || []).map(r => ({
+        tanggal: String(r.tglTrf || r.tglCatat || '-').trim(),
+        sumber: 'Daurah',
+        sumberKey: 'DAURAH',
+        nama: r.nama || '-',
+        program: r.program || '-',
+        metode: r.metode || '-',
+        nominal: Number(r.nominal || 0),
+        status: 'Paid',
+        penerima: r.penerima || '-',
+        bukti: r.link || '',
+        ref: r.nomorInv || ''
+      }));
+      const all = himpItems.concat(daurahItems);
+      all.sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+      return all;
+    }
+
+    function renderRiwayatTransaksi() {
+      const all = buildUnifiedTransactions_();
+      const q = state.search.toLowerCase().trim();
+      const filtered = all.filter(t => {
+        if (state.trxFilter !== 'ALL' && t.sumberKey !== state.trxFilter) return false;
+        if (q && ![t.tanggal, t.sumber, t.nama, t.program, t.metode, t.status, t.penerima, t.ref].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const sumAll = all.reduce((s, x) => s + x.nominal, 0);
+      const sumBelajar = all.filter(x => x.sumberKey === 'BELAJAR').reduce((s, x) => s + x.nominal, 0);
+      const sumDaurah = all.filter(x => x.sumberKey === 'DAURAH').reduce((s, x) => s + x.nominal, 0);
+      const sumFiltered = filtered.reduce((s, x) => s + x.nominal, 0);
+
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="lti-card p-4 border-t-4 border-t-emerald-500">
+              <div class="text-[10px] font-bold uppercase text-emerald-700">Total Riwayat Tercatat</div>
+              <div class="text-xl font-extrabold text-emerald-900 mt-1 num-tab">${fmtRp(sumAll)}</div>
+              <div class="text-[11px] text-slate-500">${fmtNum(all.length)} transaksi gabungan terbaru</div>
+            </div>
+            <div class="lti-card p-4 border-t-4 border-t-teal-600">
+              <div class="text-[10px] font-bold uppercase text-teal-700">Ruang Belajar (Himpunan INV)</div>
+              <div class="text-xl font-extrabold text-teal-900 mt-1 num-tab">${fmtRp(sumBelajar)}</div>
+              <div class="text-[11px] text-slate-500">${fmtNum(all.filter(x => x.sumberKey === 'BELAJAR').length)} transaksi</div>
+            </div>
+            <div class="lti-card p-4 border-t-4 border-t-sky-500">
+              <div class="text-[10px] font-bold uppercase text-sky-700">Penerimaan Daurah</div>
+              <div class="text-xl font-extrabold text-sky-900 mt-1 num-tab">${fmtRp(sumDaurah)}</div>
+              <div class="text-[11px] text-slate-500">${fmtNum(all.filter(x => x.sumberKey === 'DAURAH').length)} transaksi</div>
+            </div>
+          </div>
+
+          <div class="lti-card overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">Riwayat Transaksi Keuangan Gabungan (${fmtNum(filtered.length)})</h2>
+                <p class="text-[11px] text-slate-500">Gabungan kronologis terbaru dari database <strong>Himpunan INV</strong> (Ruang Belajar) &amp; <strong>Copy of Penerimaan</strong> (Daurah).</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${[['ALL','Semua'],['BELAJAR','Ruang Belajar'],['DAURAH','Daurah']].map(([k,l])=>`<button type="button" data-tf="${k}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${state.trxFilter===k?'bg-[#0d3b3c] text-white border-[#0d3b3c]':'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${l}</button>`).join('')}
+                <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari nama / INV / metode..." class="px-3 py-1 text-xs border border-slate-200 rounded-lg w-48" />
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-[540px]">
+              <table class="w-full text-xs text-left">
+                <thead class="border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2">Tanggal / Periode</th>
+                    <th class="px-3 py-2">Sumber</th>
+                    <th class="px-3 py-2">Nama / Tertagih</th>
+                    <th class="px-3 py-2">Program / Pengajar</th>
+                    <th class="px-3 py-2">Metode</th>
+                    <th class="px-3 py-2 text-right">Nominal Masuk</th>
+                    <th class="px-3 py-2">Status / Penerima</th>
+                    <th class="px-3 py-2 text-right">Bukti</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.slice(0, 400).map(t => `<tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-slate-600">${esc(t.tanggal)}</td>
+                    <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${t.sumberKey==='BELAJAR'?'bg-teal-50 text-teal-800 border border-teal-200':'bg-sky-50 text-sky-800 border border-sky-200'}">${esc(t.sumber)}</span></td>
+                    <td class="px-3 py-2 font-semibold text-slate-800">${esc(t.nama)}${t.ref?`<div class="font-mono text-[10px] text-slate-400">${esc(t.ref)}</div>`:''}</td>
+                    <td class="px-3 py-2 text-slate-600">${esc(t.program)}</td>
+                    <td class="px-3 py-2 text-slate-600">${esc(t.metode)}</td>
+                    <td class="px-3 py-2 text-right font-bold text-emerald-700 num-tab whitespace-nowrap">${fmtRp(t.nominal)}</td>
+                    <td class="px-3 py-2">${statusBadge(t.status)}<div class="text-[10px] text-slate-500 mt-0.5">${esc(t.penerima)}</div></td>
+                    <td class="px-3 py-2 text-right">${safeUrl(t.bukti)?`<a href="${esc(safeUrl(t.bukti))}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-teal-50 text-teal-800 border border-slate-200 text-[10px] font-semibold">Lihat</a>`:'-'}</td>
+                  </tr>`).join('') || '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Tidak ada transaksi cocok dengan filter.</td></tr>'}
+                </tbody>
+                <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs">
+                  <tr>
+                    <td colspan="5" class="px-3 py-2.5 text-right text-slate-700">Total Ditampilkan (${fmtNum(filtered.length)} transaksi)</td>
+                    <td class="px-3 py-2.5 text-right text-[#0d3b3c] num-tab whitespace-nowrap">${fmtRp(sumFiltered)}</td>
+                    <td colspan="2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderHrdKetertiban() {
+      const teachers = (state.data && state.data.teachers) || [];
+      const k = (state.data && state.data.kpi) || {};
+      const aktif = teachers.filter(t => String(t.statusFile || '').toLowerCase() === 'aktif');
+      const perluCek = teachers.filter(t => String(t.statusFile || '').toLowerCase() !== 'aktif' || Number(t.kbmBulanIni || 0) === 0 || Boolean(t.error));
+      const adaError = teachers.filter(t => Boolean(t.error));
+      const sorted = teachers.slice().sort((a, b) => {
+        const aScore = (a.error ? 3 : 0) + (a.statusFile !== 'Aktif' ? 2 : 0) + (Number(a.kbmBulanIni || 0) === 0 ? 1 : 0);
+        const bScore = (b.error ? 3 : 0) + (b.statusFile !== 'Aktif' ? 2 : 0) + (Number(b.kbmBulanIni || 0) === 0 ? 1 : 0);
+        if (bScore !== aScore) return bScore - aScore;
+        return Number(a.kbmBulanIni || 0) - Number(b.kbmBulanIni || 0);
+      });
+      const q = state.search.toLowerCase().trim();
+      const rows = sorted.filter(t => !q || [t.pengajar, t.statusFile, t.error].join(' ').toLowerCase().includes(q));
+
+      return `
+        <div class="space-y-4">
+          <div class="lti-card p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-[#0f3d3e]">Ringkasan Ketertiban &amp; Kepatuhan — Porsi HRD</h2>
+              <p class="text-xs text-slate-500">Fokus pada kedisiplinan pelaporan KBM pengajar, keaktifan file, dan pengajar yang perlu dibina atau ditindaklanjuti.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-main-tab="rekap" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-200 transition">Rekap Absensi Staf &rarr;</button>
+              <button type="button" data-main-tab="evaluasi" class="px-3 py-1.5 rounded-lg bg-[#0d3b3c] hover:bg-[#145354] text-white text-xs font-semibold transition">Surat Pembinaan / Evaluasi &rarr;</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lti-card p-4 border-t-4 border-t-emerald-500">
+              <div class="text-[10px] font-bold uppercase text-emerald-700">Pengajar Tertib (Aktif)</div>
+              <div class="text-2xl font-extrabold text-emerald-900 mt-1 num-tab">${fmtNum(aktif.length)}</div>
+              <div class="text-[11px] text-slate-500">dari ${fmtNum(teachers.length)} file pengajar</div>
+            </div>
+            <div class="lti-card p-4 border-t-4 border-t-amber-500">
+              <div class="text-[10px] font-bold uppercase text-amber-700">Perlu Follow-Up</div>
+              <div class="text-2xl font-extrabold text-amber-900 mt-1 num-tab">${fmtNum(perluCek.length)}</div>
+              <div class="text-[11px] text-slate-500">Semi-aktif / belum ada KBM bln ini</div>
+            </div>
+            <div class="lti-card p-4 border-t-4 border-t-sky-500">
+              <div class="text-[10px] font-bold uppercase text-sky-700">Total Sesi KBM Bln Ini</div>
+              <div class="text-2xl font-extrabold text-sky-900 mt-1 num-tab">${fmtNum(k.kbmBulanIni)}</div>
+              <div class="text-[11px] text-slate-500">Periode fokus: ${esc(k.bulanFokus || '-')}</div>
+            </div>
+            <div class="lti-card p-4 border-t-4 border-t-rose-500">
+              <div class="text-[10px] font-bold uppercase text-rose-700">File Bermasalah</div>
+              <div class="text-2xl font-extrabold text-rose-900 mt-1 num-tab">${fmtNum(adaError.length)}</div>
+              <div class="text-[11px] text-slate-500">Tab KBM hilang / akses terkunci</div>
+            </div>
+          </div>
+
+          <div class="lti-card overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Daftar Prioritas Ketertiban Pengajar (${fmtNum(rows.length)})</h3>
+                <p class="text-[11px] text-slate-500">Diurutkan otomatis dari yang paling perlu perhatian (error &rarr; semi-aktif &rarr; 0 KBM bulan ini).</p>
+              </div>
+              <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari pengajar..." class="px-3 py-1 text-xs border border-slate-200 rounded-lg w-44" />
+            </div>
+            <div class="overflow-x-auto max-h-[500px]">
+              <table class="w-full text-xs text-left">
+                <thead class="border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2">Pengajar</th>
+                    <th class="px-3 py-2 text-center">Status File</th>
+                    <th class="px-3 py-2 text-center">KBM Bln Ini</th>
+                    <th class="px-3 py-2 text-center">Total KBM</th>
+                    <th class="px-3 py-2">Pertemuan Terakhir</th>
+                    <th class="px-3 py-2">Catatan Ketertiban</th>
+                    <th class="px-3 py-2 text-right">Sheet</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.map(t => {
+                    const note = t.error ? ('Error: ' + t.error) : (t.statusFile !== 'Aktif' ? 'Perlu cek keaktifan file' : (Number(t.kbmBulanIni || 0) === 0 ? 'Belum input KBM bulan ini' : 'Tertib'));
+                    const noteCls = t.error ? 'text-rose-700 font-semibold' : (note === 'Tertib' ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-medium');
+                    return `<tr class="hover:bg-slate-50">
+                      <td class="px-3 py-2 font-semibold text-slate-800">${esc(t.pengajar)}</td>
+                      <td class="px-3 py-2 text-center">${statusBadge(t.statusFile)}</td>
+                      <td class="px-3 py-2 text-center font-bold num-tab ${Number(t.kbmBulanIni||0)>0?'text-teal-800':'text-rose-600'}">${fmtNum(t.kbmBulanIni)}</td>
+                      <td class="px-3 py-2 text-center num-tab">${fmtNum(t.kbmTotal)}</td>
+                      <td class="px-3 py-2 font-mono text-[11px] text-slate-600">${esc(t.pertemuanTerakhir || '-')}</td>
+                      <td class="px-3 py-2 ${noteCls}">${esc(note)}</td>
+                      <td class="px-3 py-2 text-right">${safeUrl(t.urlFile)?`<a href="${esc(safeUrl(t.urlFile))}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">Buka</a>`:'-'}</td>
+                    </tr>`;
+                  }).join('') || '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada data pengajar. Klik Sinkron KBM.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
     function renderAlerts() {
       const q = state.search.toLowerCase().trim();
       const rows = (state.data.alerts || []).filter(a => {
@@ -894,6 +1164,8 @@
       }
       if (state.tab === 'overview') root.innerHTML = renderOverview();
       else if (state.tab === 'bendahara') root.innerHTML = renderBendahara();
+      else if (state.tab === 'riwayat_trx') root.innerHTML = renderRiwayatTransaksi();
+      else if (state.tab === 'hrd_ketertiban') root.innerHTML = renderHrdKetertiban();
       else if (state.tab === 'penggajian') root.innerHTML = renderPenggajian();
       else if (state.tab === 'privat') root.innerHTML = renderStudentTable(state.data.privat, 'DATABASE PRIVAT (Live)');
       else if (state.tab === 'reguler') root.innerHTML = renderStudentTable(state.data.reguler, 'DATABASE REGULER (Live)');
@@ -906,6 +1178,8 @@
       document.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => { state.stFilter = b.getAttribute('data-sf'); render(); }));
       document.querySelectorAll('[data-af]').forEach(b => b.addEventListener('click', () => { state.alertFilter = b.getAttribute('data-af'); render(); }));
       document.querySelectorAll('[data-pf]').forEach(b => b.addEventListener('click', () => { state.payFilter = b.getAttribute('data-pf'); render(); }));
+      document.querySelectorAll('[data-tf]').forEach(b => b.addEventListener('click', () => { state.trxFilter = b.getAttribute('data-tf'); render(); }));
+      document.querySelectorAll('[data-main-tab]').forEach(b => b.addEventListener('click', () => goMainTab(b.getAttribute('data-main-tab'))));
       const applyT = document.getElementById('applyDefaultTarif');
       if (applyT) applyT.addEventListener('click', () => {
         const val = Number((document.getElementById('defaultTarifInput') || {}).value || 0);
