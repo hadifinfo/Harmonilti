@@ -5559,7 +5559,7 @@
         if (seSignMode === 'manual') {
           seAuth.paraf = seAuthManual.paraf;
           seAuth.ttd = seAuthManual.ttd;
-          seAuth.stamp = seAuthManual.stamp;
+          seAuth.stamp = seAuthManual.stamp || seAuthAuto.stamp || '';
           seAuth.canUseTtd = Boolean(seAuthManual.ttd);
           seAuth.loaded = true;
         } else if (seSignMode === 'draw') {
@@ -5571,7 +5571,7 @@
         } else {
           seAuth.paraf = seAuthAuto.paraf;
           seAuth.ttd = seAuthAuto.ttd;
-          seAuth.stamp = seAuthAuto.stamp;
+          seAuth.stamp = seAuthAuto.stamp || seAuthManual.stamp || '';
           seAuth.canUseTtd = seAuthAuto.canUseTtd;
           seAuth.loaded = seAuthAuto.loaded;
         }
@@ -5898,9 +5898,9 @@
       };
 
       window.handleSeAssetsMsg_ = function (msg) {
-        seAuthAuto.paraf = String(msg.paraf || '');
-        seAuthAuto.ttd = String(msg.ttd || '');
-        seAuthAuto.stamp = String(msg.stamp || '');
+        if (msg.paraf) seAuthAuto.paraf = String(msg.paraf);
+        if (msg.ttd) seAuthAuto.ttd = String(msg.ttd);
+        if (msg.stamp) seAuthAuto.stamp = String(msg.stamp);
         seAuthAuto.canUseTtd = Boolean(msg.canUseTtd || seAuthAuto.ttd);
         seAuthAuto.loaded = true;
         applySeSignMode_(false);
