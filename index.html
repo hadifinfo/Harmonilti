@@ -16410,17 +16410,28 @@ function applyCustomSuratOverride_(key, defObj) {
   try {
    setStatus('Mengambil data absensi terbaru dari server...', 'info');
    const sep = url.includes('?') ? '&' : '?';
-   const resp = await fetch(`${url}${sep}action=list&t=${Date.now()}`, {
-    method: 'GET',
-    redirect: 'follow',
-    cache: 'no-store'
-   });
-   if (!resp.ok) {
-    throw new Error(`Gagal mengakses server absensi (HTTP ${resp.status}).`);
+   const fetchAbsensiAction = async (act) => {
+    const r = await fetch(`${url}${sep}action=${act}&t=${Date.now()}`, {
+     method: 'GET',
+     redirect: 'follow',
+     cache: 'no-store'
+    });
+    if (!r.ok) {
+     return { okHttp: false, status: r.status, json: null };
+    }
+    const txt = await r.text();
+    let parsed = null;
+    try { parsed = JSON.parse(txt); } catch (e) {}
+    return { okHttp: true, status: r.status, json: parsed };
+   };
+   let resAbs = await fetchAbsensiAction('fast');
+   if (!resAbs.okHttp || !resAbs.json || resAbs.json.ok === false || !resAbs.json.sheets || typeof resAbs.json.sheets !== 'object') {
+    resAbs = await fetchAbsensiAction('list');
    }
-   const rawTxt = await resp.text();
-   let json = null;
-   try { json = JSON.parse(rawTxt); } catch (e) {}
+   if (!resAbs.okHttp) {
+    throw new Error(`Gagal mengakses server absensi (HTTP ${resAbs.status}).`);
+   }
+   const json = resAbs.json;
    if (!json || json.ok === false || !json.sheets || typeof json.sheets !== 'object') {
     throw new Error((json && json.error) ? json.error : 'Respons server absensi tidak valid.');
    }
@@ -16447,9 +16458,10 @@ function applyCustomSuratOverride_(key, defObj) {
    } else {
     render();
    }
+   const cacheTag = (json.cacheMode === 'snapshot') ? ' (instan)' : '';
    showToast(savedGas
-    ? `Berhasil memuat & menyimpan ${RAW_DATA.rekap.length.toLocaleString('id-ID')} baris dari server`
-    : `Berhasil memuat ${RAW_DATA.rekap.length.toLocaleString('id-ID')} baris dari server`);
+    ? `Berhasil memuat & menyimpan ${RAW_DATA.rekap.length.toLocaleString('id-ID')} baris dari server${cacheTag}`
+    : `Berhasil memuat ${RAW_DATA.rekap.length.toLocaleString('id-ID')} baris dari server${cacheTag}`);
    return true;
   } catch (err) {
    console.error(err);
