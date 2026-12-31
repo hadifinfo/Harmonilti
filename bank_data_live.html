@@ -124,7 +124,8 @@
           { id: 'bulanan', label: 'Laporan Bulanan (2023–2026)', desc: 'Perbandingan kas bulanan & rincian kegiatan per bulan', icon: 'calendar-range' },
           { id: 'kegiatan', label: 'Per Kegiatan (149 Batch)', desc: 'Detail arus kas bulanan & kehadiran tiap batch', icon: 'layers' },
           { id: 'evaluasi', label: 'Tahunan & Tindak Lanjut', desc: 'Program berhasil vs menurun + 5 langkah aksi', icon: 'bar-chart-3' },
-          { id: 'live_fin', label: 'Keuangan Privat & Reguler (Live)', desc: 'Himpunan invoice & evaluasi program live', icon: 'database' }
+          { id: 'live_fin', label: 'Keuangan Privat & Reguler (Live)', desc: 'Himpunan invoice & evaluasi program live', icon: 'database' },
+          { id: 'keu_peserta', label: 'Keuangan per Peserta', desc: 'Rekap kas & tagihan per peserta (terpisah: Daurah, Privat, Reguler)', icon: 'user-check' }
         ]
       },
       {
@@ -175,6 +176,13 @@
       kegSearch: '',
       selBatch: null,
       progFilter: 'ALL',
+      // Keuangan per Peserta
+      kpStream: 'daurah',
+      kpYear: 'ALL',
+      kpStatus: 'ALL',
+      kpSearch: '',
+      kpSort: 'nom_desc',
+      kpPage: 1,
       // Catatan Peserta
       pYear: 'ALL',
       pBatch: 'ALL',
@@ -484,6 +492,600 @@
       </div>`;
     }
 
+    // ===== BENDAHARA 5: LAPORAN KEUANGAN PER PESERTA (TERPISAH: DAURAH / PRIVAT / REGULER) =====
+    function buildKeuPesertaByStream(stream) {
+      const map = new Map();
+      if (stream === 'daurah') {
+        for (let i = 0; i < DAURAH_PESERTA.length; i++) {
+          const r = DAURAH_PESERTA[i];
+          const nama = String(r[0] || '-').trim();
+          const key = nama.toLowerCase();
+          if (!map.has(key)) {
+            const kt = (typeof PESERTA_KONTAK !== 'undefined' && PESERTA_KONTAK[key]) ? PESERTA_KONTAK[key] : null;
+            map.set(key, {
+              nama,
+              jenis: 'Daurah',
+              kontakWa: kt ? (kt.wa || '') : '',
+              kontakEmail: kt ? (kt.email || '') : '',
+              years: new Set(),
+              batches: new Set(),
+              programs: new Set(),
+              statuses: new Set(),
+              jmlKelas: 0,
+              jmlTrx: 0,
+              saldoDeposit: 0,
+              totalNominal: 0,
+              hasMinus: false,
+              rows: []
+            });
+          }
+          const e = map.get(key);
+          const yr = Number(r[1] || 0);
+          const batch = String(r[2] || '').trim();
+          const prog = String(r[3] || '').trim();
+          const trx = Number(r[4] || 0);
+          const nom = Number(r[5] || 0);
+          if (yr) e.years.add(yr);
+          if (batch) e.batches.add(batch);
+          if (prog) e.programs.add(prog);
+          e.jmlKelas += 1;
+          e.jmlTrx += trx;
+          e.totalNominal += nom;
+          e.rows.push({ tahun: yr, batch, prog, trx, nom });
+        }
+      } else if ((stream === 'privat' || stream === 'reguler') && state.liveData) {
+        const src = stream === 'privat' ? (state.liveData.privat || []) : (state.liveData.reguler || []);
+        const label = stream === 'privat' ? 'Privat' : 'Reguler';
+        for (let i = 0; i < src.length; i++) {
+          const r = src[i];
+          const nama = String(r.nama || '-').trim();
+          const key = nama.toLowerCase();
+          const m = String(r.kelasTerbaru || '').match(/(20\d{2})/);
+          const yr = m ? Number(m[1]) : 2026;
+          const batch = String(r.kelompok || r.program || label).trim();
+          const prog = String(r.program || r.jenisKelas || label).trim();
+          const st = String(r.status || '-').trim().toUpperCase();
+          const dep = Number(r.saldoDeposit || 0);
+          const nom = Number(r.total || 0);
+          if (!map.has(key)) {
+            const kt = (typeof PESERTA_KONTAK !== 'undefined' && PESERTA_KONTAK[key]) ? PESERTA_KONTAK[key] : null;
+            map.set(key, {
+              nama,
+              jenis: label,
+              kontakWa: kt ? (kt.wa || '') : '',
+              kontakEmail: kt ? (kt.email || '') : '',
+              years: new Set(),
+              batches: new Set(),
+              programs: new Set(),
+              statuses: new Set(),
+              jmlKelas: 0,
+              jmlTrx: 0,
+              saldoDeposit: 0,
+              totalNominal: 0,
+              hasMinus: false,
+              rows: []
+            });
+          }
+          const e = map.get(key);
+          if (yr) e.years.add(yr);
+          if (batch) e.batches.add(batch);
+          if (prog) e.programs.add(prog);
+          if (st) e.statuses.add(st);
+          e.jmlKelas += 1;
+          e.jmlTrx += 1;
+          e.saldoDeposit += dep;
+          if (dep < 0) e.hasMinus = true;
+          e.totalNominal += nom;
+          e.rows.push({ tahun: yr, batch, prog, st, dep, nom });
+        }
+      }
+      return Array.from(map.values()).map(e => ({
+        ...e,
+        yearsArr: Array.from(e.years).sort((a, b) => b - a),
+        batchesArr: Array.from(e.batches).sort(),
+        programsArr: Array.from(e.programs).sort(),
+        statusesArr: Array.from(e.statuses).sort()
+      }));
+    }
+
+    function renderKeuPeserta() {
+      const stream = state.kpStream || 'daurah';
+      const daurahUniqCount = new Set(DAURAH_PESERTA.map(r => String(r[0] || '').trim().toLowerCase())).size;
+      const privatUniqCount = state.liveData ? new Set((state.liveData.privat || []).map(r => String(r.nama || '').trim().toLowerCase())).size : null;
+      const regulerUniqCount = state.liveData ? new Set((state.liveData.reguler || []).map(r => String(r.nama || '').trim().toLowerCase())).size : null;
+
+      const streamBar = `<div class="lti-card p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-500 mr-1">Kategori Peserta:</span>
+          <button type="button" data-kp-stream="daurah" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${stream==='daurah'?'bg-amber-500 text-slate-950 shadow-sm':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            <span>Daurah</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] ${stream==='daurah'?'bg-amber-600/20 text-amber-950':'bg-white text-slate-500'}">${fmtNum(daurahUniqCount)}</span>
+          </button>
+          <button type="button" data-kp-stream="privat" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${stream==='privat'?'bg-sky-600 text-white shadow-sm':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            <span>Privat</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] ${stream==='privat'?'bg-white/20 text-white':'bg-white text-slate-500'}">${privatUniqCount === null ? 'Live' : fmtNum(privatUniqCount)}</span>
+          </button>
+          <button type="button" data-kp-stream="reguler" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${stream==='reguler'?'bg-emerald-600 text-white shadow-sm':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            <span>Reguler</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] ${stream==='reguler'?'bg-white/20 text-white':'bg-white text-slate-500'}">${regulerUniqCount === null ? 'Live' : fmtNum(regulerUniqCount)}</span>
+          </button>
+        </div>
+        <div class="text-[11px] text-slate-500 text-right">${
+          state.liveData
+            ? `Live terhubung: <strong>${fmtNum((state.liveData.daurah && state.liveData.daurah.finance && state.liveData.daurah.finance.penerimaanRecent ? state.liveData.daurah.finance.penerimaanRecent.length : 0))}</strong> trx Daurah terbaru &bull; <strong>${fmtNum((state.liveData.himpunanInv && state.liveData.himpunanInv.items ? state.liveData.himpunanInv.items.length : 0))}</strong> invoice Privat/Reguler terbaru.`
+            : `Arsip Daurah 2023–2026 aktif. Klik <strong>Muat Live</strong> di atas untuk transaksi terbaru &amp; data Privat/Reguler.`
+        }</div>
+      </div>`;
+
+      if ((stream === 'privat' || stream === 'reguler') && !state.liveData) {
+        return `<div class="space-y-4">
+          ${streamBar}
+          <div class="lti-card p-10 text-center space-y-3 max-w-xl mx-auto">
+            <div class="w-12 h-12 rounded-2xl bg-teal-50 text-[#0d3b3c] flex items-center justify-center mx-auto"><i data-lucide="user-check" class="w-6 h-6"></i></div>
+            <h2 class="text-sm font-extrabold">Laporan Keuangan Peserta ${stream==='privat'?'Privat':'Reguler'} Belum Dimuat</h2>
+            <p class="text-xs text-slate-500">Data <strong>Peserta Daurah (${fmtNum(daurahUniqCount)} nama unik)</strong> sudah langsung tersedia. Untuk melihat laporan keuangan per peserta <strong>${stream==='privat'?'Privat':'Reguler'}</strong>, klik tombol di bawah untuk menarik data terbaru.</p>
+            <button type="button" id="btnLiveInside" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-sm">Muat Live Privat/Reguler</button>
+          </div>
+        </div>`;
+      }
+
+      const base = buildKeuPesertaByStream(stream);
+      const years = [...new Set(base.flatMap(e => e.yearsArr))].sort((a, b) => b - a);
+      const q = (state.kpSearch || '').toLowerCase().trim();
+
+      let filtered = base.filter(e => {
+        if (state.kpYear !== 'ALL' && !e.years.has(Number(state.kpYear))) return false;
+        if (stream !== 'daurah' && state.kpStatus !== 'ALL') {
+          if (state.kpStatus === 'MINUS') { if (!e.hasMinus && e.saldoDeposit >= 0) return false; }
+          else if (state.kpStatus === 'STOP') { if (!e.statusesArr.some(s => s.includes('TIDAK'))) return false; }
+          else if (!e.statusesArr.includes(state.kpStatus)) return false;
+        }
+        if (q && !(e.nama + ' ' + e.batchesArr.join(' ') + ' ' + e.programsArr.join(' ') + ' ' + e.kontakWa + ' ' + e.kontakEmail).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (state.kpSort === 'nom_desc') filtered.sort((a, b) => b.totalNominal - a.totalNominal || a.nama.localeCompare(b.nama));
+      else if (state.kpSort === 'nom_asc') filtered.sort((a, b) => a.totalNominal - b.totalNominal || a.nama.localeCompare(b.nama));
+      else if (state.kpSort === 'trx_desc') filtered.sort((a, b) => (stream==='daurah' ? b.jmlTrx - a.jmlTrx : b.jmlKelas - a.jmlKelas) || b.totalNominal - a.totalNominal);
+      else if (state.kpSort === 'dep_asc') filtered.sort((a, b) => a.saldoDeposit - b.saldoDeposit || b.totalNominal - a.totalNominal);
+      else if (state.kpSort === 'nama_asc') filtered.sort((a, b) => a.nama.localeCompare(b.nama));
+
+      const totPeserta = filtered.length;
+      const totNom = filtered.reduce((s, e) => s + Number(e.totalNominal || 0), 0);
+      const totTrx = filtered.reduce((s, e) => s + Number(stream === 'daurah' ? e.jmlTrx : e.jmlKelas), 0);
+      const avgNom = totPeserta > 0 ? totNom / totPeserta : 0;
+      const minusCount = filtered.filter(e => e.saldoDeposit < 0 || e.hasMinus).length;
+      const aktifCount = filtered.filter(e => e.statusesArr.includes('AKTIF')).length;
+
+      const perPage = 100;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+      if (state.kpPage > totalPages) state.kpPage = 1;
+      const startIdx = (state.kpPage - 1) * perPage;
+      const pageRows = filtered.slice(startIdx, startIdx + perPage);
+
+      const streamLabel = stream === 'daurah' ? 'Daurah (2023–2026)' : (stream === 'privat' ? 'Privat (Live)' : 'Reguler (Live)');
+      const streamBadgeCls = stream === 'daurah' ? 'bg-amber-100 text-amber-800' : (stream === 'privat' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800');
+
+      const kpiCards = stream === 'daurah'
+        ? `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Peserta Unik Daurah</div><div class="text-xl font-extrabold text-[#0d3b3c] mt-1 num-tab">${fmtNum(totPeserta)}</div><div class="text-[11px] text-slate-500">sesuai filter aktif</div></div>
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Total Kas Masuk</div><div class="text-xl font-extrabold text-emerald-700 mt-1 num-tab">${fmtRp(totNom)}</div><div class="text-[11px] text-slate-500">akumulasi pembayaran</div></div>
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Total Transaksi</div><div class="text-xl font-extrabold text-sky-700 mt-1 num-tab">${fmtNum(totTrx)}</div><div class="text-[11px] text-slate-500">transaksi tercatat</div></div>
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Rata-rata / Peserta</div><div class="text-xl font-extrabold text-amber-700 mt-1 num-tab">${fmtRp(avgNom)}</div><div class="text-[11px] text-slate-500">per nama unik</div></div>
+          </div>`
+        : `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Peserta Unik ${stream==='privat'?'Privat':'Reguler'}</div><div class="text-xl font-extrabold text-[#0d3b3c] mt-1 num-tab">${fmtNum(totPeserta)}</div><div class="text-[11px] text-slate-500">${fmtNum(aktifCount)} aktif</div></div>
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Total Nilai / Tagihan</div><div class="text-xl font-extrabold text-emerald-700 mt-1 num-tab">${fmtRp(totNom)}</div><div class="text-[11px] text-slate-500">akumulasi per peserta</div></div>
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Deposit Minus</div><div class="text-xl font-extrabold ${minusCount>0?'text-rose-700':'text-slate-600'} mt-1 num-tab">${fmtNum(minusCount)}</div><div class="text-[11px] text-slate-500">perlu tindak lanjut</div></div>
+            <div class="lti-card p-4"><div class="text-[10px] font-bold uppercase text-slate-500">Rata-rata / Peserta</div><div class="text-xl font-extrabold text-sky-700 mt-1 num-tab">${fmtRp(avgNom)}</div><div class="text-[11px] text-slate-500">${fmtNum(totTrx)} kelas terdata</div></div>
+          </div>`;
+
+      const tableHead = stream === 'daurah'
+        ? `<tr>
+            <th class="px-3 py-2.5 text-center w-12">No</th>
+            <th class="px-3 py-2.5">Nama Peserta</th>
+            <th class="px-3 py-2.5 text-center">Tahun</th>
+            <th class="px-3 py-2.5">Program / Batch</th>
+            <th class="px-3 py-2.5 text-center">Jml Batch</th>
+            <th class="px-3 py-2.5 text-center">Jml Trx</th>
+            <th class="px-3 py-2.5 text-right">Rata-rata / Trx</th>
+            <th class="px-3 py-2.5 text-right">Total Nominal</th>
+            <th class="px-3 py-2.5 text-center w-24">Aksi</th>
+          </tr>`
+        : `<tr>
+            <th class="px-3 py-2.5 text-center w-12">No</th>
+            <th class="px-3 py-2.5">Nama Peserta</th>
+            <th class="px-3 py-2.5">Program / Kelompok</th>
+            <th class="px-3 py-2.5 text-center">Jml Kelas</th>
+            <th class="px-3 py-2.5 text-center">Saldo Deposit</th>
+            <th class="px-3 py-2.5 text-center">Status</th>
+            <th class="px-3 py-2.5 text-right">Total Nilai</th>
+            <th class="px-3 py-2.5 text-center w-24">Aksi</th>
+          </tr>`;
+
+      const tableBody = pageRows.map((e, idx) => {
+        const no = startIdx + idx + 1;
+        const ktLine = (e.kontakWa || e.kontakEmail)
+          ? `<div class="text-[10px] text-slate-400 font-normal mt-0.5">${esc([e.kontakWa, e.kontakEmail].filter(Boolean).join(' • '))}</div>`
+          : '';
+        if (stream === 'daurah') {
+          const avgTrx = e.jmlTrx > 0 ? e.totalNominal / e.jmlTrx : 0;
+          const bShow = e.batchesArr.slice(0, 4).join(', ') + (e.batchesArr.length > 4 ? ` (+${e.batchesArr.length - 4})` : '');
+          return `<tr>
+            <td class="px-3 py-2 text-center text-slate-400 num-tab">${no}</td>
+            <td class="px-3 py-2 font-bold text-slate-800">${esc(e.nama)}${ktLine}</td>
+            <td class="px-3 py-2 text-center text-slate-600 whitespace-nowrap">${esc(e.yearsArr.join(', '))}</td>
+            <td class="px-3 py-2 text-slate-600"><span class="font-mono text-[10px] font-semibold text-[#0d3b3c]">${esc(e.programsArr.join(', '))}</span><div class="text-[10px] text-slate-400">${esc(bShow)}</div></td>
+            <td class="px-3 py-2 text-center num-tab">${fmtNum(e.jmlKelas)}</td>
+            <td class="px-3 py-2 text-center font-semibold num-tab">${fmtNum(e.jmlTrx)}</td>
+            <td class="px-3 py-2 text-right text-slate-500 num-tab whitespace-nowrap">${fmtRp(avgTrx)}</td>
+            <td class="px-3 py-2 text-right font-extrabold text-emerald-700 num-tab whitespace-nowrap">${fmtRp(e.totalNominal)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap"><button type="button" data-open-hist="${esc(e.nama)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d3b3c] hover:bg-teal-900 text-white text-[10px] font-bold transition">Riwayat</button></td>
+          </tr>`;
+        } else {
+          const depCls = e.saldoDeposit < 0 ? 'text-rose-700 font-extrabold' : (e.saldoDeposit > 0 ? 'text-emerald-700 font-bold' : 'text-slate-500');
+          const stChips = e.statusesArr.map(s => {
+            const cls = s === 'AKTIF' ? 'bg-emerald-100 text-emerald-800' : (s === 'CUTI' ? 'bg-amber-100 text-amber-800' : (s.includes('TIDAK') ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'));
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cls}">${esc(s)}</span>`;
+          }).join(' ');
+          const pShow = e.batchesArr.slice(0, 3).join(', ') + (e.batchesArr.length > 3 ? ` (+${e.batchesArr.length - 3})` : '');
+          return `<tr>
+            <td class="px-3 py-2 text-center text-slate-400 num-tab">${no}</td>
+            <td class="px-3 py-2 font-bold text-slate-800">${esc(e.nama)}${ktLine}</td>
+            <td class="px-3 py-2 text-slate-600"><span class="font-semibold text-[#0d3b3c]">${esc(e.programsArr.join(', '))}</span><div class="text-[10px] text-slate-400">${esc(pShow)}</div></td>
+            <td class="px-3 py-2 text-center font-semibold num-tab">${fmtNum(e.jmlKelas)}</td>
+            <td class="px-3 py-2 text-center num-tab ${depCls}">${fmtNum(e.saldoDeposit)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">${stChips || '-'}</td>
+            <td class="px-3 py-2 text-right font-extrabold text-emerald-700 num-tab whitespace-nowrap">${fmtRp(e.totalNominal)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap"><button type="button" data-open-hist="${esc(e.nama)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d3b3c] hover:bg-teal-900 text-white text-[10px] font-bold transition">Riwayat</button></td>
+          </tr>`;
+        }
+      }).join('') || `<tr><td colspan="${stream==='daurah'?9:8}" class="px-4 py-8 text-center text-slate-400">Tidak ada peserta yang cocok dengan filter.</td></tr>`;
+
+      return `<div class="space-y-4">
+        ${streamBar}
+        ${kpiCards}
+
+        <div class="lti-card p-4 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="kpYearSel" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              <option value="ALL">Semua Tahun</option>
+              ${years.map(y => `<option value="${y}" ${state.kpYear===String(y)?'selected':''}>${y}</option>`).join('')}
+            </select>
+            ${stream !== 'daurah' ? `<select id="kpStatusSel" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              <option value="ALL" ${state.kpStatus==='ALL'?'selected':''}>Semua Status</option>
+              <option value="AKTIF" ${state.kpStatus==='AKTIF'?'selected':''}>Aktif</option>
+              <option value="CUTI" ${state.kpStatus==='CUTI'?'selected':''}>Cuti</option>
+              <option value="STOP" ${state.kpStatus==='STOP'?'selected':''}>Tidak Lanjut</option>
+              <option value="MINUS" ${state.kpStatus==='MINUS'?'selected':''}>Deposit Minus</option>
+            </select>` : ''}
+            <select id="kpSortSel" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              <option value="nom_desc" ${state.kpSort==='nom_desc'?'selected':''}>Urut: Nominal Terbesar</option>
+              <option value="nom_asc" ${state.kpSort==='nom_asc'?'selected':''}>Urut: Nominal Terkecil</option>
+              <option value="trx_desc" ${state.kpSort==='trx_desc'?'selected':''}>Urut: ${stream==='daurah'?'Transaksi Terbanyak':'Kelas Terbanyak'}</option>
+              ${stream !== 'daurah' ? `<option value="dep_asc" ${state.kpSort==='dep_asc'?'selected':''}>Urut: Saldo Deposit Terendah</option>` : ''}
+              <option value="nama_asc" ${state.kpSort==='nama_asc'?'selected':''}>Urut: Nama (A–Z)</option>
+            </select>
+            <input id="kpSearchInp" type="search" value="${esc(state.kpSearch)}" placeholder="Cari nama peserta, batch, program..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-56" />
+          </div>
+          <button type="button" id="btnExpKeuPeserta" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d3b3c] text-white text-xs font-semibold"><i data-lucide="download" class="w-3.5 h-3.5"></i> Ekspor CSV</button>
+        </div>
+
+        <div class="lti-card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${streamBadgeCls}">${esc(stream==='daurah'?'Daurah':(stream==='privat'?'Privat':'Reguler'))}</span>
+              <h2 class="text-sm font-extrabold text-slate-900">Laporan Keuangan per Peserta — ${esc(streamLabel)}</h2>
+            </div>
+            <span class="text-[11px] text-slate-500">Halaman ${state.kpPage} / ${totalPages} (${fmtNum(totPeserta)} peserta unik)</span>
+          </div>
+          <div class="overflow-x-auto max-h-[560px]">
+            <table class="w-full text-xs text-left">
+              <thead class="sticky top-0 z-10">${tableHead}</thead>
+              <tbody class="divide-y divide-slate-100">${tableBody}</tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 border-t border-slate-200 flex items-center justify-between bg-slate-50">
+            <div class="text-[11px] text-slate-500">Menampilkan ${totPeserta ? (startIdx + 1) : 0}–${Math.min(startIdx + perPage, totPeserta)} dari ${fmtNum(totPeserta)} peserta</div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="kpPrev" class="px-3 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold ${state.kpPage<=1?'opacity-40 pointer-events-none':''}">Sebelumnya</button>
+              <button type="button" id="kpNext" class="px-3 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold ${state.kpPage>=totalPages?'opacity-40 pointer-events-none':''}">Berikutnya</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+
+    // ===== MODAL RIWAYAT PEMBAYARAN PESERTA (DAURAH + PRIVAT + REGULER + INVOICE TERBARU) =====
+    let __activeHistExport = [];
+    let __activeHistName = '';
+
+    function buildParticipantHistory(rawName) {
+      const target = String(rawName || '').trim();
+      const key = target.toLowerCase();
+      const kt = (typeof PESERTA_KONTAK !== 'undefined' && PESERTA_KONTAK[key]) ? PESERTA_KONTAK[key] : null;
+
+      // 1. Arsip Daurah 2023-2026 (chronological: oldest year first)
+      const daurahArsip = [];
+      for (let i = 0; i < DAURAH_PESERTA.length; i++) {
+        const r = DAURAH_PESERTA[i];
+        if (String(r[0] || '').trim().toLowerCase() === key) {
+          daurahArsip.push({
+            tahun: Number(r[1] || 0),
+            batch: String(r[2] || '').trim(),
+            program: String(r[3] || '').trim(),
+            trx: Number(r[4] || 0),
+            nominal: Number(r[5] || 0)
+          });
+        }
+      }
+      daurahArsip.sort((a, b) => a.tahun - b.tahun || a.batch.localeCompare(b.batch));
+
+      // 2. Transaksi Daurah Terbaru (Live: Copy of Penerimaan, 150 terbaru)
+      const daurahLive = [];
+      const recArr = (state.liveData && state.liveData.daurah && state.liveData.daurah.finance && Array.isArray(state.liveData.daurah.finance.penerimaanRecent))
+        ? state.liveData.daurah.finance.penerimaanRecent : [];
+      recArr.forEach(t => {
+        if (String(t.nama || '').trim().toLowerCase() === key) daurahLive.push(t);
+      });
+
+      // 3. Kelas Privat & Reguler (Live)
+      const nips = new Set();
+      const privatRows = [];
+      const regulerRows = [];
+      if (state.liveData) {
+        (state.liveData.privat || []).forEach(r => {
+          if (String(r.nama || '').trim().toLowerCase() === key) {
+            privatRows.push(r);
+            if (r.nip) nips.add(String(r.nip).trim().toLowerCase());
+          }
+        });
+        (state.liveData.reguler || []).forEach(r => {
+          if (String(r.nama || '').trim().toLowerCase() === key) {
+            regulerRows.push(r);
+            if (r.nip) nips.add(String(r.nip).trim().toLowerCase());
+          }
+        });
+      }
+
+      // 4. Riwayat Invoice Himpunan INV (Live: 300 terbaru)
+      const invItems = [];
+      const hArr = (state.liveData && state.liveData.himpunanInv && Array.isArray(state.liveData.himpunanInv.items))
+        ? state.liveData.himpunanInv.items : [];
+      hArr.forEach(inv => {
+        const pName = String(inv.peserta || '').trim().toLowerCase();
+        const tName = String(inv.tertagih || '').trim().toLowerCase();
+        const iNip = String(inv.nip || '').trim().toLowerCase();
+        if (pName === key || tName === key || (iNip && nips.has(iNip))) {
+          invItems.push(inv);
+        }
+      });
+
+      const totDaurahNom = daurahArsip.reduce((s, r) => s + r.nominal, 0);
+      const totDaurahTrx = daurahArsip.reduce((s, r) => s + r.trx, 0);
+      const totDaurahLiveNom = daurahLive.reduce((s, r) => s + Number(r.nominal || 0), 0);
+      const totKelasNom = privatRows.concat(regulerRows).reduce((s, r) => s + Number(r.total || 0), 0);
+      const totInvNom = invItems.reduce((s, r) => s + Number(r.nominal || 0), 0);
+      const firstYear = daurahArsip.length ? daurahArsip[0].tahun : null;
+      const lastYear = daurahArsip.length ? daurahArsip[daurahArsip.length - 1].tahun : null;
+
+      return {
+        nama: target,
+        kontakWa: kt ? (kt.wa || '') : '',
+        kontakEmail: kt ? (kt.email || '') : '',
+        daurahArsip, daurahLive, privatRows, regulerRows, invItems,
+        totDaurahNom, totDaurahTrx, totDaurahLiveNom, totKelasNom, totInvNom,
+        firstYear, lastYear
+      };
+    }
+
+    let __histReqSeq = 0;
+
+    function renderPaymentHistoryBody(h, remoteState) {
+      const body = document.getElementById('histModalBody');
+      if (!body) return;
+
+      const daurahLive = (remoteState && remoteState.ok && Array.isArray(remoteState.daurahPayments))
+        ? remoteState.daurahPayments : h.daurahLive;
+      const invItems = (remoteState && remoteState.ok && Array.isArray(remoteState.himpunanItems))
+        ? remoteState.himpunanItems : h.invItems;
+      const isFullServer = !!(remoteState && remoteState.ok);
+
+      const totDaurahLiveNom = daurahLive.reduce((s, r) => s + Number(r.nominal || 0), 0);
+      const totInvNom = invItems.reduce((s, r) => s + Number(r.nominal || 0), 0);
+
+      // Update CSV export rows with the most complete data available
+      __activeHistExport = [];
+      h.daurahArsip.forEach(r => __activeHistExport.push({
+        Sumber: 'Arsip Daurah 2023-2026', Tahun_Tanggal: r.tahun, Program_Batch: r.program + ' / ' + r.batch, No_Invoice: '-', Metode: '-', Status: 'TERDAFTAR', Jml_Trx: r.trx, Nominal_Rp: r.nominal, Penerima: '-'
+      }));
+      daurahLive.forEach(t => __activeHistExport.push({
+        Sumber: isFullServer ? 'Daurah Lengkap (Copy of Penerimaan)' : 'Live Daurah (150 terbaru)', Tahun_Tanggal: t.tglTrf || t.tglCatat || '-', Program_Batch: t.program || '-', No_Invoice: t.nomorInv || '-', Metode: t.metode || '-', Status: 'TERBAYAR', Jml_Trx: 1, Nominal_Rp: Number(t.nominal || 0), Penerima: t.penerima || '-'
+      }));
+      h.privatRows.concat(h.regulerRows).forEach(r => __activeHistExport.push({
+        Sumber: 'Kelas ' + (r.sumber || 'Live'), Tahun_Tanggal: r.kelasTerbaru || '-', Program_Batch: (r.program || '-') + ' / ' + (r.kelompok || '-'), No_Invoice: '-', Metode: 'Deposit: ' + (r.saldoDeposit || 0), Status: r.status || '-', Jml_Trx: 1, Nominal_Rp: Number(r.total || 0), Penerima: r.pengajar || '-'
+      }));
+      invItems.forEach(inv => __activeHistExport.push({
+        Sumber: isFullServer ? 'Himpunan INV Lengkap' : 'Himpunan INV (300 terbaru)', Tahun_Tanggal: inv.tglTrf || inv.periode || '-', Program_Batch: inv.program || '-', No_Invoice: inv.nomorInv || '-', Metode: inv.metode || '-', Status: inv.status || '-', Jml_Trx: 1, Nominal_Rp: Number(inv.nominal || 0), Penerima: inv.penerima || '-'
+      }));
+
+      const sections = [];
+
+      // Summary KPI bar
+      sections.push(`<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Arsip Daurah</div>
+          <div class="text-base font-extrabold text-amber-700 num-tab mt-0.5">${fmtRp(h.totDaurahNom)}</div>
+          <div class="text-[10px] text-slate-500">${fmtNum(h.daurahArsip.length)} batch &bull; ${fmtNum(h.totDaurahTrx)} trx</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Kelas Privat/Reguler</div>
+          <div class="text-base font-extrabold text-sky-700 num-tab mt-0.5">${fmtRp(h.totKelasNom)}</div>
+          <div class="text-[10px] text-slate-500">${fmtNum(h.privatRows.length)} privat &bull; ${fmtNum(h.regulerRows.length)} reguler</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-500">${isFullServer ? 'Invoice Lengkap' : 'Invoice Live'}</div>
+          <div class="text-base font-extrabold text-emerald-700 num-tab mt-0.5">${fmtRp(totInvNom)}</div>
+          <div class="text-[10px] text-slate-500">${fmtNum(invItems.length)} invoice ditemukan</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-500">${isFullServer ? 'Trx Daurah Lengkap' : 'Trx Daurah Terbaru'}</div>
+          <div class="text-base font-extrabold text-[#0d3b3c] num-tab mt-0.5">${fmtRp(totDaurahLiveNom)}</div>
+          <div class="text-[10px] text-slate-500">${fmtNum(daurahLive.length)} transaksi ditemukan</div>
+        </div>
+      </div>`);
+
+      // Server status banner
+      if (remoteState && remoteState.loading) {
+        sections.push(`<div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-[11px] text-sky-900">
+          <strong>Memuat seluruh riwayat dari server...</strong> Mengecek semua baris <em>Copy of Penerimaan</em> &amp; <em>Himpunan INV</em> tanpa batas 150/300.
+        </div>`);
+      } else if (isFullServer) {
+        sections.push(`<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[11px] text-emerald-900">
+          <strong>✓ Riwayat lengkap dari server dimuat:</strong> ${fmtNum(daurahLive.length)} transaksi Daurah &amp; ${fmtNum(invItems.length)} invoice Privat/Reguler (urut dari pertama s.d. terbaru).
+        </div>`);
+      } else if (remoteState && remoteState.error) {
+        sections.push(`<div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[11px] text-amber-900">
+          <strong>Info:</strong> Menampilkan data cepat yang tersedia (${esc(remoteState.error)}). Pastikan backend Apps Script v5 sudah di-deploy untuk menarik seluruh baris historis tanpa batas 150/300.
+        </div>`);
+      }
+
+      // Section 1: Daurah Arsip
+      sections.push(`<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-200 bg-amber-50/70 flex items-center justify-between">
+          <div class="font-extrabold text-slate-800">1. Riwayat Daurah — Arsip (2023–2026)</div>
+          <span class="text-[10px] font-bold text-amber-800">${fmtNum(h.daurahArsip.length)} batch</span>
+        </div>
+        ${h.daurahArsip.length ? `<div class="overflow-x-auto"><table class="w-full text-[11px] text-left">
+          <thead class="bg-slate-50 text-slate-500"><tr><th class="px-3 py-2">Tahun</th><th class="px-3 py-2">Program</th><th class="px-3 py-2">Kode Batch</th><th class="px-3 py-2 text-center">Jml Trx</th><th class="px-3 py-2 text-right">Total Nominal</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${h.daurahArsip.map(r => `<tr>
+            <td class="px-3 py-2 font-semibold">${r.tahun}</td>
+            <td class="px-3 py-2 font-mono font-bold text-[#0d3b3c]">${esc(r.program)}</td>
+            <td class="px-3 py-2">${esc(r.batch)}</td>
+            <td class="px-3 py-2 text-center num-tab">${fmtNum(r.trx)}</td>
+            <td class="px-3 py-2 text-right font-bold text-emerald-700 num-tab">${fmtRp(r.nominal)}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : `<div class="px-4 py-4 text-slate-400">Tidak ada riwayat Daurah pada arsip 2023–2026.</div>`}
+      </div>`);
+
+      // Section 2: Daurah Payments (Full Server or Live 150)
+      sections.push(`<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-200 bg-teal-50/70 flex items-center justify-between">
+          <div class="font-extrabold text-slate-800">2. Transaksi Daurah — Copy of Penerimaan ${isFullServer ? '(Lengkap)' : '(Terbaru)'}</div>
+          <span class="text-[10px] font-bold text-teal-800">${isFullServer ? (fmtNum(daurahLive.length) + ' transaksi (seluruh riwayat)') : (state.liveData ? (fmtNum(daurahLive.length) + ' cocok (dari 150 terbaru)') : 'Menunggu server')}</span>
+        </div>
+        ${daurahLive.length ? `<div class="overflow-x-auto"><table class="w-full text-[11px] text-left">
+          <thead class="bg-slate-50 text-slate-500"><tr><th class="px-3 py-2">Tgl Transfer</th><th class="px-3 py-2">Program</th><th class="px-3 py-2">No. Invoice</th><th class="px-3 py-2">Metode</th><th class="px-3 py-2">Penerima</th><th class="px-3 py-2 text-right">Nominal</th><th class="px-3 py-2 text-center">Bukti</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${daurahLive.map(t => `<tr>
+            <td class="px-3 py-2 whitespace-nowrap">${esc(t.tglTrf || t.tglCatat || '-')}</td>
+            <td class="px-3 py-2 font-semibold">${esc(t.program || '-')}</td>
+            <td class="px-3 py-2 font-mono text-[10px]">${esc(t.nomorInv || '-')}</td>
+            <td class="px-3 py-2">${esc(t.metode || '-')}</td>
+            <td class="px-3 py-2">${esc(t.penerima || '-')}</td>
+            <td class="px-3 py-2 text-right font-bold text-emerald-700 num-tab whitespace-nowrap">${fmtRp(t.nominal || 0)}</td>
+            <td class="px-3 py-2 text-center">${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" class="text-sky-700 underline font-semibold">Lihat</a>` : '-'}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : `<div class="px-4 py-4 text-slate-400">${isFullServer ? 'Tidak ada transaksi Daurah atas nama ini di Copy of Penerimaan.' : 'Tidak ditemukan di data cepat saat ini.'}</div>`}
+      </div>`);
+
+      // Section 3: Privat & Reguler Classes
+      const allLiveClasses = h.privatRows.map(r => ({...r, _kat: 'Privat'})).concat(h.regulerRows.map(r => ({...r, _kat: 'Reguler'})));
+      sections.push(`<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-200 bg-sky-50/70 flex items-center justify-between">
+          <div class="font-extrabold text-slate-800">3. Riwayat Kelas Privat &amp; Reguler (Live)</div>
+          <span class="text-[10px] font-bold text-sky-800">${state.liveData ? (fmtNum(allLiveClasses.length) + ' kelas') : 'Belum dimuat'}</span>
+        </div>
+        ${allLiveClasses.length ? `<div class="overflow-x-auto"><table class="w-full text-[11px] text-left">
+          <thead class="bg-slate-50 text-slate-500"><tr><th class="px-3 py-2">Kategori</th><th class="px-3 py-2">Program / Kelompok</th><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2 text-center">Deposit</th><th class="px-3 py-2 text-center">Status</th><th class="px-3 py-2 text-right">Total Nilai</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${allLiveClasses.map(r => {
+            const kCls = r._kat === 'Privat' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800';
+            const dCls = Number(r.saldoDeposit || 0) < 0 ? 'text-rose-700 font-bold' : 'text-slate-700';
+            return `<tr>
+              <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${kCls}">${r._kat}</span></td>
+              <td class="px-3 py-2 font-semibold">${esc(r.program || r.jenisKelas || '-')}<div class="text-[10px] text-slate-400">${esc(r.kelompok || '')} ${r.kelasTerbaru ? '• ' + esc(r.kelasTerbaru) : ''}</div></td>
+              <td class="px-3 py-2">${esc(r.pengajar || '-')}</td>
+              <td class="px-3 py-2 text-center num-tab ${dCls}">${fmtNum(r.saldoDeposit || 0)}</td>
+              <td class="px-3 py-2 text-center font-semibold">${esc(r.status || '-')}</td>
+              <td class="px-3 py-2 text-right font-bold text-emerald-700 num-tab whitespace-nowrap">${fmtRp(r.total || 0)}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>` : `<div class="px-4 py-4 text-slate-400">${state.liveData ? 'Tidak tercatat di kelas Privat maupun Reguler.' : 'Klik Muat Live untuk melihat riwayat kelas Privat & Reguler.'}</div>`}
+      </div>`);
+
+      // Section 4: Himpunan INV (Full Server or Live 300)
+      sections.push(`<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-200 bg-emerald-50/70 flex items-center justify-between">
+          <div class="font-extrabold text-slate-800">4. Riwayat Invoice — Himpunan INV ${isFullServer ? '(Lengkap)' : '(Terbaru)'}</div>
+          <span class="text-[10px] font-bold text-emerald-800">${isFullServer ? (fmtNum(invItems.length) + ' invoice (seluruh riwayat)') : (state.liveData ? (fmtNum(invItems.length) + ' cocok (dari 300 terbaru)') : 'Menunggu server')}</span>
+        </div>
+        ${invItems.length ? `<div class="overflow-x-auto"><table class="w-full text-[11px] text-left">
+          <thead class="bg-slate-50 text-slate-500"><tr><th class="px-3 py-2">Periode / Tgl</th><th class="px-3 py-2">No. Invoice</th><th class="px-3 py-2">Program</th><th class="px-3 py-2">Metode</th><th class="px-3 py-2 text-center">Status</th><th class="px-3 py-2 text-right">Nominal</th><th class="px-3 py-2 text-center">Bukti</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${invItems.map(inv => {
+            const stCls = inv.status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : (inv.status === 'Partial' ? 'bg-amber-100 text-amber-800' : (inv.status === 'GalBay' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'));
+            return `<tr>
+              <td class="px-3 py-2 whitespace-nowrap"><div class="font-semibold">${esc(inv.periode || '-')}</div><div class="text-[10px] text-slate-400">${esc(inv.tglTrf || '')}</div></td>
+              <td class="px-3 py-2 font-mono text-[10px]">${esc(inv.nomorInv || '-')}</td>
+              <td class="px-3 py-2">${esc(inv.program || '-')}</td>
+              <td class="px-3 py-2">${esc(inv.metode || '-')}</td>
+              <td class="px-3 py-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stCls}">${esc(inv.status || '-')}</span></td>
+              <td class="px-3 py-2 text-right font-bold text-emerald-700 num-tab whitespace-nowrap">${fmtRp(inv.nominal || 0)}</td>
+              <td class="px-3 py-2 text-center">${inv.bukti ? `<a href="${esc(inv.bukti)}" target="_blank" rel="noopener" class="text-sky-700 underline font-semibold">Lihat</a>` : '-'}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>` : `<div class="px-4 py-4 text-slate-400">${isFullServer ? 'Tidak ada invoice atas nama ini di Himpunan INV.' : 'Tidak ditemukan di data cepat saat ini.'}</div>`}
+      </div>`);
+
+      body.innerHTML = sections.join('');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function openPaymentHistoryModal(rawName) {
+      const modal = document.getElementById('histModal');
+      const title = document.getElementById('histModalTitle');
+      const sub = document.getElementById('histModalSub');
+      if (!modal) return;
+
+      const h = buildParticipantHistory(rawName);
+      __activeHistName = h.nama;
+      title.textContent = h.nama;
+      const subParts = [];
+      if (h.kontakWa) subParts.push('WA: ' + h.kontakWa);
+      if (h.kontakEmail) subParts.push(h.kontakEmail);
+      if (h.firstYear && h.lastYear) subParts.push('Arsip Daurah: ' + h.firstYear + (h.lastYear !== h.firstYear ? '–' + h.lastYear : ''));
+      sub.textContent = subParts.join(' • ') || 'Riwayat lintas Daurah, Privat, Reguler & Invoice';
+
+      // Render instant data first + loading banner for full server history
+      renderPaymentHistoryBody(h, { loading: true });
+      modal.classList.remove('hidden');
+
+      // Fetch complete participant history from Apps Script (?action=history)
+      const seq = ++__histReqSeq;
+      let nipParam = '';
+      const firstLive = h.privatRows[0] || h.regulerRows[0];
+      if (firstLive && firstLive.nip) nipParam = String(firstLive.nip).trim();
+
+      let baseUrl = DEFAULT_URL;
+      try { baseUrl = localStorage.getItem(URL_KEY) || DEFAULT_URL; } catch(e) {}
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const qs = 'action=history&nama=' + encodeURIComponent(h.nama) + (nipParam ? '&nip=' + encodeURIComponent(nipParam) : '') + '&_t=' + Date.now();
+
+      fetch(baseUrl + sep + qs, { method: 'GET', redirect: 'follow', cache: 'no-store' })
+        .then(res => res.json())
+        .then(json => {
+          if (seq !== __histReqSeq) return;
+          if (json && json.ok) {
+            renderPaymentHistoryBody(h, json);
+          } else {
+            renderPaymentHistoryBody(h, { error: (json && json.error) || 'endpoint history belum tersedia' });
+          }
+        })
+        .catch(err => {
+          if (seq !== __histReqSeq) return;
+          renderPaymentHistoryBody(h, { error: (err && err.message) ? err.message : 'gagal menghubungi server' });
+        });
+    }
+
     // ===== TAB 2: CATATAN PESERTA TERPADU (DAURAH + PRIVAT + REGULER) =====
     function buildUnifiedPeserta(scope) {
       // scope: 'pes_all' | 'pes_daurah' | 'pes_privat' | 'pes_reguler'
@@ -604,6 +1206,7 @@
                   <th class="px-3 py-2.5 text-right">Nominal</th>
                   <th class="px-3 py-2.5">Kontak / Alamat</th>
                   <th class="px-3 py-2.5">Status</th>
+                  <th class="px-3 py-2.5 text-center w-24">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -618,8 +1221,9 @@
                     <td class="px-3 py-2 text-right font-semibold num-tab">${fmtRp(r.nominal)}</td>
                     <td class="px-3 py-2 text-[11px] text-slate-600">${(() => { const pk = PESERTA_KONTAK[String(r.nama||'').toLowerCase().trim()]; return pk ? esc([pk.wa, pk.email].filter(Boolean).join(' • ')) : '<span class="text-slate-400">Belum ada di arsip</span>'; })()}</td>
                     <td class="px-3 py-2 text-[11px] text-slate-600">${esc(r.status)}</td>
+                    <td class="px-3 py-2 text-center whitespace-nowrap"><button type="button" data-open-hist="${esc(r.nama)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d3b3c] hover:bg-teal-900 text-white text-[10px] font-bold transition">Riwayat</button></td>
                   </tr>`;
-                }).join('') || '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Tidak ada peserta yang cocok.</td></tr>'}
+                }).join('') || '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">Tidak ada peserta yang cocok.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -1020,6 +1624,7 @@
       else if (state.tab === 'kegiatan') root.innerHTML = renderKegiatan();
       else if (state.tab === 'evaluasi') root.innerHTML = renderEvaluasi();
       else if (state.tab === 'live_fin') root.innerHTML = renderLiveFin();
+      else if (state.tab === 'keu_peserta') root.innerHTML = renderKeuPeserta();
       else if (state.tab === 'tim_staf_kontak') root.innerHTML = renderStafKontak();
       else if (state.tab.startsWith('keg_')) root.innerHTML = renderKegiatanRiwayat();
       else if (state.tab.startsWith('tim_')) root.innerHTML = renderTimPanitia();
@@ -1067,6 +1672,42 @@
         const rows = buildUnifiedKegiatanRiwayat(state.tab);
         exportCsv('LTI_Riwayat_Kegiatan_' + state.tab + '.csv', rows.map(r => ({ Jenis: r.jenis, Kode: r.code, Program: r.nama, Tahun_Mulai: r.tahunMulai, Periode: r.periode, Jml_Batch: r.jmlBatch, Peserta_Unik: r.pesertaUnik, Rata_Hadir: r.avgHadir||'', Total_Kas_Rp: r.totalKas, Status: r.status })));
       });
+      document.querySelectorAll('[data-kp-stream]').forEach(b => b.addEventListener('click', () => {
+        const nextStream = b.getAttribute('data-kp-stream');
+        state.kpStream = nextStream;
+        state.kpYear = 'ALL';
+        state.kpStatus = 'ALL';
+        state.kpPage = 1;
+        if (nextStream === 'daurah' && state.kpSort === 'dep_asc') state.kpSort = 'nom_desc';
+        render();
+      }));
+      const kpy = document.getElementById('kpYearSel'); if (kpy) kpy.addEventListener('change', e => { state.kpYear = e.target.value; state.kpPage = 1; render(); });
+      const kpst = document.getElementById('kpStatusSel'); if (kpst) kpst.addEventListener('change', e => { state.kpStatus = e.target.value; state.kpPage = 1; render(); });
+      const kps = document.getElementById('kpSortSel'); if (kps) kps.addEventListener('change', e => { state.kpSort = e.target.value; state.kpPage = 1; render(); });
+      const kpsh = document.getElementById('kpSearchInp'); if (kpsh) kpsh.addEventListener('input', e => { state.kpSearch = e.target.value; state.kpPage = 1; const p = e.target.selectionStart||0; render(); const el = document.getElementById('kpSearchInp'); if (el) { el.focus(); try { el.setSelectionRange(p,p); } catch(_){} } });
+      const kpp = document.getElementById('kpPrev'); if (kpp) kpp.addEventListener('click', () => { if (state.kpPage > 1) { state.kpPage--; render(); } });
+      const kpn = document.getElementById('kpNext'); if (kpn) kpn.addEventListener('click', () => { state.kpPage++; render(); });
+      const ekp = document.getElementById('btnExpKeuPeserta'); if (ekp) ekp.addEventListener('click', () => {
+        const stream = state.kpStream || 'daurah';
+        const base = buildKeuPesertaByStream(stream);
+        const q = (state.kpSearch || '').toLowerCase().trim();
+        const rows = base.filter(e => {
+          if (state.kpYear !== 'ALL' && !e.years.has(Number(state.kpYear))) return false;
+          if (stream !== 'daurah' && state.kpStatus !== 'ALL') {
+            if (state.kpStatus === 'MINUS') { if (!e.hasMinus && e.saldoDeposit >= 0) return false; }
+            else if (state.kpStatus === 'STOP') { if (!e.statusesArr.some(s => s.includes('TIDAK'))) return false; }
+            else if (!e.statusesArr.includes(state.kpStatus)) return false;
+          }
+          if (q && !(e.nama + ' ' + e.batchesArr.join(' ') + ' ' + e.programsArr.join(' ') + ' ' + e.kontakWa + ' ' + e.kontakEmail).toLowerCase().includes(q)) return false;
+          return true;
+        });
+        if (stream === 'daurah') {
+          exportCsv('LTI_Keu_Peserta_Daurah.csv', rows.map(e => ({ Nama: e.nama, Tahun: e.yearsArr.join('; '), Program: e.programsArr.join('; '), Batch: e.batchesArr.join('; '), Jml_Batch: e.jmlKelas, Jml_Trx: e.jmlTrx, Rata_Trx_Rp: e.jmlTrx>0 ? Math.round(e.totalNominal/e.jmlTrx) : 0, Total_Nominal_Rp: e.totalNominal, WA: e.kontakWa, Email: e.kontakEmail })));
+        } else {
+          exportCsv('LTI_Keu_Peserta_' + (stream==='privat'?'Privat':'Reguler') + '.csv', rows.map(e => ({ Nama: e.nama, Kategori: e.jenis, Program: e.programsArr.join('; '), Kelompok: e.batchesArr.join('; '), Jml_Kelas: e.jmlKelas, Saldo_Deposit: e.saldoDeposit, Status: e.statusesArr.join('; '), Total_Nilai_Rp: e.totalNominal, WA: e.kontakWa, Email: e.kontakEmail })));
+        }
+      });
+      document.querySelectorAll('[data-open-hist]').forEach(b => b.addEventListener('click', () => openPaymentHistoryModal(b.getAttribute('data-open-hist'))));
       const bi = document.getElementById('btnLiveInside'); if (bi) bi.addEventListener('click', fetchLive);
       const br = document.getElementById('btnRetryLive'); if (br) br.addEventListener('click', fetchLive);
 
@@ -1079,6 +1720,12 @@
     });
     document.getElementById('btnLoadLive').addEventListener('click', fetchLive);
     document.getElementById('btnPrint').addEventListener('click', () => window.print());
+    const histModalEl = document.getElementById('histModal');
+    const btnHistClose = document.getElementById('btnHistClose');
+    const btnHistExpCsv = document.getElementById('btnHistExpCsv');
+    if (btnHistClose && histModalEl) btnHistClose.addEventListener('click', () => histModalEl.classList.add('hidden'));
+    if (histModalEl) histModalEl.addEventListener('click', e => { if (e.target === histModalEl) histModalEl.classList.add('hidden'); });
+    if (btnHistExpCsv) btnHistExpCsv.addEventListener('click', () => exportCsv('LTI_Riwayat_Bayar_' + (__activeHistName || 'Peserta').replace(/[^a-zA-Z0-9]+/g, '_') + '.csv', __activeHistExport));
     try { const cached = localStorage.getItem(CACHE_KEY); if (cached) state.liveData = JSON.parse(cached); } catch(e){}
     render();
     document.getElementById('btnBackMain').addEventListener('click', () => {
@@ -1097,5 +1744,24 @@
       window.location.href = './index.html';
     });
   </script>
+
+  <!-- Modal Riwayat Pembayaran Peserta -->
+  <div id="histModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-[#0d3b3c] text-white flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Riwayat Pembayaran Peserta</div>
+          <h3 id="histModalTitle" class="text-base font-extrabold truncate">-</h3>
+          <div id="histModalSub" class="text-[11px] text-teal-100 truncate"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btnHistExpCsv" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">Ekspor CSV</button>
+          <button type="button" id="btnHistClose" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Tutup</button>
+        </div>
+      </div>
+      <div id="histModalBody" class="p-5 overflow-y-auto space-y-5 text-xs bg-slate-50/60"></div>
+    </div>
+  </div>
+
 </body>
 </html>
