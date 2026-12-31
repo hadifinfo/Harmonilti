@@ -2303,8 +2303,16 @@
         <p style="margin-top:12px;">Demikian akad ini dibuat dalam rangkap dua bermeterai cukup tanpa adanya paksaan dari pihak manapun.</p>
         <table style="width:100%;margin-top:18px;border-collapse:collapse;text-align:center;font-size:12pt;">
           <tr>
-            <td style="width:50%;vertical-align:top;">Pihak Pertama,<br><br><br><br><strong>(${signer})</strong></td>
-            <td style="width:50%;vertical-align:top;">Pihak Kedua,<br><br><br><br><strong>(${tujuan})</strong></td>
+            <td style="width:50%;vertical-align:top;padding:0 12px;">
+              <div>Pihak Pertama,</div>
+              <div class="sig-space se-lti-sig-space" style="height:76px;position:relative;overflow:visible;display:flex;align-items:center;justify-content:center;margin:4px auto;max-width:220px;"></div>
+              <div><strong>(${signer})</strong></div>
+            </td>
+            <td style="width:50%;vertical-align:top;padding:0 12px;">
+              <div>Pihak Kedua,</div>
+              <div class="sig-space se-emp-sig-space" style="height:76px;position:relative;overflow:visible;display:flex;align-items:center;justify-content:center;margin:4px auto;max-width:220px;"></div>
+              <div><strong>(${tujuan})</strong></div>
+            </td>
           </tr>
         </table>`;
 
@@ -5679,10 +5687,34 @@
           : 'Otomatis: aset belum tersedia';
       }
 
+      window.__seUpgradeLegacySigTable_ = function (preview) {
+        if (!preview) return;
+        if (preview.querySelector('.se-lti-sig-space') && preview.querySelector('.se-emp-sig-space')) return;
+        preview.querySelectorAll('td').forEach((td) => {
+          if (td.querySelector('.se-lti-sig-space, .se-emp-sig-space')) return;
+          const txt = String(td.textContent || '').trim();
+          const isLeft = /^Pihak\s+(Pertama|Kesatu)/i.test(txt);
+          const isRight = /^Pihak\s+Kedua/i.test(txt);
+          if (!isLeft && !isRight) return;
+          const brs = td.querySelectorAll('br');
+          if (brs.length >= 2) {
+            const strong = td.querySelector('strong');
+            const nameHtml = strong ? strong.outerHTML : '';
+            const label = isLeft ? 'Pihak Pertama,' : 'Pihak Kedua,';
+            const cls = isLeft ? 'sig-space se-lti-sig-space' : 'sig-space se-emp-sig-space';
+            td.style.padding = '0 12px';
+            td.innerHTML = '<div>' + label + '</div>' +
+              '<div class="' + cls + '" style="height:76px;position:relative;overflow:visible;display:flex;align-items:center;justify-content:center;margin:4px auto;max-width:220px;"></div>' +
+              '<div>' + nameHtml + '</div>';
+          }
+        });
+      };
+
       window.updateSeAuthVisuals_ = function () {
         if (typeof window.syncSeMutualParafTtd_ === 'function') window.syncSeMutualParafTtd_();
         const preview = document.getElementById('previewContent');
         if (!preview) return;
+        if (typeof window.__seUpgradeLegacySigTable_ === 'function') window.__seUpgradeLegacySigTable_(preview);
         const pChecked = Boolean(document.getElementById('seChkParaf')?.checked);
         const tChecked = Boolean(document.getElementById('seChkTtd')?.checked && !document.getElementById('seChkTtd')?.disabled);
         const sChecked = Boolean(document.getElementById('seChkStamp')?.checked);
@@ -5704,7 +5736,7 @@
           if (oldOv) oldOv.remove();
           let html = '';
           if (sChecked && seAuth.stamp) {
-            html += `<img src="${seAuth.stamp}" alt="Stempel Resmi LTI" class="se-sig-stamp" style="position:absolute;left:-10px;top:50%;transform:translateY(-50%) rotate(-6deg);height:72px;width:auto;max-width:118px;opacity:0.86;object-fit:contain;z-index:1;pointer-events:none;display:block;margin:0;" />`;
+            html += `<img src="${seAuth.stamp}" alt="Stempel Resmi LTI" class="se-sig-stamp" style="position:absolute;left:0px;top:50%;transform:translateY(-50%) rotate(-6deg);height:70px;width:auto;max-width:118px;opacity:0.88;object-fit:contain;z-index:1;pointer-events:none;display:block;margin:0;" />`;
           }
           if (tChecked && seAuth.ttd) {
             html += `<img src="${seAuth.ttd}" alt="Tanda Tangan Resmi" class="se-sig-ttd" style="position:absolute;left:34px;top:50%;transform:translateY(-50%);height:66px;width:auto;max-width:155px;object-fit:contain;z-index:2;pointer-events:none;display:block;margin:0;" />`;
@@ -6944,6 +6976,7 @@
     window.applyEmpSigOverlay_ = function() {
       var preview = document.getElementById('previewContent') || document.getElementById('genPreview') || document.querySelector('.print-sheet');
       if (!preview) return;
+      if (typeof window.__seUpgradeLegacySigTable_ === 'function') window.__seUpgradeLegacySigTable_(preview);
       var sig = getCurrentSig();
       var slots = preview.querySelectorAll('.se-emp-sig-space');
       if (!slots.length) {
