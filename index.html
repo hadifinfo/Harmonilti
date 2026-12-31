@@ -12526,6 +12526,7 @@ function applyCustomSuratOverride_(key, defObj) {
   const all = st.users || [];
   const cntAdmin = all.filter(u => u.role === 'admin').length;
   const cntKadiv = all.filter(u => u.role === 'kadiv').length;
+  const cntAksesKhusus = all.filter(u => u.role === 'akses_khusus' || u.role === 'akses khusus').length;
   const cntTerbatas = all.filter(u => u.role === 'terbatas').length;
   const cntMqc = all.filter(u => u.role === 'mqc' || u.role === 'mqci' || u.role === 'mqc_koordinator').length;
   const cntStaff = all.filter(u => u.role === 'staff').length;
@@ -12562,10 +12563,11 @@ function applyCustomSuratOverride_(key, defObj) {
      </button>
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
      <div class="bg-white rounded-xl border border-slate-200/80 p-3 shadow-sm"><div class="text-[11px] text-slate-500">Total Akun</div><div class="text-xl font-bold text-slate-900 mt-0.5">${all.length}</div></div>
      <div class="bg-white rounded-xl border border-emerald-200/80 p-3 shadow-sm"><div class="text-[11px] text-emerald-700 font-medium">Admin</div><div class="text-xl font-bold text-emerald-800 mt-0.5">${cntAdmin}</div></div>
      <div class="bg-white rounded-xl border border-sky-200/80 p-3 shadow-sm"><div class="text-[11px] text-sky-700 font-medium">Kadiv</div><div class="text-xl font-bold text-sky-800 mt-0.5">${cntKadiv}</div></div>
+     <div class="bg-white rounded-xl border border-amber-300/80 p-3 shadow-sm"><div class="text-[11px] text-amber-800 font-medium">Akses Khusus</div><div class="text-xl font-bold text-amber-900 mt-0.5">${cntAksesKhusus}</div></div>
      <div class="bg-white rounded-xl border border-amber-200/80 p-3 shadow-sm"><div class="text-[11px] text-amber-700 font-medium">Terbatas</div><div class="text-xl font-bold text-amber-800 mt-0.5">${cntTerbatas}</div></div>
      <div class="bg-white rounded-xl border border-purple-200/80 p-3 shadow-sm"><div class="text-[11px] text-purple-700 font-medium">MQC</div><div class="text-xl font-bold text-purple-800 mt-0.5">${cntMqc}</div></div>
      <div class="bg-white rounded-xl border border-slate-200/80 p-3 shadow-sm"><div class="text-[11px] text-slate-600 font-medium">Staff</div><div class="text-xl font-bold text-slate-800 mt-0.5">${cntStaff}</div></div>
@@ -12721,8 +12723,15 @@ function applyCustomSuratOverride_(key, defObj) {
     try {
      const res = await callGatewayApi('adminUpdateUserRole', { targetEmail, newRole }, { silent: true });
      if (!res || !res.ok) throw new Error((res && (res.message || res.error)) || 'Gagal mengubah role (pastikan Apps Script v12 sudah di-deploy).');
-     if (userObj) userObj.role = res.role || newRole;
-     showToast(res.message || `Role ${targetEmail} diubah menjadi ${newRole}.`);
+     const savedRole = String(res.role || newRole).trim().toLowerCase();
+     if (userObj) userObj.role = savedRole;
+     if (savedRole !== String(newRole).trim().toLowerCase()) {
+      sel.value = savedRole;
+      if (statusEl) { statusEl.className = 'text-[11px] font-bold text-amber-700'; statusEl.textContent = 'Cek Script'; }
+      showToast(`Peringatan: server menyimpan sebagai "${savedRole}" (bukan "${newRole}"). Pastikan AuthGateway terbaru sudah di-deploy.`);
+      return;
+     }
+     showToast(res.message || `Role ${targetEmail} diubah menjadi ${savedRole}.`);
      if (statusEl) { statusEl.className = 'text-[11px] font-bold text-emerald-700'; statusEl.textContent = 'Tersimpan'; }
      if (rowEl) { rowEl.classList.remove('bg-amber-50/70'); rowEl.classList.add('bg-emerald-50'); setTimeout(() => render(), 600); }
     } catch (err) {
@@ -15327,8 +15336,11 @@ function applyCustomSuratOverride_(key, defObj) {
  const AUTH_SYNC_USERS_KEY = 'lti_auth_synced_users_v1';
  let lastGasAuthFetchMs = 0;
  const ADMIN_EMAIL_HASH = '';
- const RESTRICTED_ALLOWED_TABS = ['dashboard', 'evaluasi', 'kpi', 'mqc', 'surat', 'surat_eksternal', 'inbox', 'impor', 'pengecualian', 'izincuti', 'libur'];
- const STAFF_ALLOWED_TABS = ['dashboard', 'kpi', 'mqc', 'inbox', 'izincuti', 'libur'];
+ const RESTRICTED_ALLOWED_TABS = ['dashboard', 'evaluasi', 'kpi', 'mqc', 'surat', 'surat_eksternal', 'inbox', 'impor', 'pengecualian', 'izincuti', 'libur', 'ruang_online', 'chat'];
+ const AKSES_KHUSUS_ALLOWED_TABS = ['bank_data_live', 'dashboard', 'kpi', 'inbox', 'izincuti', 'libur', 'ruang_online', 'chat'];
+ const KADIV_ALLOWED_TABS = ['dashboard', 'kpi', 'mqc', 'evaluasi', 'izincuti', 'libur', 'inbox', 'ruang_online', 'chat'];
+ const MQC_KOORD_ALLOWED_TABS = ['dashboard', 'mqc', 'kpi', 'ruang_online', 'inbox', 'izincuti', 'libur', 'chat'];
+ const STAFF_ALLOWED_TABS = ['dashboard', 'kpi', 'mqc', 'ruang_online', 'inbox', 'izincuti', 'libur', 'chat'];
  function isKadivAccessUser(u) {
   if (!u) return false;
   const akses = String(u.akses || '').trim().toUpperCase();
@@ -15346,10 +15358,31 @@ function applyCustomSuratOverride_(key, defObj) {
   if (role === 'staf' || role === 'staff' || role === 'karyawan' || role === 'akses staf') return true;
   return false;
  }
+ function isAksesKhususRoleOnly_(u) {
+  if (!u) return false;
+  const r = String(u.role || u.akses || '').trim().toLowerCase();
+  return r === 'akses_khusus' || r === 'akses khusus' || r === 'khusus';
+ }
+ function isMqcKoordinatorUser_(u) {
+  if (!u) return false;
+  const r = String(u.role || u.akses || '').trim().toLowerCase();
+  return r === 'mqc_koordinator' || r === 'mqc koordinator' || r === 'koordinator mqc' || r === 'user mqc';
+ }
+ function isMqcTeacherUser_(u) {
+  if (!u) return false;
+  const r = String(u.role || u.akses || '').trim().toLowerCase();
+  return r === 'mqc' || r === 'mqci' || r === 'pengajar' || r === 'pengajar mqc';
+ }
  function resolveAllowedTabsForUser(u, hasExplicitRestricted = false) {
-  if (isKadivAccessUser(u) || isStaffAccessUser(u)) return STAFF_ALLOWED_TABS.slice();
+  if (typeof isMasterHrdAccount === 'function' && isMasterHrdAccount(u)) return null;
   if (!hasExplicitRestricted && isFullAdminUser(u)) return null;
-  return RESTRICTED_ALLOWED_TABS.slice();
+  const r = String((u && (u.role || u.akses)) || '').trim().toLowerCase();
+  if (r === 'terbatas') return RESTRICTED_ALLOWED_TABS.slice();
+  if (isAksesKhususRoleOnly_(u)) return AKSES_KHUSUS_ALLOWED_TABS.slice();
+  if (isKadivAccessUser(u)) return KADIV_ALLOWED_TABS.slice();
+  if (isMqcKoordinatorUser_(u)) return MQC_KOORD_ALLOWED_TABS.slice();
+  if (isMqcTeacherUser_(u) || isStaffAccessUser(u)) return STAFF_ALLOWED_TABS.slice();
+  return hasExplicitRestricted ? RESTRICTED_ALLOWED_TABS.slice() : STAFF_ALLOWED_TABS.slice();
  }
  function isFullAdminUser(u) {
   if (!u) return false;
