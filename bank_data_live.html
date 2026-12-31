@@ -285,7 +285,7 @@
       const lb = document.getElementById('liveBadge');
       if (lb) {
         if (state.liveData) {
-          lb.textContent = 'Live Privat/Reguler aktif (' + fmtNum(state.liveData.kpi?.privatTotal || 0) + ' / ' + fmtNum(state.liveData.kpi?.regulerTotal || 0) + ')';
+          lb.textContent = (state.liveData.cacheMode === 'snapshot' ? 'Cache Cepat ' : 'Live ') + 'Privat/Reguler (' + fmtNum(state.liveData.kpi?.privatTotal || 0) + ' / ' + fmtNum(state.liveData.kpi?.regulerTotal || 0) + ')';
           lb.className = 'px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-[11px] font-semibold text-emerald-900';
         } else {
           lb.textContent = 'Privat/Reguler: klik "Muat Live" di atas';
@@ -967,12 +967,29 @@
       state.loading = true; state.err = ''; render();
       try {
         const sep = url.includes('?') ? '&' : '?';
-        const resp = await fetch(url + sep + 'action=full&_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
-        const json = await resp.json();
+        // Coba mode snapshot cepat (?action=fast) dulu; otomatis fallback ke ?action=full bila cache belum dipasang
+        let json = null;
+        try {
+          const rFast = await fetch(url + sep + 'action=fast&_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+          json = await rFast.json();
+        } catch (_) { json = null; }
+        if (!json || !json.ok) {
+          const rFull = await fetch(url + sep + 'action=full&_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+          json = await rFull.json();
+        }
         state.loading = false;
-        if (json && json.ok) { state.liveData = json; try { localStorage.setItem(CACHE_KEY, JSON.stringify(json)); } catch(e){} showToast('Data live Privat & Reguler berhasil dimuat!'); }
-        else state.err = (json && json.error) || 'Respons tidak valid.';
-      } catch (err) { state.loading = false; state.err = 'Gagal terhubung: ' + (err && err.message ? err.message : err); }
+        if (json && json.ok) {
+          state.liveData = json;
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(json)); } catch(e){}
+          const info = json.cacheMode === 'snapshot' ? ('Snapshot cepat dimuat! (' + (json.cacheCreatedAt || '-') + ')') : 'Data live dimuat!';
+          showToast(info);
+        } else {
+          state.err = (json && json.error) || 'Respons tidak valid.';
+        }
+      } catch (err) {
+        state.loading = false;
+        state.err = 'Gagal terhubung: ' + (err && err.message ? err.message : err);
+      }
       render();
     }
 
