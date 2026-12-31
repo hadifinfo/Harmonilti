@@ -812,7 +812,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           <div class="relative lg:col-span-2">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input id="searchInput" type="text" placeholder="Cari nomor, keterangan, pembuat, nama file..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+            <input id="searchInput" type="text" placeholder="Cari nomor, penerima, keterangan, pembuat, nama file..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
           </div>
           <select id="filterJenis" class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30">
             <option value="">Semua Jenis Surat</option>
@@ -843,6 +843,7 @@
               <th class="py-3 px-4 font-semibold whitespace-nowrap">Nomor Surat</th>
               <th class="py-3 px-4 font-semibold">Jenis &amp; Divisi</th>
               <th class="py-3 px-4 font-semibold min-w-[220px]">Keterangan / Perihal</th>
+              <th class="py-3 px-4 font-semibold whitespace-nowrap">Penerima</th>
               <th class="py-3 px-4 font-semibold">Sifat</th>
               <th class="py-3 px-4 font-semibold">Pembuat</th>
               <th class="py-3 px-4 font-semibold text-right">Aksi</th>
@@ -1430,6 +1431,10 @@
             <input id="formNomorPreview" type="text" readonly class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 font-mono font-semibold" />
           </div>
           <div class="col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Penerima / Pihak Kedua</label>
+            <input id="formPenerima" type="text" placeholder="Contoh: Ajeng / Ust. Habsy / Bank BCA LTI Care" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white" />
+          </div>
+          <div class="col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Keterangan / Perihal</label>
             <textarea id="formKeterangan" rows="2" required placeholder="Ringkasan isi atau tujuan surat..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white"></textarea>
           </div>
@@ -1917,7 +1922,7 @@
         if (fDiv && r.kodeDivisi !== fDiv) return false;
         if (fThn && String(r.tahun) !== fThn) return false;
         if (q) {
-          const hay = `${r.noUrut} ${r.nomor} ${r.jenisSurat} ${r.keterangan} ${r.pembuat} ${r.linkSurat} ${r.divisi}`.toLowerCase();
+          const hay = `${r.noUrut} ${r.nomor} ${r.jenisSurat} ${r.penerima || ''} ${r.keterangan} ${r.pembuat} ${r.linkSurat} ${r.divisi}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1964,10 +1969,14 @@
             : '';
           const safeLink = safeUrl(r.linkSurat);
           const isHttpLink = /^https?:\/\//i.test(safeLink);
-          const linkHtml = safeLink
-            ? (isHttpLink
-                ? `<div class="mt-0.5"><a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700 hover:text-emerald-900 underline decoration-emerald-400 underline-offset-2 max-w-[260px] truncate" title="Buka PDF: ${escapeHtml(safeLink)}">📎 Buka PDF Bertanda Tangan</a></div>`
-                : `<div class="mt-0.5 text-[10px] text-slate-500 truncate max-w-[260px]" title="Nama file lama (belum ada tautan Drive): ${escapeHtml(safeLink)}">📄 ${escapeHtml(safeLink)} <span class="text-slate-400">(belum ada link)</span></div>`)
+          const ketUrlMatch = String(r.keterangan || '').match(/(https?:\/\/[^\s"'<>]+)/i);
+          const ketFallbackUrl = ketUrlMatch ? safeUrl(ketUrlMatch[1]) : '';
+          const effectivePdfUrl = isHttpLink ? safeLink : (ketFallbackUrl && /^https?:\/\//i.test(ketFallbackUrl) ? ketFallbackUrl : '');
+          const cleanKetText = ketFallbackUrl
+            ? String(r.keterangan || '').replace(ketUrlMatch[1], '').replace(/\s{2,}/g, ' ').trim()
+            : String(r.keterangan || '');
+          const linkHtml = (!effectivePdfUrl && safeLink)
+            ? `<div class="mt-0.5 text-[10px] text-slate-500 truncate max-w-[260px]" title="Nama file lama (belum ada tautan Drive): ${escapeHtml(safeLink)}">📄 ${escapeHtml(safeLink)} <span class="text-slate-400">(belum ada link)</span></div>`
             : '';
           return `
             <tr class="${rowCls}">
@@ -1981,10 +1990,11 @@
                 <div class="text-[11px] text-slate-500">${escapeHtml(r.kodeDivisi)} — ${escapeHtml(r.divisi)}</div>
               </td>
               <td class="py-3 px-4">
-                <div class="text-slate-800">${escapeHtml(r.keterangan)}</div>
+                <div class="text-slate-800">${escapeHtml(cleanKetText || r.keterangan)}</div>
                 ${linkHtml}
                 ${tagHtml}
               </td>
+              <td class="py-3 px-4 whitespace-nowrap">${r.penerima ? `<span class="font-semibold text-[#0f3d3e]">${escapeHtml(r.penerima)}</span>` : '<span class="text-slate-300">-</span>'}</td>
               <td class="py-3 px-4 whitespace-nowrap">
                 <button data-cycle-sifat="${r.id}" type="button" title="Klik untuk ubah sifat (Eksternal / Keduanya / Internal)" class="hover:opacity-80 transition">
                   ${sifatBadge(r.sifat)}
@@ -1993,7 +2003,9 @@
               <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${r.pembuat ? escapeHtml(r.pembuat) : '<span class="text-rose-400 italic">kosong</span>'}</td>
               <td class="py-3 px-4 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1">
-                  ${r.linkSurat ? `<a href="${escapeHtml(r.linkSurat)}" target="_blank" rel="noopener noreferrer" title="Buka PDF di Drive" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">Buka PDF</a>` : ''}
+                  ${effectivePdfUrl
+                    ? `<a href="${escapeHtml(effectivePdfUrl)}" target="_blank" rel="noopener noreferrer" title="Buka PDF di Drive" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap">Buka PDF</a>`
+                    : (r.linkSurat ? `<span title="Baru nama file lama (belum ada tautan URL). Klik Upload PDF untuk menautkan file Drive." class="px-2 py-1 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 text-[10.5px] font-medium whitespace-nowrap cursor-help">Belum Ada Link</span>` : '')}
                   <button data-upload-pdf="${r.id}" type="button" title="${r.linkSurat ? 'Ganti file PDF di Drive' : 'Upload PDF ke Drive'}" class="px-2 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold whitespace-nowrap transition">${r.linkSurat ? 'Ganti PDF' : 'Upload PDF'}</button>
                   <button data-draft="${r.id}" type="button" title="Buka di Generator Draf" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition">
                     <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
@@ -3265,6 +3277,7 @@
         document.getElementById('formBulan').value = record.bulan;
         document.getElementById('formTahun').value = record.tahun;
         document.getElementById('formSifat').value = record.sifat;
+        if (document.getElementById('formPenerima')) document.getElementById('formPenerima').value = record.penerima || '';
         document.getElementById('formKeterangan').value = record.keterangan;
         document.getElementById('formPembuat').value = record.pembuat || '';
         document.getElementById('formLink').value = record.linkSurat || '';
@@ -3276,6 +3289,7 @@
         document.getElementById('formBulan').value = ROMAN_MONTHS[_mNow.getMonth()];
         document.getElementById('formTahun').value = String(_mNow.getFullYear());
         document.getElementById('formSifat').value = 'Eksternal';
+        if (document.getElementById('formPenerima')) document.getElementById('formPenerima').value = '';
         document.getElementById('formKeterangan').value = '';
         document.getElementById('formPembuat').value = '';
         document.getElementById('formLink').value = '';
@@ -3510,6 +3524,7 @@
           document.getElementById('formKeterangan').focus();
           return;
         }
+        const penerima = (document.getElementById('formPenerima') ? document.getElementById('formPenerima').value.trim() : '');
         const pembuat = document.getElementById('formPembuat').value.trim();
         const rawLink = document.getElementById('formLink').value.trim();
         const linkSurat = safeUrl(rawLink);
@@ -3538,7 +3553,7 @@
               }
             }
             const oldNomor = records[idx].nomor;
-            records[idx] = { ...records[idx], noUrut, jenisSurat: ref.nama, kodeJenis: ref.kode, divisi: DIVISI_MAP[kodeDivisi], kodeDivisi, bulan, tahun, nomor, keterangan, pembuat, linkSurat, sifat };
+            records[idx] = { ...records[idx], noUrut, jenisSurat: ref.nama, kodeJenis: ref.kode, divisi: DIVISI_MAP[kodeDivisi], kodeDivisi, bulan, tahun, nomor, penerima, keterangan, pembuat, linkSurat, sifat };
             if (typeof addAudit === 'function') addAudit('UPDATE', `${nomor} — ${keterangan}`);
             _origSaveRecords();
             if (_btnEl) { _btnEl.disabled = true; _btnEl.textContent = 'Menyimpan…'; }
@@ -3569,7 +3584,7 @@
             return;
           }
           const nextId = records.reduce((m, r) => Math.max(m, r.id), 0) + 1;
-          const newRec = { id: nextId, noUrut, jenisSurat: ref.nama, kodeJenis: ref.kode, divisi: DIVISI_MAP[kodeDivisi], kodeDivisi, bulan, tahun, nomor, keterangan, pembuat, linkSurat, sifat };
+          const newRec = { id: nextId, noUrut, jenisSurat: ref.nama, kodeJenis: ref.kode, divisi: DIVISI_MAP[kodeDivisi], kodeDivisi, bulan, tahun, nomor, penerima, keterangan, pembuat, linkSurat, sifat };
           records.push(newRec);
           if (typeof addAudit === 'function') addAudit('CREATE', `${nomor} — ${keterangan}`);
           _origSaveRecords();
