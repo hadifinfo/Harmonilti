@@ -1252,11 +1252,13 @@
       <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Antrean Review &amp; Tanda Tangan</h2>
-          <p class="text-xs text-slate-600 mt-0.5">Nomor surat resmi sudah dipesan, namun <strong>belum masuk ke Agenda Surat SDM</strong>. Kirim file mentah untuk dicek, revisi selama masa edit 7 hari, lalu klik <strong>Terbitkan ke Agenda</strong> setelah semua tanda tangan lengkap.</p>
+          <p class="text-xs text-slate-600 mt-0.5">Alur persetujuan: <strong>Review &rarr; ACC Bendahara &rarr; ACC Kadiv &rarr; TTD Pimpinan &rarr; TTD Pihak 2 &rarr; Siap Terbit</strong>. Nomor surat resmi sudah dipesan namun belum masuk Agenda sampai diterbitkan.</p>
         </div>
         <div class="flex flex-wrap gap-1.5 shrink-0" id="antreanFilterBar">
           <button type="button" data-af="ACTIVE" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">Semua Aktif</button>
           <button type="button" data-af="MENUNGGU_REVIEW" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">Review</button>
+          <button type="button" data-af="MENUNGGU_ACC_BENDAHARA" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">ACC Bendahara</button>
+          <button type="button" data-af="MENUNGGU_ACC_KADIV" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">ACC Kadiv</button>
           <button type="button" data-af="MENUNGGU_TTD_PIMPINAN" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">TTD Pimpinan</button>
           <button type="button" data-af="MENUNGGU_TTD_PIHAK2" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">TTD Pihak 2</button>
           <button type="button" data-af="SIAP_TERBIT" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200">Siap Terbit</button>
@@ -1264,13 +1266,21 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white rounded-xl border border-slate-200/80 p-3 shadow-sm">
           <div class="text-[11px] font-medium text-slate-500">Menunggu Review</div>
           <div id="cntAfReview" class="text-xl font-bold text-amber-600 mt-0.5">0</div>
         </div>
+        <div class="bg-white rounded-xl border border-orange-200/80 p-3 shadow-sm">
+          <div class="text-[11px] font-medium text-orange-700">ACC Bendahara</div>
+          <div id="cntAfBendahara" class="text-xl font-bold text-orange-600 mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-teal-200/80 p-3 shadow-sm">
+          <div class="text-[11px] font-medium text-teal-700">ACC Kadiv</div>
+          <div id="cntAfKadiv" class="text-xl font-bold text-teal-700 mt-0.5">0</div>
+        </div>
         <div class="bg-white rounded-xl border border-slate-200/80 p-3 shadow-sm">
-          <div class="text-[11px] font-medium text-slate-500">Menunggu TTD Pimpinan</div>
+          <div class="text-[11px] font-medium text-slate-500">TTD Pimpinan</div>
           <div id="cntAfPimpinan" class="text-xl font-bold text-sky-600 mt-0.5">0</div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200/80 p-3 shadow-sm">
@@ -6877,11 +6887,22 @@
 (function() {
   var QUEUE_KEY = 'lti_review_queue_v1';
   var STATUS_LABELS = {
-    MENUNGGU_REVIEW: 'Menunggu Review',
-    MENUNGGU_TTD_PIMPINAN: 'Menunggu TTD Pimpinan',
-    MENUNGGU_TTD_PIHAK2: 'Menunggu TTD Pihak 2',
-    SIAP_TERBIT: 'Siap Terbit',
+    MENUNGGU_REVIEW: '1. Menunggu Review',
+    MENUNGGU_ACC_BENDAHARA: '2. ACC Bendahara',
+    MENUNGGU_ACC_KADIV: '3. ACC Kadiv',
+    MENUNGGU_TTD_PIMPINAN: '4. Menunggu TTD Pimpinan',
+    MENUNGGU_TTD_PIHAK2: '5. Menunggu TTD Pihak 2',
+    SIAP_TERBIT: '6. Siap Terbit',
     TERBIT: 'Sudah Terbit'
+  };
+  var STATUS_STEP_BADGE = {
+    MENUNGGU_REVIEW: 'bg-amber-50 text-amber-800 border-amber-200',
+    MENUNGGU_ACC_BENDAHARA: 'bg-orange-50 text-orange-800 border-orange-200',
+    MENUNGGU_ACC_KADIV: 'bg-teal-50 text-teal-800 border-teal-200',
+    MENUNGGU_TTD_PIMPINAN: 'bg-sky-50 text-sky-800 border-sky-200',
+    MENUNGGU_TTD_PIHAK2: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    SIAP_TERBIT: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    TERBIT: 'bg-emerald-100 text-emerald-900 border-emerald-300'
   };
   var activeFilter = 'ACTIVE';
 
@@ -7031,10 +7052,14 @@
     var b = document.getElementById('badgeAntrean');
     if (b) b.textContent = String(activeCount);
     var cR = document.getElementById('cntAfReview');
+    var cB = document.getElementById('cntAfBendahara');
+    var cK = document.getElementById('cntAfKadiv');
     var cP = document.getElementById('cntAfPimpinan');
     var c2 = document.getElementById('cntAfPihak2');
     var cS = document.getElementById('cntAfSiap');
     if (cR) cR.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_REVIEW'; }).length);
+    if (cB) cB.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_ACC_BENDAHARA'; }).length);
+    if (cK) cK.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_ACC_KADIV'; }).length);
     if (cP) cP.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIMPINAN'; }).length);
     if (c2) c2.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIHAK2'; }).length);
     if (cS) cS.textContent = String(list.filter(function(x) { return x.status === 'SIAP_TERBIT'; }).length);
@@ -7566,7 +7591,7 @@
         '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + (item.source === 'evaluasi' ? ' <span class="inline-flex items-center px-1.5 py-0.5 ml-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">Evaluasi Staf</span>' : '') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-medium text-slate-800">' + esc_(item.perihal || '-') + '</div><div class="text-[11px] text-slate-500">Pihak: ' + esc_(item.pihak || '-') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? remainPublishDaysText_(item) : remainDaysText_(item.createdAt)) + '</div>' + _sigMissingHint + '</td>' +
-        '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium">' + opts + '</select></td>' +
+        '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border text-[11px] font-semibold ' + (STATUS_STEP_BADGE[item.status] || 'border-slate-200 bg-white text-slate-700') + '">' + opts + '</select></td>' +
         '<td class="px-3.5 py-2.5 align-top text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">' +
           _printPdfBtn +
           '<button type="button" data-act="raw" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold">File Mentah</button>' +
