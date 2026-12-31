@@ -5432,7 +5432,7 @@
         }
       }
 
-      function applySeSignMode_(persist) {
+      function applySeSignMode_(persist, preferredChkId) {
         if (persist) {
           try { localStorage.setItem(SE_SIGN_MODE_KEY, seSignMode); } catch (e) {}
         }
@@ -5457,7 +5457,7 @@
         }
         renderSeSignModeUi_();
         buildSeAssetHint_();
-        syncSeMutualParafTtd_();
+        syncSeMutualParafTtd_(preferredChkId);
         window.updateSeAuthVisuals_();
       }
       const seVerifyByNomor = {};
@@ -5892,14 +5892,17 @@
           seAuthManual[key] = String(reader.result || '');
           seAuthManual[key + 'Src'] = 'local';
           if (saveSeManualAssets_()) {
+            const otherId = autoChkId === 'seChkTtd' ? 'seChkParaf' : (autoChkId === 'seChkParaf' ? 'seChkTtd' : '');
+            if (otherId) {
+              const otherChk = document.getElementById(otherId);
+              if (otherChk) otherChk.checked = false;
+            }
             const chk = document.getElementById(autoChkId);
             if (chk) {
               chk.disabled = false;
               chk.checked = true;
             }
-            applySeSignMode_(false);
-            if (chk) syncSeMutualParafTtd_(autoChkId);
-            window.updateSeAuthVisuals_();
+            applySeSignMode_(false, autoChkId);
             showSeVerifyStatus_('ok', 'Aset manual ' + key.toUpperCase() + ' dari perangkat tersimpan dan siap dipakai.');
           }
           inputEl.value = '';
@@ -5926,14 +5929,17 @@
           const row = document.getElementById(rowId);
           if (row) row.classList.add('hidden');
           if (inp) inp.value = '';
+          const otherId = autoChkId === 'seChkTtd' ? 'seChkParaf' : (autoChkId === 'seChkParaf' ? 'seChkTtd' : '');
+          if (otherId) {
+            const otherChk = document.getElementById(otherId);
+            if (otherChk) otherChk.checked = false;
+          }
           const chk = document.getElementById(autoChkId);
           if (chk) {
             chk.disabled = false;
             chk.checked = true;
           }
-          applySeSignMode_(false);
-          if (chk) syncSeMutualParafTtd_(autoChkId);
-          window.updateSeAuthVisuals_();
+          applySeSignMode_(false, autoChkId);
           showSeVerifyStatus_('ok', 'Aset ' + key.toUpperCase() + ' dari Google Drive dipasang. Jika gambar tidak muncul, pastikan izin file di Drive: "Siapa saja yang memiliki link".');
         }
       }
@@ -6007,12 +6013,19 @@
         function end() {
           seDrawing = false;
         }
-        canvas.addEventListener('pointerdown', start);
-        canvas.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', end);
-        canvas.addEventListener('touchstart', start, { passive: false });
-        canvas.addEventListener('touchmove', move, { passive: false });
-        window.addEventListener('touchend', end);
+        if (window.PointerEvent) {
+          canvas.addEventListener('pointerdown', start);
+          canvas.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', end);
+          window.addEventListener('pointercancel', end);
+        } else {
+          canvas.addEventListener('mousedown', start);
+          canvas.addEventListener('mousemove', move);
+          window.addEventListener('mouseup', end);
+          canvas.addEventListener('touchstart', start, { passive: false });
+          canvas.addEventListener('touchmove', move, { passive: false });
+          window.addEventListener('touchend', end);
+        }
 
         document.getElementById('btnCloseSeDrawModal')?.addEventListener('click', closeSeDrawModal_);
         document.getElementById('btnSeDrawClear')?.addEventListener('click', initSeDrawCanvas_);
@@ -6023,16 +6036,18 @@
           }
           const dataUrl = canvas.toDataURL('image/png');
           seAuthDrawn[seDrawTarget] = dataUrl;
+          seSignMode = 'draw';
           if (saveSeDrawnAssets_()) {
             const chkId = seDrawTarget === 'paraf' ? 'seChkParaf' : 'seChkTtd';
+            const otherId = chkId === 'seChkTtd' ? 'seChkParaf' : 'seChkTtd';
+            const otherChk = document.getElementById(otherId);
+            if (otherChk) otherChk.checked = false;
             const chk = document.getElementById(chkId);
             if (chk) {
               chk.disabled = false;
               chk.checked = true;
             }
-            applySeSignMode_(false);
-            if (chk) syncSeMutualParafTtd_(chkId);
-            window.updateSeAuthVisuals_();
+            applySeSignMode_(true, chkId);
             showSeVerifyStatus_('ok', (seDrawTarget === 'paraf' ? 'Paraf HRD' : 'TTD Resmi') + ' hasil goresan layar tersimpan dan terpasang di surat.');
           }
           closeSeDrawModal_();
@@ -6058,7 +6073,21 @@
         });
         document.getElementById('seBtnModeDraw')?.addEventListener('click', () => {
           seSignMode = 'draw';
-          applySeSignMode_(true);
+          let pref = '';
+          if (seAuthDrawn.ttd) {
+            const pChk = document.getElementById('seChkParaf');
+            const tChk = document.getElementById('seChkTtd');
+            if (pChk) pChk.checked = false;
+            if (tChk) { tChk.disabled = false; tChk.checked = true; }
+            pref = 'seChkTtd';
+          } else if (seAuthDrawn.paraf) {
+            const pChk = document.getElementById('seChkParaf');
+            const tChk = document.getElementById('seChkTtd');
+            if (tChk) tChk.checked = false;
+            if (pChk) { pChk.disabled = false; pChk.checked = true; }
+            pref = 'seChkParaf';
+          }
+          applySeSignMode_(true, pref);
           showSeVerifyStatus_('info', 'Model TTD: 3. TTD Layar (gores langsung seperti pihak kedua).');
         });
         [
