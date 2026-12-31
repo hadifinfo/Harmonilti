@@ -6902,6 +6902,24 @@
 <script>
 (function() {
   var QUEUE_KEY = 'lti_review_queue_v1';
+  var DELETED_KEY = 'lti_antrean_deleted_v1';
+  function getDeletedSet_() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+      var map = {};
+      (Array.isArray(arr) ? arr : []).forEach(function(k) { var s = String(k || '').trim(); if (s) map[s] = true; });
+      return map;
+    } catch (_e) { return {}; }
+  }
+  function addDeletedNomor_(nomor) {
+    var k = String(nomor || '').trim();
+    if (!k) return;
+    try {
+      var map = getDeletedSet_();
+      map[k] = true;
+      localStorage.setItem(DELETED_KEY, JSON.stringify(Object.keys(map)));
+    } catch (_e) {}
+  }
   var STATUS_LABELS = {
     MENUNGGU_REVIEW: '1. Menunggu Review',
     MENUNGGU_ACC_BENDAHARA: '2. ACC Bendahara',
@@ -7020,17 +7038,26 @@
         }
         return;
       }
+      var deletedMap = getDeletedSet_();
+      if (Array.isArray(res.deletedNomors)) {
+        res.deletedNomors.forEach(function(dn) {
+          var dk = String(dn || '').trim();
+          if (dk) { deletedMap[dk] = true; addDeletedNomor_(dk); }
+        });
+      }
       var localList = loadQueue_();
       var byNomor = {};
+      var changed = false;
       localList.forEach(function(it) {
         var k = String(it && it.nomor || '').trim();
-        if (k) byNomor[k] = it;
+        if (!k) return;
+        if (deletedMap[k]) { changed = true; return; }
+        byNomor[k] = it;
       });
       var sheetMap = {};
-      var changed = false;
       res.items.forEach(function(si) {
         var k = String(si && si.nomor || '').trim();
-        if (!k) return;
+        if (!k || deletedMap[k]) return;
         sheetMap[k] = 1;
         var loc = byNomor[k];
         var sTs = Number(si.updatedAt || si.publishedAt || si.createdAt || 0);
@@ -7043,10 +7070,12 @@
           changed = true;
         }
       });
-      // Push local-only items to Sheet so PC drafts become visible on Android/tablet
-      var localOnly = localList.filter(function(it) {
-        var k = String(it && it.nomor || '').trim();
-        return k && !sheetMap[k];
+      // Hapus item lokal yang tidak lagi ada di Sheet agar tidak bangkit kembali (anti-resurrection)
+      Object.keys(byNomor).forEach(function(k) {
+        if (!sheetMap[k]) {
+          delete byNomor[k];
+          changed = true;
+        }
       });
       if (changed) {
         var merged = Object.keys(byNomor).map(function(k) { return byNomor[k]; });
@@ -7054,7 +7083,6 @@
         saveQueue_(merged);
         if (typeof window.renderAntreanTtd_ === 'function') window.renderAntreanTtd_();
       }
-      localOnly.forEach(function(it) { window.pushAntreanItemToSheet_(it); });
       setAntreanSyncLabel_('Tersinkron ke Sheet ✓ (' + Object.keys(byNomor).length + ' item)', 'text-emerald-700');
     } catch (_e) {
       if (!silent) setAntreanSyncLabel_('Koneksi Sheet gagal', 'text-rose-600');
@@ -7781,6 +7809,7 @@
       }
     } else if (act === 'remove') {
       if (!confirm('Hapus ' + nomor + ' dari daftar Antrean TTD? (Nomor di Indeks tidak ikut terhapus)')) return;
+      addDeletedNomor_(nomor);
       list.splice(idx, 1);
       saveQueue_(list);
       if (typeof window.deleteAntreanItemFromSheet_ === 'function') window.deleteAntreanItemFromSheet_(nomor);
