@@ -1059,7 +1059,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <div class="min-w-0">
                     <span class="text-[10.5px] font-bold text-slate-700">Paraf HRD</span>
-                    <span id="seManualStatusParaf" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span>
+                    <span id="seManualStatusParaf" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span><img id="seManualThumbParaf" alt="Preview Paraf" class="hidden inline-block ml-2 h-6 w-auto max-w-[60px] object-contain border border-slate-200 rounded bg-white align-middle" />
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
                     <label class="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold cursor-pointer">
@@ -1079,7 +1079,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <div class="min-w-0">
                     <span class="text-[10.5px] font-bold text-slate-700">TTD Resmi</span>
-                    <span id="seManualStatusTtd" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span>
+                    <span id="seManualStatusTtd" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span><img id="seManualThumbTtd" alt="Preview TTD" class="hidden inline-block ml-2 h-6 w-auto max-w-[80px] object-contain border border-slate-200 rounded bg-white align-middle" />
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
                     <label class="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold cursor-pointer">
@@ -1099,7 +1099,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <div class="min-w-0">
                     <span class="text-[10.5px] font-bold text-slate-700">Stempel LTI</span>
-                    <span id="seManualStatusStamp" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span>
+                    <span id="seManualStatusStamp" class="ml-1.5 text-[9.5px] text-slate-500">Kosong</span><img id="seManualThumbStamp" alt="Preview Stempel" class="hidden inline-block ml-2 h-6 w-auto max-w-[60px] object-contain border border-slate-200 rounded bg-white align-middle" />
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
                     <label class="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold cursor-pointer">
@@ -1134,6 +1134,16 @@
               <button id="seBtnClearDrawParaf" type="button" class="hidden px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-semibold">Hapus Paraf</button>
             </div>
             <div id="seDrawStatusText" class="text-[10px] text-slate-500">Belum ada goresan TTD/Paraf tersimpan.</div>
+            <div id="seDrawThumbRow" class="hidden flex flex-wrap items-center gap-2 pt-0.5">
+              <div id="seDrawThumbTtdWrap" class="hidden inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-teal-200">
+                <img id="seDrawThumbTtd" alt="Preview Goresan TTD" class="h-7 w-auto max-w-[90px] object-contain bg-white rounded border border-slate-200" />
+                <span class="text-[9.5px] font-semibold text-teal-800">TTD</span>
+              </div>
+              <div id="seDrawThumbParafWrap" class="hidden inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-teal-200">
+                <img id="seDrawThumbParaf" alt="Preview Goresan Paraf" class="h-7 w-auto max-w-[70px] object-contain bg-white rounded border border-slate-200" />
+                <span class="text-[9.5px] font-semibold text-teal-800">Paraf</span>
+              </div>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700">
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -5349,6 +5359,87 @@
         return '';
       }
 
+      function compressDataUrl_(dataUrl, maxW, maxH, cb) {
+        try {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const iw = img.naturalWidth || img.width || 1;
+              const ih = img.naturalHeight || img.height || 1;
+              const scale = Math.min(1, maxW / iw, maxH / ih);
+              const w = Math.max(1, Math.round(iw * scale));
+              const h = Math.max(1, Math.round(ih * scale));
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              cb(c.toDataURL('image/png'));
+            } catch (e) { cb(dataUrl); }
+          };
+          img.onerror = () => cb(dataUrl);
+          img.src = dataUrl;
+        } catch (e) { cb(dataUrl); }
+      }
+
+      function trimCanvasToPng_(src) {
+        try {
+          const w = src.width, h = src.height;
+          const ctx = src.getContext('2d');
+          const d = ctx.getImageData(0, 0, w, h).data;
+          let minX = w, minY = h, maxX = -1, maxY = -1;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              if (d[(y * w + x) * 4 + 3] > 10) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX < minX || maxY < minY) return src.toDataURL('image/png');
+          const pad = 12;
+          minX = Math.max(0, minX - pad);
+          minY = Math.max(0, minY - pad);
+          maxX = Math.min(w - 1, maxX + pad);
+          maxY = Math.min(h - 1, maxY + pad);
+          const tw = Math.max(1, maxX - minX + 1);
+          const th = Math.max(1, maxY - minY + 1);
+          const scale = Math.min(1, 520 / tw, 220 / th);
+          const out = document.createElement('canvas');
+          out.width = Math.max(1, Math.round(tw * scale));
+          out.height = Math.max(1, Math.round(th * scale));
+          out.getContext('2d').drawImage(src, minX, minY, tw, th, 0, 0, out.width, out.height);
+          return out.toDataURL('image/png');
+        } catch (e) {
+          return src.toDataURL('image/png');
+        }
+      }
+
+      function attachDriveFallback_(imgEl, label) {
+        if (!imgEl) return;
+        const src = String(imgEl.getAttribute('src') || '');
+        const id = extractDriveFileId_(src);
+        if (!id) return;
+        const fallbacks = [
+          'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1000',
+          'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w1000',
+          'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(id),
+        ];
+        let step = fallbacks.indexOf(src);
+        if (step < 0) step = 0;
+        imgEl.onerror = function () {
+          step += 1;
+          if (step < fallbacks.length) {
+            imgEl.src = fallbacks[step];
+          } else {
+            imgEl.onerror = null;
+            showSeVerifyStatus_('err', label + ' dari Google Drive gagal dimuat. Pastikan izin file di Drive: "Siapa saja yang memiliki link (Pelihat)", atau gunakan Upload Perangkat / Kanvas.');
+          }
+        };
+      }
+
       function saveSeManualAssets_() {
         try {
           localStorage.setItem(SE_MANUAL_ASSETS_KEY, JSON.stringify({
@@ -5361,7 +5452,6 @@
           }));
           return true;
         } catch (e) {
-          showSeVerifyStatus_('err', 'Gagal menyimpan gambar di browser (penyimpanan penuh). Gunakan gambar PNG lebih kecil atau link Google Drive.');
           return false;
         }
       }
@@ -5374,7 +5464,6 @@
           }));
           return true;
         } catch (e) {
-          showSeVerifyStatus_('err', 'Gagal menyimpan goresan TTD di browser.');
           return false;
         }
       }
@@ -5397,36 +5486,59 @@
         if (btnRefresh) btnRefresh.classList.toggle('hidden', mode !== 'auto');
 
         [
-          ['paraf', 'parafSrc', 'seManualStatusParaf', 'seClearManualParaf'],
-          ['ttd', 'ttdSrc', 'seManualStatusTtd', 'seClearManualTtd'],
-          ['stamp', 'stampSrc', 'seManualStatusStamp', 'seClearManualStamp'],
-        ].forEach(([key, srcKey, statusId, clearId]) => {
-          const has = Boolean(seAuthManual[key]);
+          ['paraf', 'parafSrc', 'seManualStatusParaf', 'seClearManualParaf', 'seManualThumbParaf', 'Paraf HRD'],
+          ['ttd', 'ttdSrc', 'seManualStatusTtd', 'seClearManualTtd', 'seManualThumbTtd', 'TTD Resmi'],
+          ['stamp', 'stampSrc', 'seManualStatusStamp', 'seClearManualStamp', 'seManualThumbStamp', 'Stempel LTI'],
+        ].forEach(([key, srcKey, statusId, clearId, thumbId, label]) => {
+          const val = seAuthManual[key] || '';
+          const has = Boolean(val);
           const st = document.getElementById(statusId);
           const clr = document.getElementById(clearId);
+          const th = document.getElementById(thumbId);
           if (st) {
             if (!has) {
               st.textContent = 'Kosong';
               st.className = 'ml-1.5 text-[9.5px] text-slate-500';
             } else {
-              st.textContent = seAuthManual[srcKey] === 'drive' ? 'Tersimpan (Drive)' : 'Tersimpan (Perangkat)';
+              st.textContent = seAuthManual[srcKey] === 'drive' ? 'Aktif (Drive)' : 'Aktif (Perangkat)';
               st.className = 'ml-1.5 text-[9.5px] font-semibold text-emerald-700';
             }
           }
           if (clr) clr.classList.toggle('hidden', !has);
+          if (th) {
+            if (has) {
+              th.classList.remove('hidden');
+              th.onerror = null;
+              th.src = val;
+              if (seAuthManual[srcKey] === 'drive') attachDriveFallback_(th, label);
+            } else {
+              th.classList.add('hidden');
+              th.removeAttribute('src');
+            }
+          }
         });
 
         const clrDrawTtd = document.getElementById('seBtnClearDrawTtd');
         const clrDrawParaf = document.getElementById('seBtnClearDrawParaf');
         const drawSt = document.getElementById('seDrawStatusText');
+        const drawRow = document.getElementById('seDrawThumbRow');
+        const drawTtdWrap = document.getElementById('seDrawThumbTtdWrap');
+        const drawTtdImg = document.getElementById('seDrawThumbTtd');
+        const drawParafWrap = document.getElementById('seDrawThumbParafWrap');
+        const drawParafImg = document.getElementById('seDrawThumbParaf');
         if (clrDrawTtd) clrDrawTtd.classList.toggle('hidden', !seAuthDrawn.ttd);
         if (clrDrawParaf) clrDrawParaf.classList.toggle('hidden', !seAuthDrawn.paraf);
+        if (drawRow) drawRow.classList.toggle('hidden', !seAuthDrawn.ttd && !seAuthDrawn.paraf);
+        if (drawTtdWrap) drawTtdWrap.classList.toggle('hidden', !seAuthDrawn.ttd);
+        if (drawTtdImg && seAuthDrawn.ttd) drawTtdImg.src = seAuthDrawn.ttd;
+        if (drawParafWrap) drawParafWrap.classList.toggle('hidden', !seAuthDrawn.paraf);
+        if (drawParafImg && seAuthDrawn.paraf) drawParafImg.src = seAuthDrawn.paraf;
         if (drawSt) {
           const parts = [];
           if (seAuthDrawn.ttd) parts.push('TTD Resmi');
           if (seAuthDrawn.paraf) parts.push('Paraf HRD');
           drawSt.textContent = parts.length
-            ? 'Goresan tersimpan: ' + parts.join(' & ')
+            ? 'Goresan aktif: ' + parts.join(' & ')
             : 'Belum ada goresan TTD/Paraf tersimpan.';
           drawSt.className = parts.length ? 'text-[10px] font-semibold text-teal-800' : 'text-[10px] text-slate-500';
         }
@@ -5580,6 +5692,10 @@
           const fallback = preview.querySelectorAll('.sig-space');
           if (fallback.length) slots = [fallback[0]];
         }
+        if (!slots.length && ((pChecked && seAuth.paraf) || (tChecked && seAuth.ttd) || (sChecked && seAuth.stamp))) {
+          showSeVerifyStatus_('err', 'Kotak tanda tangan Pihak Pertama tidak ditemukan di draf surat ini. Klik "Reset/Buat Ulang Template" atau buka surat standar.');
+          return;
+        }
         slots.forEach((slot) => {
           slot.style.position = 'relative';
           slot.style.height = '76px';
@@ -5606,6 +5722,9 @@
             ov.className = 'se-sig-overlay';
             ov.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;display:flex;align-items:center;justify-content:flex-start;overflow:visible;';
             ov.innerHTML = html;
+            ov.querySelectorAll('img').forEach((im) => {
+              attachDriveFallback_(im, im.getAttribute('alt') || 'Aset pengesahan');
+            });
             slot.appendChild(ov);
             slot.style.borderColor = 'transparent';
             slot.style.background = 'transparent';
@@ -5889,9 +6008,11 @@
         }
         const reader = new FileReader();
         reader.onload = () => {
-          seAuthManual[key] = String(reader.result || '');
-          seAuthManual[key + 'Src'] = 'local';
-          if (saveSeManualAssets_()) {
+          const rawUrl = String(reader.result || '');
+          compressDataUrl_(rawUrl, 560, 260, (finalUrl) => {
+            seAuthManual[key] = finalUrl || rawUrl;
+            seAuthManual[key + 'Src'] = 'local';
+            const persisted = saveSeManualAssets_();
             const otherId = autoChkId === 'seChkTtd' ? 'seChkParaf' : (autoChkId === 'seChkParaf' ? 'seChkTtd' : '');
             if (otherId) {
               const otherChk = document.getElementById(otherId);
@@ -5903,9 +6024,13 @@
               chk.checked = true;
             }
             applySeSignMode_(false, autoChkId);
-            showSeVerifyStatus_('ok', 'Aset manual ' + key.toUpperCase() + ' dari perangkat tersimpan dan siap dipakai.');
-          }
-          inputEl.value = '';
+            showSeVerifyStatus_(persisted ? 'ok' : 'info',
+              persisted
+                ? ('Aset manual ' + key.toUpperCase() + ' tersimpan & langsung dipasang di surat.')
+                : ('Aset manual ' + key.toUpperCase() + ' terpasang di surat (penyimpanan browser penuh, jadi tidak tersimpan permanen jika halaman dimuat ulang).')
+            );
+            inputEl.value = '';
+          });
         };
         reader.onerror = () => {
           showSeVerifyStatus_('err', 'Gagal membaca file gambar.');
@@ -5925,23 +6050,24 @@
         const url = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1000';
         seAuthManual[key] = url;
         seAuthManual[key + 'Src'] = 'drive';
-        if (saveSeManualAssets_()) {
-          const row = document.getElementById(rowId);
-          if (row) row.classList.add('hidden');
-          if (inp) inp.value = '';
-          const otherId = autoChkId === 'seChkTtd' ? 'seChkParaf' : (autoChkId === 'seChkParaf' ? 'seChkTtd' : '');
-          if (otherId) {
-            const otherChk = document.getElementById(otherId);
-            if (otherChk) otherChk.checked = false;
-          }
-          const chk = document.getElementById(autoChkId);
-          if (chk) {
-            chk.disabled = false;
-            chk.checked = true;
-          }
-          applySeSignMode_(false, autoChkId);
-          showSeVerifyStatus_('ok', 'Aset ' + key.toUpperCase() + ' dari Google Drive dipasang. Jika gambar tidak muncul, pastikan izin file di Drive: "Siapa saja yang memiliki link".');
+        const persisted = saveSeManualAssets_();
+        const row = document.getElementById(rowId);
+        if (row) row.classList.add('hidden');
+        if (inp) inp.value = '';
+        const otherId = autoChkId === 'seChkTtd' ? 'seChkParaf' : (autoChkId === 'seChkParaf' ? 'seChkTtd' : '');
+        if (otherId) {
+          const otherChk = document.getElementById(otherId);
+          if (otherChk) otherChk.checked = false;
         }
+        const chk = document.getElementById(autoChkId);
+        if (chk) {
+          chk.disabled = false;
+          chk.checked = true;
+        }
+        applySeSignMode_(false, autoChkId);
+        showSeVerifyStatus_(persisted ? 'ok' : 'info',
+          'Aset ' + key.toUpperCase() + ' dari Google Drive dipasang.' + (persisted ? '' : ' (Penyimpanan browser penuh.)') + ' Jika pratinjau kosong, pastikan izin file Drive: "Siapa saja yang memiliki link (Pelihat)".'
+        );
       }
 
       let seDrawTarget = 'ttd';
@@ -6034,22 +6160,23 @@
             showSeVerifyStatus_('err', 'Silakan goreskan tanda tangan terlebih dahulu.');
             return;
           }
-          const dataUrl = canvas.toDataURL('image/png');
+          const dataUrl = trimCanvasToPng_(canvas);
           seAuthDrawn[seDrawTarget] = dataUrl;
           seSignMode = 'draw';
-          if (saveSeDrawnAssets_()) {
-            const chkId = seDrawTarget === 'paraf' ? 'seChkParaf' : 'seChkTtd';
-            const otherId = chkId === 'seChkTtd' ? 'seChkParaf' : 'seChkTtd';
-            const otherChk = document.getElementById(otherId);
-            if (otherChk) otherChk.checked = false;
-            const chk = document.getElementById(chkId);
-            if (chk) {
-              chk.disabled = false;
-              chk.checked = true;
-            }
-            applySeSignMode_(true, chkId);
-            showSeVerifyStatus_('ok', (seDrawTarget === 'paraf' ? 'Paraf HRD' : 'TTD Resmi') + ' hasil goresan layar tersimpan dan terpasang di surat.');
+          const persisted = saveSeDrawnAssets_();
+          const chkId = seDrawTarget === 'paraf' ? 'seChkParaf' : 'seChkTtd';
+          const otherId = chkId === 'seChkTtd' ? 'seChkParaf' : 'seChkTtd';
+          const otherChk = document.getElementById(otherId);
+          if (otherChk) otherChk.checked = false;
+          const chk = document.getElementById(chkId);
+          if (chk) {
+            chk.disabled = false;
+            chk.checked = true;
           }
+          applySeSignMode_(true, chkId);
+          showSeVerifyStatus_(persisted ? 'ok' : 'info',
+            (seDrawTarget === 'paraf' ? 'Paraf HRD' : 'TTD Resmi') + ' hasil goresan layar terpasang di surat' + (persisted ? ' & tersimpan.' : ' (penyimpanan browser penuh, hanya berlaku di sesi ini).')
+          );
           closeSeDrawModal_();
         });
       }
@@ -6837,7 +6964,7 @@
           img.src = sig.dataUrl;
           img.alt = 'Tanda Tangan Karyawan';
           img.className = 'se-emp-sig-img';
-          img.style.cssText = 'max-height:54px;max-width:145px;width:auto;height:auto;object-fit:contain;display:block;margin:0;pointer-events:none;mix-blend-mode:multiply;';
+          img.style.cssText = 'max-height:60px;max-width:155px;width:auto;height:auto;object-fit:contain;display:block;margin:0;pointer-events:none;';
           ov.appendChild(img);
           slot.appendChild(ov);
         }
