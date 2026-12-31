@@ -8604,7 +8604,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  const dpRows = readSheet('Data Pegawai');
  if (dpRows.length > 5) {
  let dpAlamatCol = 8; // Default kolom I (ALAMAT)
- let dpNikCol = -1;   // Deteksi otomatis kolom NIK / No. KTP bila ada di Data Pegawai (absensi)
+ let dpNikCol = 12;   // Default kolom M (NIK) di sheet Data Pegawai absensi
  for (let hr = 0; hr < Math.min(6, dpRows.length); hr++) {
    const hRow = dpRows[hr];
    if (!Array.isArray(hRow)) continue;
@@ -8621,7 +8621,8 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  const r = dpRows[i];
  if (!r || !r[2]) continue;
  const nipRaw = r[1] ? String(r[1]).trim() : '';
- const nikRaw = (dpNikCol >= 0 && r[dpNikCol]) ? String(r[dpNikCol]).trim() : '';
+ const _nikCell = (dpNikCol >= 0 && r[dpNikCol] != null) ? r[dpNikCol] : (r[12] != null ? r[12] : '');
+ const nikRaw = String(_nikCell || '').replace(/^'+/, '').trim().replace(/^-$/, '');
  const hpRaw = r[9] ? String(r[9]).trim() : '';
  const digits = hpRaw.replace(/\D/g, '');
  const wa = !digits ? '' : (digits.startsWith('0') ? '62' + digits.slice(1) : (digits.startsWith('62') ? digits : '62' + digits));
@@ -17468,7 +17469,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v214"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v215"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
