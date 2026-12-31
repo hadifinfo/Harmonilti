@@ -5693,8 +5693,8 @@
         preview.querySelectorAll('td').forEach((td) => {
           if (td.querySelector('.se-lti-sig-space, .se-emp-sig-space')) return;
           const txt = String(td.textContent || '').trim();
-          const isLeft = /^Pihak\s+(Pertama|Kesatu)/i.test(txt);
-          const isRight = /^Pihak\s+Kedua/i.test(txt);
+          const isLeft = /^Pihak\s+(Pertama|Kesatu)\b/i.test(txt);
+          const isRight = /^Pihak\s+Kedua\b/i.test(txt);
           if (!isLeft && !isRight) return;
           const brs = td.querySelectorAll('br');
           if (brs.length >= 2) {

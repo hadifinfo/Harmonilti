@@ -2144,7 +2144,37 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  let _letterAssetsLastTryAt = 0;
  let _letterAssetsLastError = '';
 
+ function applyLocalLetterAssetFallback_() {
+  try {
+   const manual = JSON.parse(localStorage.getItem('lti_se_manual_assets_v1') || '{}') || {};
+   const drawn = JSON.parse(localStorage.getItem('lti_se_drawn_assets_v1') || '{}') || {};
+   const mode = String(localStorage.getItem('lti_se_sign_mode_v1') || 'auto');
+   const pickUrl = (val) => {
+    const s = String(val || '').trim();
+    if (!s) return '';
+    if (s.startsWith('data:image/') || /^https?:\/\//i.test(s)) return s;
+    return normalizeAssetDataUri(s);
+   };
+   const candParaf = mode === 'draw'
+    ? (pickUrl(drawn.paraf) || pickUrl(manual.paraf))
+    : (pickUrl(manual.paraf) || pickUrl(drawn.paraf));
+   const candTtd = mode === 'draw'
+    ? (pickUrl(drawn.ttd) || pickUrl(manual.ttd))
+    : (pickUrl(manual.ttd) || pickUrl(drawn.ttd));
+   const candStamp = pickUrl(manual.stamp);
+   let changed = false;
+   if (!LTI_PARAF_URI && candParaf) { LTI_PARAF_URI = candParaf; changed = true; }
+   if (!LTI_TTD_URI && candTtd) { LTI_TTD_URI = candTtd; _canUseTtdAsset = true; changed = true; }
+   if (!LTI_STAMP_URI && candStamp) { LTI_STAMP_URI = candStamp; changed = true; }
+   return changed;
+  } catch (e) {
+   return false;
+  }
+ }
+ applyLocalLetterAssetFallback_();
+
  async function ensureLetterAssetsLoaded({ force = false } = {}) {
+  applyLocalLetterAssetFallback_();
   if (hasAllLetterAssets() && !force) return true;
   if (_letterAssetsPromise && !force) return _letterAssetsPromise;
   const now = Date.now();
@@ -2179,6 +2209,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
      } else {
       _letterAssetsLastError = '';
      }
+     if (applyLocalLetterAssetFallback_()) { /* keep local fallback if server empty */ }
      if (changed) {
       if (typeof state !== 'undefined' && (state.tab === 'surat' || state.tab === 'evaluasi' || state.tab === 'inbox') && typeof render === 'function') {
        render();
@@ -2199,6 +2230,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
     _letterAssetsLastError = String(e && e.message ? e.message : e);
     console.warn('get_letter_assets error:', e);
    }
+   applyLocalLetterAssetFallback_();
    return Boolean(LTI_PARAF_URI || LTI_TTD_URI || LTI_STAMP_URI);
   })().finally(() => { _letterAssetsPromise = null; });
   return _letterAssetsPromise;
@@ -17469,7 +17501,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v222"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v224"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
