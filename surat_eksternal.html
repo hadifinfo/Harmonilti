@@ -4640,7 +4640,7 @@
         bulan: String(r.bulan || '').trim(),
         tahun: String(r.tahun || '').trim(),
         nomor: String(r.nomor || '').trim(),
-        penerima: String(r.penerima || r.namaPenerima || r.pihak || '').trim(),
+        penerima: String(r.penerima || r.namaPenerima || r.pihak || r.tujuan || '').trim(),
         keterangan: String(r.keterangan || '').trim(),
         pembuat: String(r.pembuat || '').trim(),
         linkSurat: safeUrl(r.linkSurat),
