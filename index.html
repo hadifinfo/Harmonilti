@@ -8604,17 +8604,24 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  const dpRows = readSheet('Data Pegawai');
  if (dpRows.length > 5) {
  let dpAlamatCol = 8; // Default kolom I (ALAMAT)
+ let dpNikCol = -1;   // Deteksi otomatis kolom NIK / No. KTP bila ada di Data Pegawai (absensi)
  for (let hr = 0; hr < Math.min(6, dpRows.length); hr++) {
    const hRow = dpRows[hr];
    if (!Array.isArray(hRow)) continue;
-   const foundIdx = hRow.findIndex(c => /alamat/i.test(String(c || '')));
-   if (foundIdx >= 0) { dpAlamatCol = foundIdx; break; }
+   const foundAddr = hRow.findIndex(c => /alamat/i.test(String(c || '')));
+   if (foundAddr >= 0) dpAlamatCol = foundAddr;
+   const foundNik = hRow.findIndex(c => {
+     const lbl = String(c || '').trim();
+     return /\b(nik|ktp|no\.?\s*ktp|nomor\s*ktp)\b/i.test(lbl) && !/\bnip\b/i.test(lbl);
+   });
+   if (foundNik >= 0) dpNikCol = foundNik;
  }
  const nextPeg = [];
  for (let i = 5; i < dpRows.length; i++) {
  const r = dpRows[i];
  if (!r || !r[2]) continue;
  const nipRaw = r[1] ? String(r[1]).trim() : '';
+ const nikRaw = (dpNikCol >= 0 && r[dpNikCol]) ? String(r[dpNikCol]).trim() : '';
  const hpRaw = r[9] ? String(r[9]).trim() : '';
  const digits = hpRaw.replace(/\D/g, '');
  const wa = !digits ? '' : (digits.startsWith('0') ? '62' + digits.slice(1) : (digits.startsWith('62') ? digits : '62' + digits));
@@ -8622,6 +8629,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  no: toInt(r[0]) || (nextPeg.length + 1),
  nipRaw: nipRaw || '-',
  nipMasked: maskNip(nipRaw),
+ nikRaw: nikRaw || '',
  nama: toTitle(r[2]),
  panggilan: r[3] ? toTitle(r[3]) : '',
  usia: r[6] ? String(r[6]).trim() : '-',
@@ -17460,7 +17468,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v213"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v214"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
@@ -17572,12 +17580,13 @@ async function submitAdminResetPassword(e) {
       const nama = String(obj && obj.nama || '').trim();
       if (!nama) return;
       const k = normK(nama) || nama.toLowerCase();
-      const prev = byNorm.get(k) || { nama: '', panggilan: '', alamat: '', nip: '', divisi: '', jabatan: '' };
+      const prev = byNorm.get(k) || { nama: '', panggilan: '', alamat: '', nip: '', nik: '', divisi: '', jabatan: '' };
       byNorm.set(k, {
         nama: prev.nama || nama,
         panggilan: prev.panggilan || String(obj.panggilan || '').trim(),
         alamat: prev.alamat || String(obj.alamat || '').trim(),
         nip: prev.nip || cleanNip(obj.nip),
+        nik: prev.nik || cleanNip(obj.nik),
         divisi: prev.divisi || String(obj.divisi || '').trim(),
         jabatan: prev.jabatan || String(obj.jabatan || '').trim()
       });
@@ -17603,6 +17612,7 @@ async function submitAdminResetPassword(e) {
         panggilan: p.panggilan,
         alamat: p.alamatRaw || p.alamat || '',
         nip: cleanNip(meta.nip) || cleanNip(p.nipRaw) || cleanNip(p.nip) || cleanNip(p.NIP),
+        nik: cleanNip(p.nikRaw) || cleanNip(p.nik) || cleanNip(p.NIK),
         divisi: (meta.dept && meta.dept !== 'Lainnya' ? meta.dept : '') || p.divisi || p.dept || '',
         jabatan: meta.jabatan || p.jabatan || ''
       });

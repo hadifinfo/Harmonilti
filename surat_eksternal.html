@@ -2681,6 +2681,7 @@
             <div class="parties-heading">2. Pihak Kedua</div>
             <table class="meta-tbl">
               <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(tujuan)}</strong></td></tr>
+              <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
             </table>
             <p class="parties-note">Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut <strong>Pihak Kedua</strong>.</p>
@@ -2836,7 +2837,12 @@
             <p class="parties-note"><strong>${escapeHtml(signer.toUpperCase())}</strong> (${escapeHtml(signerRole)}), bertindak untuk dan atas nama Lembaga Tarbiyyah Islamiyyah Bandung, selanjutnya disebut sebagai <strong>Pihak Kesatu</strong>.</p>
             <div class="parties-sep"></div>
             <div class="parties-heading">2. Pihak Kedua</div>
-            <p class="parties-note"><strong>${escapeHtml(tujuan.toUpperCase())}</strong>, bertindak untuk dan atas nama pribadi, selanjutnya disebut sebagai <strong>Pihak Kedua</strong>.</p>
+            <table class="meta-tbl">
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(tujuan.toUpperCase())}</strong></td></tr>
+              <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
+              <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
+            </table>
+            <p class="parties-note">Dalam hal ini bertindak untuk dan atas nama pribadi, selanjutnya disebut sebagai <strong>Pihak Kedua</strong>.</p>
           </div>
           <p>Bahwa kedua belah pihak tersebut sepakat untuk mengikatkan diri dalam perjanjian ini dengan syarat dan ketentuan sebagai berikut:</p>
           <div class="pasal-title">Pasal 1<span class="pasal-sub">Ruang Lingkup Pekerjaan dan Kewajiban Karyawan</span></div>
@@ -2940,6 +2946,7 @@
             <div class="parties-head">Pihak Kedua</div>
             <table class="meta-tbl">
               <tr><td class="lbl">Nama</td><td class="col">:</td><td>${escapeHtml(tujuan)}</td></tr>
+              <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
             </table>
             <p class="align-left" style="margin:4px 0 0 0;">Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut <strong>Pihak Kedua</strong>.</p>
@@ -3318,12 +3325,26 @@
           .replaceAll('[Simulasi Lembur]', mkField_('lembur', formatRpId_(kv.lembur), 'Simulasi lembur (Rp)'))
           .replaceAll('[Simulasi Bonus]', mkField_('bonus', formatRpId_(kv.bonus), 'Simulasi bonus (Rp)'))
           .replaceAll('[Total THP]', `<span class="se-inline-computed" data-kpk-field="total" title="Dihitung otomatis">${formatRpId_(kv.total)}</span>`)
+          .replaceAll('[NIK / No. KTP Karyawan]', (() => {
+            const tujuanRaw = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
+            const foundNik = (typeof window.lookupEmpNik_ === 'function') ? window.lookupEmpNik_(tujuanRaw) : '';
+            return mkField_('nik', foundNik ? escapeHtml(foundNik) : 'Isi NIK / No. KTP karyawan', foundNik ? 'NIK otomatis dari data absensi' : 'NIK / No. KTP karyawan');
+          })())
           .replaceAll('[Alamat Lengkap Karyawan]', (() => {
             const tujuanRaw = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
             const foundAddr = (typeof window.lookupEmpAlamat_ === 'function') ? window.lookupEmpAlamat_(tujuanRaw) : '';
             if (typeof window.__seUpdateAlamatHint_ === 'function') window.__seUpdateAlamatHint_(tujuanRaw, foundAddr);
             return mkField_('alamat', foundAddr ? escapeHtml(foundAddr) : 'Isi alamat lengkap karyawan', foundAddr ? 'Alamat otomatis dari Data Pegawai' : 'Alamat lengkap karyawan');
           })());
+      }
+      if (htmlOut.includes('[NIK / No. KTP Karyawan]') || htmlOut.includes('[Nomor KTP Penerima Kuasa]')) {
+        const tujuanRawNik = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
+        const foundNik = (typeof window.lookupEmpNik_ === 'function') ? window.lookupEmpNik_(tujuanRawNik) : '';
+        const mkNik_ = (placeholder) =>
+          `<span class="se-inline-field" contenteditable="true" spellcheck="false" data-kpk-field="nik" data-auto-filled-for="${escapeHtml(foundNik ? tujuanRawNik : '')}" title="${foundNik ? 'NIK otomatis dari data absensi' : 'NIK / No. KTP'} (klik untuk ubah langsung)">${foundNik ? escapeHtml(foundNik) : placeholder}</span>`;
+        htmlOut = htmlOut
+          .replaceAll('[NIK / No. KTP Karyawan]', mkNik_('Isi NIK / No. KTP karyawan'))
+          .replaceAll('[Nomor KTP Penerima Kuasa]', mkNik_('Isi NIK / No. KTP penerima kuasa'));
       }
       if (htmlOut.includes('[Alamat Lengkap Karyawan]') || htmlOut.includes('[Alamat Lengkap Pihak Kedua]')) {
         const tujuanRawAny = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
@@ -4590,10 +4611,16 @@
             }
           }
           // Sync identical fields if same placeholder appears more than once in the letter
-          if (['durasi', 'gapok', 'tunjOps', 'tunjPerf', 'lemburJam', 'lembur', 'bonus', 'alamat'].includes(key)) {
+          if (['durasi', 'gapok', 'tunjOps', 'tunjPerf', 'lemburJam', 'lembur', 'bonus', 'nik', 'alamat'].includes(key)) {
             previewEl.querySelectorAll('.se-inline-field[data-kpk-field="' + key + '"]').forEach((other) => {
               if (other !== fld) other.textContent = rawTxt;
             });
+          }
+          if (key === 'nik' && typeof window.saveEmpNikCache_ === 'function') {
+            const tujuanNow = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
+            if (tujuanNow && rawTxt && rawTxt.toLowerCase().indexOf('isi nik') !== 0) {
+              window.saveEmpNikCache_(tujuanNow, rawTxt);
+            }
           }
           if (key === 'alamat' && typeof window.saveEmpAlamatCache_ === 'function') {
             const tujuanNow = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value || '').trim();
@@ -8044,6 +8071,7 @@
 <script>
 (function() {
   var ADDR_CACHE_KEY = 'lti_emp_addr_cache_v1';
+  var NIK_CACHE_KEY = 'lti_emp_nik_cache_v1';
   var EMP_DIR_CACHE_KEY = 'lti_emp_dir_cache_v1';
   window.__seEmpDir = window.__seEmpDir || [];
 
@@ -8128,6 +8156,34 @@
     return '';
   };
 
+  function loadNikCache_() {
+    try {
+      var raw = localStorage.getItem(NIK_CACHE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  window.saveEmpNikCache_ = function(nama, nik) {
+    var k = normName_(nama);
+    var v = String(nik || '').trim();
+    if (!k || !v || v.toLowerCase().indexOf('isi nik') === 0) return;
+    try {
+      var map = loadNikCache_();
+      map[k] = v;
+      localStorage.setItem(NIK_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  };
+
+  window.lookupEmpNik_ = function(nama) {
+    var q = normName_(nama);
+    if (!q) return '';
+    var entry = findEmpEntry_(nama);
+    if (entry && cleanNipVal_(entry.nik)) return cleanNipVal_(entry.nik);
+    var cache = loadNikCache_();
+    if (cache && cache[q]) return String(cache[q]).trim();
+    return '';
+  };
+
   window.lookupEmpNip_ = function(nama) {
     var entry = findEmpEntry_(nama);
     return (entry && cleanNipVal_(entry.nip)) ? cleanNipVal_(entry.nip) : '';
@@ -8154,12 +8210,17 @@
       return;
     }
     var nip = cleanNipVal_(m.hit.nip);
+    var nik = window.lookupEmpNik_(nama);
     var metaTxt = [m.hit.jabatan, m.hit.divisi].filter(Boolean).join(' • ');
-    if (nip) {
-      el.textContent = '✓ NIP: ' + nip + (metaTxt ? ' (' + metaTxt + ')' : '');
-      el.className = 'mt-1 text-[10px] font-semibold text-teal-700';
+    var parts = [];
+    if (nip) parts.push('NIP: ' + nip);
+    if (nik) parts.push('NIK: ' + nik);
+    else parts.push('NIK: belum ada di kolom absensi (klik di surat untuk isi manual)');
+    if (nip || nik) {
+      el.textContent = '✓ ' + parts.join(' • ') + (metaTxt ? ' (' + metaTxt + ')' : '');
+      el.className = 'mt-1 text-[10px] font-semibold ' + (nik ? 'text-teal-700' : 'text-amber-700');
     } else {
-      el.textContent = '⚠ Nama ditemukan di data absensi/kepegawaian, tapi nomor NIP masih kosong/belum diisi.';
+      el.textContent = '⚠ Nama ditemukan di data absensi/kepegawaian, tapi NIP & NIK masih kosong.';
       el.className = 'mt-1 text-[10px] font-medium text-amber-700';
     }
   };
@@ -8217,8 +8278,23 @@
     if (!tujuanEl) return;
     var nama = String(tujuanEl.value || '').trim();
     var addr = window.lookupEmpAlamat_(nama);
+    var nikVal = window.lookupEmpNik_(nama);
     window.__seUpdateAlamatHint_(nama, addr);
-    if (!previewEl || !addr) return;
+    if (!previewEl) return;
+    if (nikVal) {
+      previewEl.querySelectorAll('.se-inline-field[data-kpk-field="nik"]').forEach(function(el) {
+        var cur = String(el.textContent || '').trim().toLowerCase();
+        var isPh = !cur || cur.indexOf('isi nik') === 0 || cur.indexOf('[nik') === 0 || cur.indexOf('[nomor ktp') === 0;
+        var prevAutoFor = el.getAttribute('data-auto-filled-for') || '';
+        var wasAutoFilled = Boolean(prevAutoFor && normName_(prevAutoFor) !== normName_(nama));
+        if (isPh || (allowReplaceAutoFilled && wasAutoFilled)) {
+          el.textContent = nikVal;
+          el.setAttribute('data-auto-filled-for', nama);
+          el.title = 'NIK otomatis dari data absensi (klik untuk ubah langsung)';
+        }
+      });
+    }
+    if (!addr) return;
     var fields = previewEl.querySelectorAll('.se-inline-field[data-kpk-field="alamat"]');
     fields.forEach(function(el) {
       var cur = String(el.textContent || '').trim().toLowerCase();
@@ -8245,11 +8321,19 @@
           }
         });
         localStorage.setItem(ADDR_CACHE_KEY, JSON.stringify(cache));
+        var nikCache = loadNikCache_();
+        items.forEach(function(x) {
+          if (x && x.nama && cleanNipVal_(x.nik)) {
+            nikCache[normName_(x.nama)] = cleanNipVal_(x.nik);
+          }
+        });
+        localStorage.setItem(NIK_CACHE_KEY, JSON.stringify(nikCache));
         localStorage.setItem(EMP_DIR_CACHE_KEY, JSON.stringify(items.map(function(x) {
           return {
             nama: String(x && x.nama || '').trim(),
             panggilan: String(x && x.panggilan || '').trim(),
             nip: cleanNipVal_(x && x.nip),
+            nik: cleanNipVal_(x && x.nik),
             divisi: String(x && x.divisi || '').trim(),
             jabatan: String(x && x.jabatan || '').trim(),
             alamat: String(x && x.alamat || '').trim()
@@ -9071,7 +9155,7 @@
         'Nama: ' + p1 + '\nJabatan: ' + p1Jab + '\nAlamat: Jl. Pahlawan No. 64, Bandung\n' +
         'Dalam melakukan perbuatan hukum ini bertindak atas nama Lembaga Tarbiyyah Islamiyyah (LTI) selanjutnya disebut Pihak Pertama.\n\n' +
         'Pihak Kedua\n' +
-        'Nama: ' + p2 + '\nAlamat: ' + alamat + '\n' +
+        'Nama: ' + p2 + '\nNIK: ' + ((typeof window.lookupEmpNik_ === 'function' && window.lookupEmpNik_(p2)) || '________________') + '\nAlamat: ' + alamat + '\n' +
         'Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut Pihak Kedua.\n\n' +
         'Pihak Pertama dan Pihak Kedua selanjutnya disebut Para Pihak. Para Pihak setuju bersepakat dan berjanji untuk mengikatkan diri yang selanjutnya disebut dengan Akad dengan ketentuan sebagai berikut:\n\n' +
         'PASAL 1 — LINGKUP AKAD\n' +
@@ -9166,7 +9250,7 @@
         'Pada hari ini, tanggal ' + tglTxt + ' bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:\n' +
         'Nama: ' + p1 + '\nJabatan: ' + p1Jab + '\nAlamat: Jl. Pahlawan No. 64, Bandung\n' +
         'Dalam melakukan perbuatan hukum ini bertindak atas nama Lembaga Tarbiyyah Islamiyyah (LTI) selanjutnya disebut Pihak Pertama.\n\n' +
-        'Nama: ' + p2 + '\nAlamat: ' + alamat + '\n' +
+        'Nama: ' + p2 + '\nNIK: ' + ((typeof window.lookupEmpNik_ === 'function' && window.lookupEmpNik_(p2)) || '________________') + '\nAlamat: ' + alamat + '\n' +
         'Dalam hal melakukan perbuatan hukum ini bertindak untuk dan atas nama sendiri yang selanjutnya disebut Pihak Kedua.\n\n' +
         'Pihak Pertama dan Pihak Kedua selanjutnya disebut Para Pihak. Para Pihak setuju bersepakat dan berjanji untuk mengikatkan diri yang selanjutnya disebut dengan Akad dengan ketentuan sebagai berikut:\n\n' +
         'PASAL 1 — LINGKUP AKAD\nLingkup Akad adalah pengangkatan karyawan Yayasan Lembaga Tarbiyyah Islamiyyah (LTI).\n\n' +
@@ -9191,7 +9275,7 @@
       body =
         'Pada hari ini, tanggal ' + tglTxt + ' bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:\n' +
         '1. ' + p1 + ', dalam hal ini bertindak untuk dan atas nama Lembaga Tarbiyyah Islamiyyah Bandung, yang selanjutnya disebut sebagai PIHAK KESATU;\n' +
-        '2. ' + p2 + ', dalam hal ini bertindak untuk dan atas nama pribadi, yang selanjutnya disebut sebagai PIHAK KEDUA.\n\n' +
+        '2. Nama: ' + p2 + '\n   NIK: ' + ((typeof window.lookupEmpNik_ === 'function' && window.lookupEmpNik_(p2)) || '________________') + '\n   Alamat: ' + alamat + '\n   Dalam hal ini bertindak untuk dan atas nama pribadi, yang selanjutnya disebut sebagai PIHAK KEDUA.\n\n' +
         'Bahwa kedua belah pihak tersebut sepakat untuk mengikatkan diri dalam perjanjian ini dengan syarat dan ketentuan sebagai berikut.\n\n' +
         'PASAL 1 — RUANG LINGKUP PEKERJAAN DAN KEWAJIBAN KARYAWAN\n' +
         '1. Menjalankan tugas pokok dan fungsi sebagai ' + p2Jab + '.\n' +
