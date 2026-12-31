@@ -950,8 +950,8 @@
             <input id="genTanggal" type="date" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pembuat / PIC</label>
-            <input id="genPembuat" type="text" placeholder="Contoh: Benazir / Ridwan" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pembuat / Pencetak Surat <span id="genPembuatAutoTag" class="hidden ml-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-semibold">Otomatis</span></label>
+            <input id="genPembuat" type="text" placeholder="Otomatis dari akun login" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tujuan / Pihak Penerima</label>
@@ -1255,7 +1255,7 @@
       <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Antrean Review &amp; Tanda Tangan</h2>
-          <p class="text-xs text-slate-600 mt-0.5">Alur persetujuan: <strong>Review &rarr; ACC Bendahara &rarr; ACC Kadiv &rarr; TTD Pimpinan &rarr; TTD Pihak 2 &rarr; Siap Terbit</strong>. Nomor surat resmi sudah dipesan namun belum masuk Agenda sampai diterbitkan.</p>
+          <p class="text-xs text-slate-600 mt-0.5">Alur persetujuan: <strong>Review &rarr; ACC Bendahara &amp; Kadiv (Selevel/Paralel) &rarr; TTD Pimpinan &rarr; TTD Pihak 2 &rarr; Siap Terbit</strong>. Nomor surat resmi sudah dipesan namun belum masuk Agenda sampai diterbitkan.</p>
         </div>
         <div class="flex flex-wrap gap-1.5 shrink-0" id="antreanFilterBar">
           <button type="button" data-af="ACTIVE" class="af-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-white">Semua Aktif</button>
@@ -3415,7 +3415,7 @@
         document.getElementById('formSifat').value = 'Eksternal';
         if (document.getElementById('formPenerima')) document.getElementById('formPenerima').value = '';
         document.getElementById('formKeterangan').value = '';
-        document.getElementById('formPembuat').value = '';
+        document.getElementById('formPembuat').value = (window.__seGetCurrentUserName_ ? window.__seGetCurrentUserName_() : '');
         document.getElementById('formLink').value = '';
       }
       updateModalNomorPreview();
@@ -3804,7 +3804,7 @@
     document.getElementById('btnSaveFromGen').addEventListener('click', () => {
       guardEdit(() => {
         const info = buildLetterText();
-        const pembuat = document.getElementById('genPembuat').value.trim();
+        const pembuat = document.getElementById('genPembuat').value.trim() || (window.__seGetCurrentUserName_ ? window.__seGetCurrentUserName_() : '');
         const sifat = document.getElementById('genSifat').value;
         const tglGen = (document.getElementById('genTanggal') && document.getElementById('genTanggal').value) || new Date().toISOString().slice(0, 10);
         const tujuanGen = (document.getElementById('genTujuan') && document.getElementById('genTujuan').value.trim()) || '';
@@ -5044,6 +5044,10 @@
       }
       if (msg.type === 'LTI_SE_EMP_DATA' && typeof window.handleSeEmpDataMsg_ === 'function') {
         window.handleSeEmpDataMsg_(msg);
+        return;
+      }
+      if (msg.type === 'LTI_SE_CURRENT_USER' && typeof window.handleSeCurrentUserMsg_ === 'function') {
+        window.handleSeCurrentUserMsg_(msg);
         return;
       }
       if (msg.type === 'LTI_SE_VERIFY_RESULT' && typeof window.handleSeVerifyResultMsg_ === 'function') {
@@ -7052,15 +7056,15 @@
   }
   var STATUS_LABELS = {
     MENUNGGU_REVIEW: '1. Menunggu Review',
-    MENUNGGU_ACC_BENDAHARA: '2. ACC Bendahara',
-    MENUNGGU_ACC_KADIV: '3. ACC Kadiv',
-    MENUNGGU_TTD_PIMPINAN: '4. Menunggu TTD Pimpinan',
-    MENUNGGU_TTD_PIHAK2: '5. Menunggu TTD Pihak 2',
-    SIAP_TERBIT: '6. Siap Terbit',
+    MENUNGGU_ACC_PARALEL: '2. ACC Bendahara & Kadiv (Paralel)',
+    MENUNGGU_TTD_PIMPINAN: '3. Menunggu TTD Pimpinan',
+    MENUNGGU_TTD_PIHAK2: '4. Menunggu TTD Pihak 2',
+    SIAP_TERBIT: '5. Siap Terbit',
     TERBIT: 'Sudah Terbit'
   };
   var STATUS_STEP_BADGE = {
     MENUNGGU_REVIEW: 'bg-amber-50 text-amber-800 border-amber-200',
+    MENUNGGU_ACC_PARALEL: 'bg-orange-50 text-orange-800 border-orange-200',
     MENUNGGU_ACC_BENDAHARA: 'bg-orange-50 text-orange-800 border-orange-200',
     MENUNGGU_ACC_KADIV: 'bg-teal-50 text-teal-800 border-teal-200',
     MENUNGGU_TTD_PIMPINAN: 'bg-sky-50 text-sky-800 border-sky-200',
@@ -7068,6 +7072,16 @@
     SIAP_TERBIT: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     TERBIT: 'bg-emerald-100 text-emerald-900 border-emerald-300'
   };
+  function isAccLevelStatus_(st) {
+    return st === 'MENUNGGU_ACC_PARALEL' || st === 'MENUNGGU_ACC_BENDAHARA' || st === 'MENUNGGU_ACC_KADIV';
+  }
+  function fmtAccTime_(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(ts);
+      return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    } catch (_e) { return ''; }
+  }
   var activeFilter = 'ACTIVE';
 
   function loadQueue_() {
@@ -7232,8 +7246,8 @@
     var c2 = document.getElementById('cntAfPihak2');
     var cS = document.getElementById('cntAfSiap');
     if (cR) cR.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_REVIEW'; }).length);
-    if (cB) cB.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_ACC_BENDAHARA'; }).length);
-    if (cK) cK.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_ACC_KADIV'; }).length);
+    if (cB) cB.textContent = String(list.filter(function(x) { return isAccLevelStatus_(x.status) && !x.accBendaharaAt; }).length);
+    if (cK) cK.textContent = String(list.filter(function(x) { return isAccLevelStatus_(x.status) && !x.accKadivAt; }).length);
     if (cP) cP.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIMPINAN'; }).length);
     if (c2) c2.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIHAK2'; }).length);
     if (cS) cS.textContent = String(list.filter(function(x) { return x.status === 'SIAP_TERBIT'; }).length);
@@ -7727,6 +7741,8 @@
     if (!body) return;
     var filtered = list.filter(function(item) {
       if (activeFilter === 'ACTIVE') return true;
+      if (activeFilter === 'MENUNGGU_ACC_BENDAHARA') return isAccLevelStatus_(item.status) && !item.accBendaharaAt;
+      if (activeFilter === 'MENUNGGU_ACC_KADIV') return isAccLevelStatus_(item.status) && !item.accKadivAt;
       return item.status === activeFilter;
     });
     if (!filtered.length) {
@@ -7736,9 +7752,19 @@
     }
     if (empty) empty.classList.add('hidden');
     body.innerHTML = filtered.map(function(item) {
+      var _normSt = isAccLevelStatus_(item.status) ? 'MENUNGGU_ACC_PARALEL' : item.status;
       var opts = Object.keys(STATUS_LABELS).map(function(k) {
-        return '<option value="' + k + '"' + (item.status === k ? ' selected' : '') + '>' + esc_(STATUS_LABELS[k]) + '</option>';
+        return '<option value="' + k + '"' + (_normSt === k ? ' selected' : '') + '>' + esc_(STATUS_LABELS[k]) + '</option>';
       }).join('');
+      var _accBBtn = item.accBendaharaAt
+        ? '<button type="button" data-act="toggleacc" data-role="bendahara" data-nomor="' + esc_(item.nomor) + '" title="Di-ACC oleh ' + esc_(item.accBendaharaBy || '-') + ' pada ' + esc_(fmtAccTime_(item.accBendaharaAt)) + ' (klik untuk batal)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">✓ Bdr: ' + esc_((item.accBendaharaBy || 'OK').split(' ')[0]) + '</button>'
+        : '<button type="button" data-act="toggleacc" data-role="bendahara" data-nomor="' + esc_(item.nomor) + '" title="Klik untuk ACC Bendahara (selevel / paralel dengan Kadiv)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 text-[10px] font-semibold">○ ACC Bendahara</button>';
+      var _accKBtn = item.accKadivAt
+        ? '<button type="button" data-act="toggleacc" data-role="kadiv" data-nomor="' + esc_(item.nomor) + '" title="Di-ACC oleh ' + esc_(item.accKadivBy || '-') + ' pada ' + esc_(fmtAccTime_(item.accKadivAt)) + ' (klik untuk batal)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">✓ Kdv: ' + esc_((item.accKadivBy || 'OK').split(' ')[0]) + '</button>'
+        : '<button type="button" data-act="toggleacc" data-role="kadiv" data-nomor="' + esc_(item.nomor) + '" title="Klik untuk ACC Kadiv (selevel / paralel dengan Bendahara)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10px] font-semibold">○ ACC Kadiv</button>';
+      var _accWrap = isPublished
+        ? (item.accBendaharaAt || item.accKadivAt ? '<div class="flex flex-wrap gap-1 mt-1">' + (item.accBendaharaAt ? '<span class="text-[9.5px] text-emerald-700">✓ Bdr ' + esc_(fmtAccTime_(item.accBendaharaAt)) + '</span>' : '') + (item.accKadivAt ? '<span class="text-[9.5px] text-emerald-700">✓ Kdv ' + esc_(fmtAccTime_(item.accKadivAt)) + '</span>' : '') + '</div>' : '')
+        : '<div class="flex flex-wrap gap-1 mt-1">' + _accBBtn + _accKBtn + '</div>';
       var isPublished = item.status === 'TERBIT';
       var _recPdf = (typeof records !== 'undefined' && Array.isArray(records))
         ? records.find(function(r) { return String(r.nomor || '').trim() === String(item.nomor || '').trim(); })
@@ -7765,7 +7791,7 @@
         '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + (item.source === 'evaluasi' ? ' <span class="inline-flex items-center px-1.5 py-0.5 ml-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">Evaluasi Staf</span>' : '') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-medium text-slate-800">' + esc_(item.perihal || '-') + '</div><div class="text-[11px] text-slate-500">Pihak: ' + esc_(item.pihak || '-') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? remainPublishDaysText_(item) : remainDaysText_(item.createdAt)) + '</div>' + _sigMissingHint + '</td>' +
-        '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border text-[11px] font-semibold ' + (STATUS_STEP_BADGE[item.status] || 'border-slate-200 bg-white text-slate-700') + '">' + opts + '</select></td>' +
+        '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border text-[11px] font-semibold ' + (STATUS_STEP_BADGE[_normSt] || 'border-slate-200 bg-white text-slate-700') + '">' + opts + '</select>' + _accWrap + '</td>' +
         '<td class="px-3.5 py-2.5 align-top text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">' +
           _printPdfBtn +
           '<button type="button" data-act="raw" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold">File Mentah</button>' +
@@ -7936,6 +7962,45 @@
         });
       } else {
         _finalizePublish_(nomor, nomor);
+      }
+    } else if (act === 'toggleacc') {
+      var roleKey = btn.dataset.role || '';
+      var actorName = (typeof window.__seGetCurrentUserName_ === 'function' && window.__seGetCurrentUserName_()) || list[idx].pembuat || 'User';
+      var nowTs = Date.now();
+      if (roleKey === 'bendahara') {
+        if (list[idx].accBendaharaAt) {
+          list[idx].accBendaharaAt = 0;
+          list[idx].accBendaharaBy = '';
+        } else {
+          list[idx].accBendaharaAt = nowTs;
+          list[idx].accBendaharaBy = actorName;
+        }
+      } else if (roleKey === 'kadiv') {
+        if (list[idx].accKadivAt) {
+          list[idx].accKadivAt = 0;
+          list[idx].accKadivBy = '';
+        } else {
+          list[idx].accKadivAt = nowTs;
+          list[idx].accKadivBy = actorName;
+        }
+      }
+      if (list[idx].accBendaharaAt && list[idx].accKadivAt) {
+        if (list[idx].status === 'MENUNGGU_REVIEW' || isAccLevelStatus_(list[idx].status)) {
+          list[idx].status = 'MENUNGGU_TTD_PIMPINAN';
+        }
+      } else if (list[idx].status === 'MENUNGGU_REVIEW') {
+        list[idx].status = 'MENUNGGU_ACC_PARALEL';
+      } else if (list[idx].status === 'MENUNGGU_TTD_PIMPINAN' && (!list[idx].accBendaharaAt || !list[idx].accKadivAt)) {
+        list[idx].status = 'MENUNGGU_ACC_PARALEL';
+      }
+      list[idx].updatedAt = nowTs;
+      saveQueue_(list);
+      if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(list[idx]);
+      window.renderAntreanTtd_();
+      if (typeof showToast === 'function') {
+        var bOk = !!list[idx].accBendaharaAt, kOk = !!list[idx].accKadivAt;
+        if (bOk && kOk) showToast('ACC Bendahara & Kadiv lengkap! Status lanjut ke 3. Menunggu TTD Pimpinan.');
+        else showToast('ACC ' + (roleKey === 'bendahara' ? 'Bendahara' : 'Kadiv') + ' diperbarui (' + actorName + ').');
       }
     } else if (act === 'remove') {
       if (!confirm('Hapus ' + nomor + ' dari daftar Antrean TTD? (Nomor di Indeks tidak ikut terhapus)')) return;
@@ -9695,5 +9760,79 @@
 })();
 </script>
 
+<script>
+(function() {
+  var USER_CACHE_KEY = 'lti_se_current_user_v1';
+  try {
+    var _rawU = sessionStorage.getItem(USER_CACHE_KEY);
+    if (_rawU) window.__seCurrentUser = JSON.parse(_rawU);
+  } catch (e) {}
+
+  window.__seGetCurrentUserName_ = function() {
+    var u = window.__seCurrentUser;
+    return (u && u.name) ? String(u.name).trim() : '';
+  };
+
+  function applyCurrentUserToPembuat_(force) {
+    var nm = window.__seGetCurrentUserName_();
+    var gp = document.getElementById('genPembuat');
+    var tag = document.getElementById('genPembuatAutoTag');
+    var inEdit = Boolean(String(window.__seFullEditLockedNomor || '').trim());
+    if (gp) {
+      if (nm) {
+        if (force || !gp.value.trim() || !inEdit) {
+          gp.value = nm;
+        }
+        if (!inEdit) {
+          gp.readOnly = true;
+          gp.classList.add('bg-emerald-50/50', 'text-slate-800', 'font-semibold', 'cursor-not-allowed');
+          gp.title = 'Diisi otomatis dari akun login: ' + nm + (window.__seCurrentUser && window.__seCurrentUser.role ? ' (' + window.__seCurrentUser.role + ')' : '');
+        }
+        if (tag) {
+          tag.classList.remove('hidden');
+          tag.textContent = 'Otomatis: ' + nm;
+        }
+      } else {
+        gp.readOnly = false;
+        gp.classList.remove('bg-emerald-50/50', 'font-semibold', 'cursor-not-allowed');
+        if (tag) tag.classList.add('hidden');
+      }
+    }
+    var fp = document.getElementById('formPembuat');
+    if (fp && nm && !fp.value.trim()) {
+      fp.value = nm;
+    }
+  }
+
+  window.handleSeCurrentUserMsg_ = function(msg) {
+    var u = (msg && msg.user && typeof msg.user === 'object') ? msg.user : null;
+    if (u && u.name) {
+      window.__seCurrentUser = {
+        name: String(u.name || '').trim(),
+        email: String(u.email || '').trim(),
+        role: String(u.role || '').trim(),
+        divisi: String(u.divisi || '').trim()
+      };
+      try { sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(window.__seCurrentUser)); } catch (e) {}
+    } else {
+      window.__seCurrentUser = null;
+      try { sessionStorage.removeItem(USER_CACHE_KEY); } catch (e) {}
+    }
+    applyCurrentUserToPembuat_(true);
+  };
+
+  function requestCurrentUser_() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'LTI_SE_REQUEST_USER' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  applyCurrentUserToPembuat_(false);
+  setTimeout(requestCurrentUser_, 300);
+  setTimeout(requestCurrentUser_, 1400);
+})();
+</script>
 </body>
 </html>

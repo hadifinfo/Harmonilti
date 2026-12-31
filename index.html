@@ -17469,7 +17469,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v215"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v217"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
@@ -17622,6 +17622,21 @@ async function submitAdminResetPassword(e) {
     try {
       target.contentWindow.postMessage({ type: 'LTI_SE_EMP_DATA', items }, window.__ltiSafeTargetOrigin_());
     } catch (e) {}
+    try { sendSeCurrentUserToFrame_(target); } catch (e) {}
+  }
+  function sendSeCurrentUserToFrame_(frame) {
+    const target = frame || document.getElementById('suratEksternalFrame');
+    if (!target || !target.contentWindow) return;
+    const u = (typeof state !== 'undefined' && state && state.currentUser) ? state.currentUser : null;
+    const payload = u ? {
+      name: String(u.name || u.nama || '').trim(),
+      email: String(u.email || '').trim(),
+      role: String(u.role || u.akses || '').trim(),
+      divisi: String(u.divisi || u.dept || '').trim()
+    } : null;
+    try {
+      target.contentWindow.postMessage({ type: 'LTI_SE_CURRENT_USER', user: payload }, window.__ltiSafeTargetOrigin_());
+    } catch (e) {}
   }
   window.addEventListener('message', async (ev) => {
     if (!window.__ltiIsTrustedOrigin_(ev.origin)) return;
@@ -17642,6 +17657,10 @@ async function submitAdminResetPassword(e) {
     }
     if (msg.type === 'LTI_SE_REQUEST_EMP_DATA') {
       sendSeEmpDataToFrame_(frame);
+      return;
+    }
+    if (msg.type === 'LTI_SE_REQUEST_USER') {
+      sendSeCurrentUserToFrame_(frame);
       return;
     }
     if (msg.type === 'LTI_SE_LIST_VERIFY') {
