@@ -5734,25 +5734,39 @@
           slot.style.overflow = 'visible';
           const oldOv = slot.querySelector('.se-sig-overlay');
           if (oldOv) oldOv.remove();
+          const isCentered = Boolean(
+            slot.closest('td') ||
+            /justify-content\s*:\s*center/i.test(slot.getAttribute('style') || '')
+          );
           let html = '';
           if (sChecked && seAuth.stamp) {
-            html += `<img src="${seAuth.stamp}" alt="Stempel Resmi LTI" class="se-sig-stamp" style="position:absolute;left:0px;top:50%;transform:translateY(-50%) rotate(-6deg);height:70px;width:auto;max-width:118px;opacity:0.88;object-fit:contain;z-index:1;pointer-events:none;display:block;margin:0;" />`;
+            const stampPos = isCentered
+              ? 'left:50%;top:50%;transform:translate(-88%,-50%) rotate(-6deg);'
+              : 'left:0px;top:50%;transform:translateY(-50%) rotate(-6deg);';
+            html += `<img src="${seAuth.stamp}" alt="Stempel Resmi LTI" class="se-sig-stamp" style="position:absolute;${stampPos}height:70px;width:auto;max-width:118px;opacity:0.88;object-fit:contain;z-index:1;pointer-events:none;display:block;margin:0;" />`;
           }
           if (tChecked && seAuth.ttd) {
-            html += `<img src="${seAuth.ttd}" alt="Tanda Tangan Resmi" class="se-sig-ttd" style="position:absolute;left:34px;top:50%;transform:translateY(-50%);height:66px;width:auto;max-width:155px;object-fit:contain;z-index:2;pointer-events:none;display:block;margin:0;" />`;
+            const ttdPos = isCentered
+              ? 'left:50%;top:50%;transform:translate(-50%,-50%);'
+              : 'left:34px;top:50%;transform:translateY(-50%);';
+            html += `<img src="${seAuth.ttd}" alt="Tanda Tangan Resmi" class="se-sig-ttd" style="position:absolute;${ttdPos}height:66px;width:auto;max-width:155px;object-fit:contain;z-index:2;pointer-events:none;display:block;margin:0;" />`;
           }
           if (pChecked && seAuth.paraf) {
             const hasTtd = Boolean(tChecked && seAuth.ttd);
             const cls = hasTtd ? 'se-sig-paraf' : 'se-sig-paraf only-paraf';
-            const parafStyle = hasTtd
-              ? 'position:absolute;left:122px;bottom:4px;height:38px;width:auto;max-width:72px;object-fit:contain;z-index:3;pointer-events:none;display:block;margin:0;'
-              : 'position:absolute;left:42px;bottom:14px;height:46px;width:auto;max-width:90px;object-fit:contain;z-index:3;pointer-events:none;display:block;margin:0;';
+            const parafStyle = isCentered
+              ? (hasTtd
+                  ? 'position:absolute;left:50%;bottom:4px;transform:translateX(20%);height:38px;width:auto;max-width:72px;object-fit:contain;z-index:3;pointer-events:none;display:block;margin:0;'
+                  : 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);height:46px;width:auto;max-width:90px;object-fit:contain;z-index:3;pointer-events:none;display:block;margin:0;')
+              : (hasTtd
+                  ? 'position:absolute;left:122px;bottom:4px;height:38px;width:auto;max-width:72px;object-fit:contain;z-index:3;pointer-events:none;display:block;margin:0;'
+                  : 'position:absolute;left:42px;bottom:14px;height:46px;width:auto;max-width:90px;object-fit:contain;z-index:3;pointer-events:none;display:block;margin:0;');
             html += `<img src="${seAuth.paraf}" alt="Paraf HRD" class="${cls}" style="${parafStyle}" />`;
           }
           if (html) {
             const ov = document.createElement('div');
             ov.className = 'se-sig-overlay';
-            ov.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;display:flex;align-items:center;justify-content:flex-start;overflow:visible;';
+            ov.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;display:flex;align-items:center;justify-content:' + (isCentered ? 'center' : 'flex-start') + ';overflow:visible;';
             ov.innerHTML = html;
             ov.querySelectorAll('img').forEach((im) => {
               attachDriveFallback_(im, im.getAttribute('alt') || 'Aset pengesahan');
@@ -6992,7 +7006,8 @@
         if (sig && sig.dataUrl) {
           var ov = document.createElement('div');
           ov.className = 'se-emp-sig-overlay';
-          ov.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:flex-start;padding-left:6px;overflow:visible;';
+          var isEmpCentered = Boolean(slot.closest('td') || /justify-content\s*:\s*center/i.test(slot.getAttribute('style') || ''));
+          ov.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:' + (isEmpCentered ? 'center' : 'flex-start;padding-left:6px') + ';overflow:visible;';
           var img = document.createElement('img');
           img.src = sig.dataUrl;
           img.alt = 'Tanda Tangan Karyawan';
