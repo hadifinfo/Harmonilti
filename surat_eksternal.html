@@ -295,6 +295,12 @@
     .se-eval-kop-mode .lti-footer-wrap {
       display: none !important;
     }
+    .pdf-export-mode .se-sig-stamp,
+    .pdf-export-mode .se-sig-ttd,
+    .pdf-export-mode .se-sig-paraf {
+      mix-blend-mode: normal !important;
+      visibility: visible !important;
+    }
     .se-lti-sig-space:has(.se-sig-overlay) {
       border-color: transparent !important;
       background: transparent !important;
@@ -1161,6 +1167,10 @@
               <span>Stempel Resmi LTI</span>
             </label>
           </div>
+          <label class="flex items-center gap-1.5 text-[10.5px] text-emerald-900 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+            <input id="seChkKeepAuto" type="checkbox" checked class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+            <span>Simpan salinan aset otomatis di perangkat (agar stempel/TTD tidak hilang)</span>
+          </label>
           <div class="flex flex-wrap items-center gap-2 pt-0.5">
             <button id="seBtnIssueVerify" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold transition shadow-sm">
               <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
@@ -4057,6 +4067,7 @@
       // 1. Unduh PDF langsung (.pdf) via html2pdf.js
       document.getElementById('optDownloadPdfDirect')?.addEventListener('click', async () => {
         closeMenu_();
+        if (typeof window.guardSeSignatoryBeforePrint_ === 'function' && !window.guardSeSignatoryBeforePrint_()) return;
         const area = document.getElementById('printArea');
         if (!area) return;
         if (typeof html2pdf === 'undefined') {
@@ -4101,6 +4112,19 @@
         try {
           if (typeof window.ensureSeQrDataUrlInClone_ === 'function') {
             await window.ensureSeQrDataUrlInClone_(clone);
+          }
+          // html2canvas (html2pdf.js) sering gagal menggambar mix-blend-mode & gambar Drive lintas domain:
+          clone.querySelectorAll('.se-sig-stamp, .se-sig-ttd, .se-sig-paraf, .se-emp-sig-img').forEach(im => {
+            im.style.mixBlendMode = 'normal';
+            im.style.visibility = 'visible';
+            if (im.classList.contains('se-sig-stamp')) {
+              im.style.zIndex = '4';
+              im.style.opacity = '0.88';
+              im.style.display = 'block';
+            }
+          });
+          if (typeof window.ensureSeSigAssetsDataUrlInClone_ === 'function') {
+            await window.ensureSeSigAssetsDataUrlInClone_(clone);
           }
           await new Promise(r => setTimeout(r, 120));
           const worker = html2pdf().set({
@@ -4147,6 +4171,7 @@
       // 2. Buka Tab Baru & Cetak (PC: Microsoft Print to PDF / Save as PDF / Printer)
       document.getElementById('optPrintNewTab')?.addEventListener('click', () => {
         closeMenu_();
+        if (typeof window.guardSeSignatoryBeforePrint_ === 'function' && !window.guardSeSignatoryBeforePrint_()) return;
         const area = document.getElementById('printArea');
         if (!area) return;
         const win = window.open('', '_blank');
@@ -4223,6 +4248,7 @@
       // 4. Cetak langsung browser (cocok untuk HP)
       document.getElementById('optPrintInline')?.addEventListener('click', () => {
         closeMenu_();
+        if (typeof window.guardSeSignatoryBeforePrint_ === 'function' && !window.guardSeSignatoryBeforePrint_()) return;
         window.print();
       });
     })();
@@ -5311,6 +5337,8 @@
       const SE_SIGN_MODE_KEY = 'lti_se_sign_mode_v1';
       const SE_MANUAL_ASSETS_KEY = 'lti_se_manual_assets_v1';
       const SE_DRAWN_ASSETS_KEY = 'lti_se_drawn_assets_v1';
+      const SE_AUTO_CACHE_KEY = 'lti_se_auto_assets_cache_v1';
+      const SE_KEEP_AUTO_KEY = 'lti_se_keep_auto_v1';
       const seAuthAuto = {
         paraf: '',
         ttd: '',
@@ -5318,6 +5346,36 @@
         canUseTtd: false,
         loaded: false,
       };
+      function isKeepAutoEnabled_() {
+        try {
+          const v = localStorage.getItem(SE_KEEP_AUTO_KEY);
+          return v === null ? true : v === '1';
+        } catch (e) { return true; }
+      }
+      function loadCachedSeAutoAssets_() {
+        if (!isKeepAutoEnabled_()) return;
+        try {
+          const cached = JSON.parse(localStorage.getItem(SE_AUTO_CACHE_KEY) || '{}') || {};
+          if (cached.paraf) seAuthAuto.paraf = String(cached.paraf);
+          if (cached.ttd) seAuthAuto.ttd = String(cached.ttd);
+          if (cached.stamp) seAuthAuto.stamp = String(cached.stamp);
+          if (typeof cached.canUseTtd === 'boolean') seAuthAuto.canUseTtd = cached.canUseTtd;
+          if (seAuthAuto.paraf || seAuthAuto.ttd || seAuthAuto.stamp) seAuthAuto.loaded = true;
+        } catch (e) {}
+      }
+      function saveCachedSeAutoAssets_() {
+        if (!isKeepAutoEnabled_()) return;
+        try {
+          localStorage.setItem(SE_AUTO_CACHE_KEY, JSON.stringify({
+            paraf: seAuthAuto.paraf || '',
+            ttd: seAuthAuto.ttd || '',
+            stamp: seAuthAuto.stamp || '',
+            canUseTtd: Boolean(seAuthAuto.canUseTtd),
+            savedAt: new Date().toISOString()
+          }));
+        } catch (e) {}
+      }
+      loadCachedSeAutoAssets_();
       const seAuthManual = {
         paraf: '',
         ttd: '',
@@ -5898,12 +5956,96 @@
         }
       };
 
+      window.ensureSeSigAssetsDataUrlInClone_ = async function (cloneEl) {
+        if (!cloneEl) return;
+        const imgs = Array.from(cloneEl.querySelectorAll('.se-sig-stamp, .se-sig-ttd, .se-sig-paraf'));
+        for (const img of imgs) {
+          const src = String(img.getAttribute('src') || '').trim();
+          if (!src || src.startsWith('data:image/')) continue;
+          try {
+            const resp = await fetch(src, { mode: 'cors' });
+            if (!resp.ok) continue;
+            const blob = await resp.blob();
+            const dUrl = await new Promise((resolve, reject) => {
+              const fr = new FileReader();
+              fr.onload = () => resolve(fr.result);
+              fr.onerror = reject;
+              fr.readAsDataURL(blob);
+            });
+            if (dUrl) img.setAttribute('src', String(dUrl));
+          } catch (e) {
+            // Biarkan src asli jika server tidak mengizinkan CORS fetch
+          }
+        }
+      };
+
+
+      // Validasi pemilik tanda tangan sebelum cetak / unduh PDF
+      function normPersonName_(s) {
+        return String(s || '')
+          .toLowerCase()
+          .replace(/\b(rd|hj|h|drs|dra|ir|ust|ustadz|ustadzah|teh|pak|bu|kh|dr|prof|s\.pd|s\.ag|s\.si|s\.e|m\.pd|m\.ag|m\.si|m\.m|lc|ma)\.?\s*/g, ' ')
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+      function extractLtiSignatoryName_() {
+        const preview = document.getElementById('previewContent');
+        if (preview) {
+          const slot = preview.querySelector('.se-lti-sig-space') || preview.querySelector('.sig-space');
+          if (slot) {
+            const box = slot.closest('td, .sig-col, .sig-single') || slot.parentElement;
+            if (box) {
+              const nameEl = box.querySelector('strong, b, .sig-name, u');
+              if (nameEl && nameEl.textContent && nameEl.textContent.trim().length >= 3) {
+                return nameEl.textContent.trim();
+              }
+              const lines = String(box.innerText || box.textContent || '')
+                .split(/\n+/)
+                .map(x => x.trim())
+                .filter(x => x.length >= 3 && !/pihak|yayasan|bandung|kepala|ketua|sekretaris|bendahara|hrd|mengetahui|hormat|ruang ttd|nip\s*:/i.test(x));
+              if (lines.length) return lines[lines.length - 1];
+            }
+          }
+        }
+        const inp = document.getElementById('genPenandatangan');
+        return inp && inp.value ? inp.value.trim() : '';
+      }
+      window.guardSeSignatoryBeforePrint_ = function () {
+        const chkTtd = document.getElementById('seChkTtd');
+        const hasDigitalTtd = Boolean(
+          (chkTtd && chkTtd.checked && !chkTtd.disabled) ||
+          document.querySelector('#previewContent img.se-sig-ttd')
+        );
+        if (!hasDigitalTtd) return true; // TTD basah / draft paraf saja diizinkan
+        const userObj = window.__seCurrentUser || null;
+        const userNameRaw = userObj && userObj.name ? String(userObj.name).trim() : '';
+        const signerRaw = extractLtiSignatoryName_();
+        if (!userNameRaw || !signerRaw) return true; // Lewati jika data sesi/nama belum tersedia
+        const uNorm = normPersonName_(userNameRaw);
+        const sNorm = normPersonName_(signerRaw);
+        if (!uNorm || !sNorm) return true;
+        const uTokens = uNorm.split(' ').filter(t => t.length >= 3);
+        const sTokens = sNorm.split(' ').filter(t => t.length >= 3);
+        const matched = uNorm === sNorm || uNorm.includes(sNorm) || sNorm.includes(uNorm) ||
+          (uTokens.length > 0 && sTokens.length > 0 && uTokens.some(t => sTokens.includes(t)));
+        if (!matched) {
+          const msg = `Cetak/PDF ditolak: hanya pemilik nama tanda tangan (${signerRaw}) yang dapat memvalidasi cetak surat bertanda tangan digital. Akun aktif: ${userNameRaw}.`;
+          if (typeof showSeVerifyStatus_ === 'function') showSeVerifyStatus_('err', msg);
+          if (typeof showToast === 'function') showToast(msg, 'error');
+          alert(msg);
+          return false;
+        }
+        return true;
+      };
+
       window.handleSeAssetsMsg_ = function (msg) {
         if (msg.paraf) seAuthAuto.paraf = String(msg.paraf);
         if (msg.ttd) seAuthAuto.ttd = String(msg.ttd);
         if (msg.stamp) seAuthAuto.stamp = String(msg.stamp);
         seAuthAuto.canUseTtd = Boolean(msg.canUseTtd || seAuthAuto.ttd);
         seAuthAuto.loaded = true;
+        saveCachedSeAutoAssets_();
         applySeSignMode_(false);
       };
 
@@ -6229,6 +6371,22 @@
       }
 
       function bindSeAuthEvents_() {
+        const chkKeepAuto = document.getElementById('seChkKeepAuto');
+        if (chkKeepAuto) {
+          chkKeepAuto.checked = isKeepAutoEnabled_();
+          chkKeepAuto.addEventListener('change', () => {
+            try {
+              localStorage.setItem(SE_KEEP_AUTO_KEY, chkKeepAuto.checked ? '1' : '0');
+              if (chkKeepAuto.checked) {
+                saveCachedSeAutoAssets_();
+                showToast('Salinan aset otomatis disimpan di perangkat ini.');
+              } else {
+                localStorage.removeItem(SE_AUTO_CACHE_KEY);
+                showToast('Salinan aset otomatis di perangkat dihapus.');
+              }
+            } catch (e) {}
+          });
+        }
         ['seChkParaf', 'seChkTtd', 'seChkStamp'].forEach((id) => {
           document.getElementById(id)?.addEventListener('change', () => {
             syncSeMutualParafTtd_(id);
