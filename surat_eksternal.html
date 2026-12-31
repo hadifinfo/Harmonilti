@@ -8831,6 +8831,14 @@
         if (typeof records !== 'undefined' && Array.isArray(records)) {
           var existingRec = records.find(function(r) { return String(r.nomor || '').trim() === finalNomor; });
           if (existingRec) {
+            var _pubPenerimaEx = String(list[idx].penerima || list[idx].tujuan || list[idx].pihak || '').trim();
+            if (!existingRec.penerima && _pubPenerimaEx) {
+              existingRec.penerima = _pubPenerimaEx;
+              if (typeof _origSaveRecords === 'function') _origSaveRecords();
+              if (typeof syncUpsertRecord_ === 'function') {
+                try { syncUpsertRecord_(existingRec); } catch (_eSyncEx) {}
+              }
+            }
             recPub = existingRec;
           } else {
             var _partsNo = String(finalNomor || '').split('/');
@@ -8852,6 +8860,7 @@
               bulan: _bulanPub,
               tahun: _tahunPub,
               nomor: finalNomor,
+              penerima: String(list[idx].penerima || list[idx].tujuan || list[idx].pihak || '').trim(),
               keterangan: list[idx].perihal || list[idx].jenisSurat || '',
               pembuat: list[idx].pembuat || '',
               linkSurat: '',
