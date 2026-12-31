@@ -96,9 +96,9 @@
   </main>
 
   <script>
-    const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbxXGcMuEIsPnWvbneMt1H0M2lx88FpvTFHt8pec-a_nbQ-M9J5FQn5788yWRzB2FBYN/exec';
-    const URL_KEY = 'lti_quran_live_url_v31';
-    const CACHE_KEY = 'lti_quran_live_cache_v3';
+    const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbxBjo1MFdYpwvx03GasiIDOWK-MXbDDO56L-J3TDYlqrnMwlVbISZ4Z3zkZSShFbHtT/exec';
+    const URL_KEY = 'lti_quran_live_url_v32';
+    const CACHE_KEY = 'lti_quran_live_cache_v4';
 
     const NAV_GROUPS = [
       { id: 'overview', label: 'Ketua Yayasan', icon: 'layout-dashboard', items: null },
@@ -114,7 +114,8 @@
         id: 'grp_hrd', label: 'HRD & Ketertiban', icon: 'shield-check',
         items: [
           { id: 'hrd_ketertiban', label: 'Ringkasan Ketertiban', icon: 'clipboard-check', desc: 'Kepatuhan file pengajar & tindak lanjut' },
-          { id: 'teachers', label: 'Pengajar & KBM', icon: 'graduation-cap', desc: 'Status file & log KBM lengkap' }
+          { id: 'teachers', label: 'Pengajar & KBM', icon: 'graduation-cap', desc: 'Status file & log KBM lengkap' },
+          { id: 'kpi_staf', label: 'KPI & Laporan Staf', icon: 'bar-chart-3', desc: 'Media, LTI Qur\'an, LTI Care, HRD, Keuangan & Umum' }
         ]
       },
       {
@@ -1152,6 +1153,158 @@
       });
     }
 
+
+    function renderKpiStaf() {
+      const km = (state.data && state.data.kpiMaster) || null;
+      if (!km) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-600">
+          Data <b>Master Database KPI &amp; Laporan Harian LTI</b> belum dikirim oleh backend. Pastikan Apps Script sudah diperbarui ke <b>v7.0</b> lalu klik <b>Refresh LIVE</b>.
+        </div>`;
+      }
+      if (km.error) {
+        return `<div class="bg-rose-50 rounded-2xl border border-rose-200 p-5 text-sm text-rose-800">
+          Gagal membaca Master KPI: ${esc(km.error)}
+        </div>`;
+      }
+      const sm = km.summary || {};
+      const byDiv = km.byDivisi || [];
+      const lap = km.laporanRecent || [];
+      const kar = km.karyawan || [];
+      const q = (state.q || '').toLowerCase().trim();
+      const karF = q ? kar.filter(k => (k.nama + ' ' + k.divisi + ' ' + k.jabatan + ' ' + k.email).toLowerCase().includes(q)) : kar;
+      const lapF = q ? lap.filter(l => (l.nama + ' ' + l.divisi + ' ' + l.kodeKpi + ' ' + l.aktivitas).toLowerCase().includes(q)) : lap;
+
+      return `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Karyawan</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${num(sm.totalKaryawan || 0)}</div>
+            <div class="text-xs text-emerald-700 font-semibold mt-0.5">${num(sm.karyawanAktif || 0)} Aktif • ${num(sm.totalDivisi || byDiv.length)} Divisi</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Indikator KPI</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${num(sm.totalKpi || 0)}</div>
+            <div class="text-xs text-slate-500 mt-0.5">Terdaftar di Master KPI</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Laporan Harian</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${num(sm.totalLaporan || 0)}</div>
+            <div class="text-xs text-emerald-700 font-semibold mt-0.5">${num(sm.approvedCount || 0)} Approved</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Rata-rata Capaian</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${(sm.rataCapaian || 0).toFixed(1)}%</div>
+            <div class="text-xs text-slate-500 mt-0.5">Dari log harian bernilai</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm mb-4">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">Ringkasan per Divisi (Gabungan KPI &amp; Laporan Harian)</h3>
+            <span class="text-xs text-slate-500">${byDiv.length} divisi</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th class="px-3 py-2 text-left">Divisi</th>
+                  <th class="px-3 py-2 text-right">Karyawan</th>
+                  <th class="px-3 py-2 text-right">Indikator KPI</th>
+                  <th class="px-3 py-2 text-right">Laporan</th>
+                  <th class="px-3 py-2 text-right">Approved</th>
+                  <th class="px-3 py-2 text-right">Rata Capaian</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${byDiv.map(d => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 font-bold text-slate-800">${esc(d.divisi)}</td>
+                    <td class="px-3 py-2 text-right">${num(d.karyawan)}</td>
+                    <td class="px-3 py-2 text-right">${num(d.kpi)}</td>
+                    <td class="px-3 py-2 text-right">${num(d.laporan)}</td>
+                    <td class="px-3 py-2 text-right text-emerald-700 font-semibold">${num(d.approved)}</td>
+                    <td class="px-3 py-2 text-right font-bold ${d.rataCapaian >= 100 ? 'text-emerald-700' : (d.rataCapaian >= 80 ? 'text-amber-700' : 'text-slate-600')}">${d.laporan ? d.rataCapaian.toFixed(1) + '%' : '-'}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Belum ada data divisi.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm mb-4">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">DB Laporan Harian Terbaru</h3>
+            <span class="text-xs text-slate-500">${lapF.length} baris</span>
+          </div>
+          <div class="overflow-x-auto max-h-[380px]">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider text-[10px] sticky top-0">
+                <tr>
+                  <th class="px-3 py-2 text-left">Tanggal</th>
+                  <th class="px-3 py-2 text-left">Karyawan</th>
+                  <th class="px-3 py-2 text-left">Divisi</th>
+                  <th class="px-3 py-2 text-left">Kode KPI</th>
+                  <th class="px-3 py-2 text-left">Aktivitas</th>
+                  <th class="px-3 py-2 text-right">Capaian</th>
+                  <th class="px-3 py-2 text-left">Status</th>
+                  <th class="px-3 py-2 text-left">Bukti</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${lapF.slice(0, 120).map(l => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 whitespace-nowrap text-slate-600">${esc(l.tanggal || '-')}</td>
+                    <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">${esc(l.nama || '-')}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-slate-600">${esc(l.divisi || '-')}</td>
+                    <td class="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-slate-700">${esc(l.kodeKpi || '-')}</td>
+                    <td class="px-3 py-2 text-slate-700 min-w-[200px]">${esc(l.aktivitas || '-')}</td>
+                    <td class="px-3 py-2 text-right whitespace-nowrap font-bold ${l.capaianPct >= 100 ? 'text-emerald-700' : 'text-amber-700'}">${num(l.realisasi)}/${num(l.target)} (${(l.capaianPct || 0).toFixed(0)}%)</td>
+                    <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${String(l.status).toLowerCase().includes('approved') ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${esc(l.status || '-')}</span></td>
+                    <td class="px-3 py-2 whitespace-nowrap">${l.buktiUrl && /^https?:\/\//i.test(l.buktiUrl) ? `<a href="${esc(l.buktiUrl)}" target="_blank" rel="noopener" class="text-emerald-700 font-semibold underline">Buka</a>` : '-'}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="8" class="px-3 py-4 text-center text-slate-400">Belum ada laporan harian yang cocok.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">Master Karyawan (Tanpa Kolom Password)</h3>
+            <span class="text-xs text-slate-500">${karF.length} orang</span>
+          </div>
+          <div class="overflow-x-auto max-h-[380px]">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider text-[10px] sticky top-0">
+                <tr>
+                  <th class="px-3 py-2 text-left">ID</th>
+                  <th class="px-3 py-2 text-left">Nama</th>
+                  <th class="px-3 py-2 text-left">Divisi</th>
+                  <th class="px-3 py-2 text-left">Jabatan</th>
+                  <th class="px-3 py-2 text-left">Email</th>
+                  <th class="px-3 py-2 text-left">Target</th>
+                  <th class="px-3 py-2 text-left">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${karF.map(k => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-slate-600">${esc(k.id)}</td>
+                    <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">${esc(k.nama)}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-slate-600">${esc(k.divisi)}</td>
+                    <td class="px-3 py-2 text-slate-600">${esc(k.jabatan)}</td>
+                    <td class="px-3 py-2 text-slate-500">${esc(k.email || '-')}</td>
+                    <td class="px-3 py-2 whitespace-nowrap text-slate-600">${esc(k.targetJam || '-')} • ${esc(k.targetKpi || '-')}</td>
+                    <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${esc(k.status)}</span></td>
+                  </tr>
+                `).join('') || '<tr><td colspan="7" class="px-3 py-4 text-center text-slate-400">Belum ada data karyawan yang cocok.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
     function render() {
       renderTabs();
       renderBanner();
@@ -1172,6 +1325,7 @@
       else if (state.tab === 'alerts') root.innerHTML = renderAlerts();
       else if (state.tab === 'invoices') root.innerHTML = renderInvoices();
       else if (state.tab === 'teachers') root.innerHTML = renderTeachers();
+      else if (state.tab === 'kpi_staf') root.innerHTML = renderKpiStaf();
       else if (state.tab === 'daurah') root.innerHTML = renderDaurah();
       else if (state.tab === 'kpi') root.innerHTML = `<div class="space-y-4">${renderRawTable(state.data.kpiTable,'Tab KPI (Live)')}${renderRawTable(state.data.saldoPertemuan,'Tab Saldo Pertemuan (Live)')}${renderRawTable(state.data.rekapStatusInvoice,'Tab Rekap Status Invoice (Live)')}</div>`;
 
