@@ -913,6 +913,7 @@
               <optgroup label="Template Arsip / Pernah Dibuat">
                 <option value="ARSIP_PKT_10">Arsip &mdash; Karyawan Tetap (PKT &bull; 10 Pasal)</option>
                 <option value="ARSIP_PKT_14">Arsip &mdash; Karyawan Tetap / CRM (PKT &bull; 14 Pasal)</option>
+                <option value="ARSIP_PKT_CRM2">Arsip &mdash; CRM 2 / PKT LTI Care (14 Pasal Lengkap)</option>
                 <option value="ARSIP_PKK_3">Arsip &mdash; Karyawan Kontrak (PKK &bull; 3 Pasal)</option>
                 <option value="ARSIP_PKP_3_V2">Arsip &mdash; Percobaan Baru (PKP Ver.2 &bull; 3 Pasal)</option>
                 <option value="ARSIP_PKP_8_V1">Arsip &mdash; Percobaan Lama (PKP Ver.1 &bull; 8 Pasal)</option>
@@ -2153,6 +2154,7 @@
       USULAN_PKP_8:   { jenis: 'KPK_PKP', url: 'https://docs.google.com/document/d/1gjmIyoTdQCtNZjJDuP7PwCqqURexZN-58XzwJxS_wng/edit?usp=drivesdk&ouid=109196323709797813083' },
       ARSIP_PKT_10:   { jenis: 'KPK_PKT', url: 'https://docs.google.com/document/d/1tTOAjSB8V25OfgB3T0Tv2Sb6m75iWLQlel-HoTmlyWo/edit?usp=drivesdk&ouid=109196323709797813083' },
       ARSIP_PKT_14:   { jenis: 'KPK_PKT', url: 'https://docs.google.com/document/d/1ClyzE09MRfeu0wZ4yrZ8cTFVwBHReZvh1kyjOzpmR6s/edit?usp=drivesdk&ouid=109196323709797813083' },
+      ARSIP_PKT_CRM2: { jenis: 'KPK_PKT', url: 'https://docs.google.com/document/d/1ClyzE09MRfeu0wZ4yrZ8cTFVwBHReZvh1kyjOzpmR6s/edit?usp=sharing' },
       ARSIP_PKK_3:    { jenis: 'KPK_PKK', url: 'https://docs.google.com/document/d/1WdfcyTLT7dDrGhDl2GfGbh7vYxSEAqKm1wnZbEjBMdk/edit?usp=drivesdk&ouid=109196323709797813083' },
       ARSIP_PKP_3_V2: { jenis: 'KPK_PKP', url: 'https://docs.google.com/document/d/1wqdiBtHybhrKYQjvCqfzh2hn0VbpCudpKJn9z3VgHj4/edit?usp=drivesdk&ouid=109196323709797813083' },
       ARSIP_PKP_8_V1: { jenis: 'KPK_PKP', url: 'https://docs.google.com/document/d/1mMXZiAtCedQO5ydmm2jTccsuprS_lYTwumkY_fTcKmw/edit?usp=drivesdk&ouid=109196323709797813083' }
@@ -2469,6 +2471,106 @@
           <p>Ketentuan cidera janji berlaku proporsional bagi Pihak Pertama maupun Pihak Kedua sesuai kerugian materiil dan/atau pengakhiran akad.</p>
           <div class="pasal-title">Pasal 14<span class="pasal-sub">Penutup</span></div>
           <p>Permasalahan diselesaikan secara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah; hal yang belum diatur dituangkan dalam <em>addendum</em> tertulis.</p>` + sigBlock;
+      }
+
+
+      if (tplKey === 'ARSIP_PKT_CRM2') {
+        return headerCommon('AKAD KARYAWAN — CRM 2 (LTI CARE)') + `
+          <div class="pasal-title">Pasal 1<span class="pasal-sub">Lingkup Akad</span></div>
+          <p>Lingkup Akad adalah pengangkatan karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong>.</p>
+          <div class="pasal-title">Pasal 2<span class="pasal-sub">Jangka Waktu Akad</span></div>
+          <ol>
+            <li>Jangka Waktu Akad adalah sejak ditandatangani akad ini sampai dengan 1 tahun ke depan, yaitu <strong>[Tanggal Berakhir]</strong> dengan tiga bulan pertama merupakan masa percobaan.</li>
+            <li>Apabila sebelum masa percobaan berakhir dan karyawan dianggap tidak mampu, yayasan berhak memutuskan hubungan kerja dan karyawan tidak akan menuntut kompensasi apapun.</li>
+          </ol>
+          <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad</span></div>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> dengan Jabatan sebagai <strong>Customer Relation Manager Officer</strong> divisi <strong>LTI Care</strong>.</p>
+          <p>Uraian pekerjaan (<em>Job Description</em>) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.</p>
+          <div class="pasal-title">Pasal 4<span class="pasal-sub">Ruang Lingkup Pekerjaan</span></div>
+          <p>Tanggung jawab utama Pihak Kedua sebagai CRM sebagai berikut:</p>
+          <ol>
+            <li>Melayani komunikasi donatur secara profesional, amanah, dan responsif.</li>
+            <li>Melakukan <em>follow-up</em> donatur secara berkala untuk menjaga relasi dan retensi.</li>
+            <li>Mengelola data donatur dan memastikan kerahasiaannya.</li>
+            <li>Menyampaikan informasi program LTI Care secara jelas dan etis.</li>
+            <li>Memastikan seluruh transaksi donasi hanya melalui rekening resmi Yayasan.</li>
+            <li>Menyusun laporan aktivitas harian dan laporan performa bulanan CRM.</li>
+          </ol>
+          <div class="pasal-title">Pasal 5<span class="pasal-sub">Waktu Kerja</span></div>
+          <ol>
+            <li>Jam kerja utama: Senin&ndash;Jumat, pukul 08.30&ndash;16.00 WIB.</li>
+            <li>Respon di luar jam kerja dapat dilakukan secara kondisional dan menjadi bagian dari nilai layanan, tanpa kewajiban lembur tetap, namun diperhitungkan dalam evaluasi kinerja dan mekanisme lembur.</li>
+          </ol>
+          <div class="pasal-title">Pasal 6<span class="pasal-sub">Hak dan Kompensasi</span></div>
+          <p>Pihak Kedua berhak mendapatkan Upah/gaji dengan ketentuan sebagai berikut:</p>
+          <ol>
+            <li>Upah/gaji pokok sebesar <strong>Rp 2.000.000</strong>.</li>
+            <li>Berhak atas tunjangan:
+              <ul>
+                <li>Tunjangan Operasional: <strong>Rp 300.000</strong></li>
+                <li>Tunjangan Performa: <strong>Rp 300.000</strong></li>
+              </ul>
+            </li>
+            <li>Lembur sebesar <strong>Rp 15.000 per jam</strong>.</li>
+            <li>Bonus Performa diberikan jika melebihi pencapaian target dengan skema <strong>2% dari selisih antara target dan capaian</strong>.</li>
+            <li>Upah, tunjangan, lembur, dan bonus dibayarkan sebulan sekali pada awal bulan berikutnya dari bulan berjalan.</li>
+            <li>Upah, tunjangan, dan bonus akan ditinjau dari waktu ke waktu sesuai dengan prestasi kerja Pihak Kedua.</li>
+          </ol>
+          <div class="pasal-title">Pasal 7<span class="pasal-sub">Bonus dan Evaluasi</span></div>
+          <ol>
+            <li>Bonus performa bersifat tidak tetap dan diberikan berdasarkan hasil evaluasi bulanan.</li>
+            <li>Evaluasi dilakukan secara objektif berdasarkan indikator:
+              <ul>
+                <li>Pencapaian dana</li>
+                <li>Retensi donatur</li>
+                <li>Kualitas pelayanan</li>
+                <li>Kepatuhan administrasi</li>
+              </ul>
+            </li>
+          </ol>
+          <div class="pasal-title">Pasal 8<span class="pasal-sub">Kewajiban Pihak Pertama</span></div>
+          <p>Kewajiban Pihak Pertama adalah sebagai berikut:</p>
+          <ol>
+            <li>Memberikan upah sebagaimana disebutkan pada pasal upah.</li>
+            <li>Mengatur jadwal kerja yang sesuai dengan Peraturan Yayasan LTI.</li>
+            <li>Memberikan Hak Karyawan sesuai dengan Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 9<span class="pasal-sub">Kewajiban Pihak Kedua</span></div>
+          <p>Kewajiban Pihak Kedua adalah sebagai berikut:</p>
+          <ol>
+            <li>Melaksanakan pekerjaan dan amanah sesuai dengan tanggung jawab yang diberikan oleh Pihak Pertama.</li>
+            <li>Melaksanakan pekerjaan sesuai dengan jadwal kerja yang ditetapkan oleh Pihak Pertama.</li>
+            <li>Menyimpan dan menjaga kerahasiaan baik dokumen maupun informasi apa pun milik Pihak Pertama, cetak maupun digital, dan tidak dibenarkan memberikan dokumen atau informasi yang diketahui baik secara lisan maupun tertulis kepada pihak lain.</li>
+            <li>Menjaga dan bertanggung jawab penuh terhadap peralatan kerja.</li>
+            <li>Apabila pihak kedua ingin mengundurkan diri maka surat pengunduran diri kepada Pihak Pertama sekurang-kurangnya 1 (satu) bulan sebelumnya, dan mengembalikan seluruh sarana dan prasarana kerja sebagaimana mestinya serta menyelesaikan seluruh tanggung jawab yang diemban Pihak Kedua pada saat berakhirnya hubungan kerja.</li>
+            <li>Mengikuti aturan yang berlaku sesuai dengan Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 10<span class="pasal-sub">Hak Pihak Pertama</span></div>
+          <p>Pihak Pertama berhak mendapatkan hasil kerja dari Pihak Kedua sebagaimana dituangkan dalam Pasal 3 Objek Akad.</p>
+          <div class="pasal-title">Pasal 11<span class="pasal-sub">Hak Pihak Kedua</span></div>
+          <p>Pihak Kedua berhak:</p>
+          <ol>
+            <li>Mendapatkan upah sebagaimana disebutkan dalam Pasal 6 Hak dan Kompensasi.</li>
+            <li>Mendapatkan Hak Cuti (setelah menunaikan 1 tahun bekerja) dan Hak lainnya sesuai dengan Peraturan Yayasan LTI.</li>
+          </ol>
+          <div class="pasal-title">Pasal 12<span class="pasal-sub">Etika dan Kepatuhan</span></div>
+          <ol>
+            <li>Karyawan dilarang menggunakan rekening pribadi atau pihak lain untuk transaksi donasi.</li>
+            <li>Karyawan wajib menjaga adab, akhlak, dan nilai Islami dalam seluruh interaksi.</li>
+            <li>Pelanggaran berat terhadap amanah donatur dapat menjadi dasar sanksi atau pemutusan hubungan kerja.</li>
+          </ol>
+          <div class="pasal-title">Pasal 13<span class="pasal-sub">Cidera Janji</span></div>
+          <ol>
+            <li>Yang dimaksud Cidera Janji adalah apabila Pihak Pertama dan atau Pihak Kedua tidak melaksanakan kewajibannya.</li>
+            <li>Jika Cidera Janji dilakukan oleh Pihak Pertama maka Pihak Kedua terbebas dari tanggung jawabnya dan berhak untuk meminta Pihak Pertama tetap memberikan hak sampai dengan jangka waktu akad berakhir.</li>
+            <li>Jika Cidera Janji dilakukan oleh Pihak Kedua maka Pihak Pertama terbebas dari kewajibannya dan berhak untuk meminta ganti rugi sebesar kerugian materiil dan atau memutuskan Akad ini.</li>
+          </ol>
+          <div class="pasal-title">Pasal 14<span class="pasal-sub">Penutup</span></div>
+          <ol>
+            <li>Dalam pelaksanaan Akad ini apabila terjadi permasalahan maka Para Pihak sepakat menyelesaikannya dengan cara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah.</li>
+            <li>Apabila ada hal-hal yang belum atau belum cukup diatur dalam Akad, Para Pihak akan mengaturnya bersama secara musyawarah untuk mufakat dalam suatu <em>addendum</em> atau dokumen tertulis lainnya dan merupakan bagian yang tidak terpisahkan dari Akad.</li>
+          </ol>
+          <p>Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>` + sigBlock;
       }
 
       if (tplKey === 'ARSIP_PKK_3') {
