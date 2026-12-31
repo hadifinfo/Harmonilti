@@ -3349,7 +3349,7 @@
       const headers = ['No Urut','Nomor Surat','Kode Jenis','Jenis Surat','Kode Divisi','Divisi','Bulan','Tahun','Sifat','Keterangan','Pembuat','Link Surat'];
       const lines = [headers.join(',')];
       for (const r of rows) {
-        const vals = [r.noUrut, r.nomor, r.kodeJenis, r.jenisSurat, r.kodeDivisi, r.divisi, r.bulan, r.tahun, r.sifat, r.keterangan, r.pembuat, r.linkSurat]
+        const vals = [r.noUrut, r.nomor, r.kodeJenis, r.jenisSurat, r.kodeDivisi, r.divisi, r.bulan, r.tahun, r.sifat, r.penerima || '', r.keterangan, r.pembuat, r.linkSurat]
           .map(v => safeCsvCell(v));
         lines.push(vals.join(','));
       }
@@ -4371,6 +4371,7 @@
         bulan: String(r.bulan || '').trim(),
         tahun: String(r.tahun || '').trim(),
         nomor: String(r.nomor || '').trim(),
+        penerima: String(r.penerima || r.namaPenerima || r.pihak || '').trim(),
         keterangan: String(r.keterangan || '').trim(),
         pembuat: String(r.pembuat || '').trim(),
         linkSurat: safeUrl(r.linkSurat),
@@ -4703,7 +4704,7 @@
           record: {
             nomor: String(rec.nomor || '').trim(),
             tanggalSurat: String(extra.tanggalSurat || todayIso).trim(),
-            pihak: String(extra.pihak || rec.divisi || 'Pihak Eksternal').trim(),
+            pihak: String(extra.pihak || rec.penerima || rec.divisi || 'Pihak Eksternal').trim(),
             perihal: String(rec.keterangan || rec.jenisSurat || '').trim(),
             sifat: String(rec.sifat || 'Eksternal').trim(),
             jenisSurat: String(rec.jenisSurat || '').trim(),
