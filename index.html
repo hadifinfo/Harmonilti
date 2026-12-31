@@ -13981,13 +13981,13 @@ function applyCustomSuratOverride_(key, defObj) {
    }
    if (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai)) {
     const hit = RAW_DATA.pegawai.find(p => {
-     const pNip = String(p.nip || p.NIP || p.id || '').trim().toLowerCase();
+     const _rawN = String((p.nipRaw && p.nipRaw !== '-' ? p.nipRaw : '') || p.nip || p.NIP || p.id || '').trim(); const pNip = _rawN.toLowerCase();
      const pNama = String(p.nama || p.Nama || '').trim().toLowerCase();
      return (nipKey && pNip === nipKey) || (namaKey && pNama === namaKey);
     });
     if (hit) {
      return {
-      nip: String(hit.nip || hit.NIP || '').trim(),
+      nip: String((hit.nipRaw && hit.nipRaw !== '-' ? hit.nipRaw : '') || hit.nip || hit.NIP || '').trim(),
       nama: String(hit.nama || hit.Nama || '').trim(),
       divisi: String(hit.divisi || hit.Divisi || hit.dept || '').trim(),
       jabatan: String(hit.jabatan || hit.Jabatan || '').trim(),
@@ -14052,7 +14052,7 @@ function applyCustomSuratOverride_(key, defObj) {
   if (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai)) {
    RAW_DATA.pegawai.forEach(p => {
     const nama = String(p.nama || p.Nama || '').trim();
-    const nip = String(p.nip || p.NIP || p.id || '').trim();
+    const nip = String((p.nipRaw && p.nipRaw !== '-' ? p.nipRaw : '') || p.nip || p.NIP || p.id || '').trim();
     if (!nama || seen.has(nip || nama.toLowerCase())) return;
     seen.add(nip || nama.toLowerCase());
     out.push({
@@ -17460,7 +17460,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v211"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v213"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
@@ -17527,7 +17527,7 @@ async function submitAdminResetPassword(e) {
         frame.srcdoc = _seHtmlCache;
       } else {
         frame.srcdoc = "<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;}.hdr{display:flex;align-items:center;justify-content:space-between;background:#0f3d3e;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:18px;}.hdr h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-0.01em;}.hdr p{margin:4px 0 0;font-size:12px;color:#cbd5e1;}.dot{width:10px;height:10px;border-radius:999px;background:#e87818;animation:pulse 1.2s ease-in-out infinite;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;}.bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;}.bar.sm{height:10px;width:45%;margin-bottom:10px;}.bar.lg{height:24px;width:65%;}.bar.full{width:100%;margin-bottom:10px;}@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}</style></head><body><div class=\"hdr\"><div><h2>Memuat Database Surat Eksternal</h2><p>Menyiapkan arsip dan generator surat resmi...</p></div><div class=\"dot\"></div></div><div class=\"grid\"><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div><div class=\"card\"><div class=\"bar sm\"></div><div class=\"bar lg\"></div></div></div><div class=\"card\"><div class=\"bar\" style=\"width:30%;margin-bottom:14px;\"></div><div class=\"bar full\"></div><div class=\"bar full\"></div><div class=\"bar\" style=\"width:82%;\"></div></div></body></html>";
-        fetch(SURAT_EKSTERNAL_URL + '?v=20261231v197&_t=' + Date.now(), { cache: 'no-store' }).then(r => {
+        fetch(SURAT_EKSTERNAL_URL + (SURAT_EKSTERNAL_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), { cache: 'no-store' }).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         }).then(txt => {
@@ -17563,12 +17563,51 @@ async function submitAdminResetPassword(e) {
   function sendSeEmpDataToFrame_(frame) {
     const target = frame || document.getElementById('suratEksternalFrame');
     if (!target || !target.contentWindow) return;
+    const normK = (s) => (typeof normalizeStaffName === 'function')
+      ? normalizeStaffName(s)
+      : String(s || '').toLowerCase().replace(/\b(rd|hj|h|drs|dra|ir|ust|ustadz|ustadzah|teh|pak|bu)\.?\s+/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanNip = (v) => { const s = String(v || '').trim(); return (!s || s === '-') ? '' : s; };
+    const byNorm = new Map();
+    const upsert = (obj) => {
+      const nama = String(obj && obj.nama || '').trim();
+      if (!nama) return;
+      const k = normK(nama) || nama.toLowerCase();
+      const prev = byNorm.get(k) || { nama: '', panggilan: '', alamat: '', nip: '', divisi: '', jabatan: '' };
+      byNorm.set(k, {
+        nama: prev.nama || nama,
+        panggilan: prev.panggilan || String(obj.panggilan || '').trim(),
+        alamat: prev.alamat || String(obj.alamat || '').trim(),
+        nip: prev.nip || cleanNip(obj.nip),
+        divisi: prev.divisi || String(obj.divisi || '').trim(),
+        jabatan: prev.jabatan || String(obj.jabatan || '').trim()
+      });
+    };
+    // Sumber tunggal: DATA ABSENSI (Rekap Absensi -> staffMeta, Data Pegawai -> pegawai). Tidak mengambil dari Master Karyawan.
+    if (typeof RAW_DATA !== 'undefined' && RAW_DATA.staffMeta && typeof RAW_DATA.staffMeta === 'object') {
+      Object.keys(RAW_DATA.staffMeta).forEach(nm => {
+        const m = RAW_DATA.staffMeta[nm] || {};
+        upsert({
+          nama: nm,
+          nip: cleanNip(m.nip),
+          divisi: m.dept === 'Lainnya' ? '' : (m.dept || ''),
+          jabatan: m.jabatan || ''
+        });
+      });
+    }
     const peg = (typeof RAW_DATA !== 'undefined' && Array.isArray(RAW_DATA.pegawai)) ? RAW_DATA.pegawai : [];
-    const items = peg.map(p => ({
-      nama: String(p && p.nama || '').trim(),
-      panggilan: String(p && p.panggilan || '').trim(),
-      alamat: String(p && p.alamatRaw || '').trim()
-    })).filter(x => x.nama);
+    peg.forEach(p => {
+      if (!p) return;
+      const meta = (typeof getStaffMetaInfo === 'function') ? (getStaffMetaInfo(p.nama) || {}) : {};
+      upsert({
+        nama: p.nama,
+        panggilan: p.panggilan,
+        alamat: p.alamatRaw || p.alamat || '',
+        nip: cleanNip(meta.nip) || cleanNip(p.nipRaw) || cleanNip(p.nip) || cleanNip(p.NIP),
+        divisi: (meta.dept && meta.dept !== 'Lainnya' ? meta.dept : '') || p.divisi || p.dept || '',
+        jabatan: meta.jabatan || p.jabatan || ''
+      });
+    });
+    const items = Array.from(byNorm.values());
     try {
       target.contentWindow.postMessage({ type: 'LTI_SE_EMP_DATA', items }, window.__ltiSafeTargetOrigin_());
     } catch (e) {}

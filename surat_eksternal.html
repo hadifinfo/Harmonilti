@@ -958,6 +958,7 @@
             <input id="genTujuan" type="text" list="genTujuanDatalist" placeholder="Contoh: Pimpinan BSI Kantor Cabang Bandung" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" />
             <datalist id="genTujuanDatalist"></datalist>
             <div id="genAlamatHint" class="hidden mt-1 text-[10px] font-medium text-emerald-700"></div>
+            <div id="genNipHint" class="hidden mt-1 text-[10px] font-medium text-teal-700"></div>
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Perihal / Keterangan di Indeks</label>
@@ -8043,14 +8044,23 @@
 <script>
 (function() {
   var ADDR_CACHE_KEY = 'lti_emp_addr_cache_v1';
+  var EMP_DIR_CACHE_KEY = 'lti_emp_dir_cache_v1';
   window.__seEmpDir = window.__seEmpDir || [];
 
   function normName_(s) {
     return String(s || '')
+      .replace(/\(NIP:[^)]*\)/gi, ' ')
       .toLowerCase()
+      .replace(/\b(rd|hj|h|drs|dra|ir|ust|ustadz|ustadzah|teh|pak|bu)\.?\s+/g, ' ')
       .replace(/[.,]/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  function cleanNipVal_(v) {
+    var s = String(v || '').trim();
+    return (!s || s === '-') ? '' : s;
   }
 
   function loadAddrCache_() {
@@ -8060,23 +8070,41 @@
     } catch (e) { return {}; }
   }
 
-  function findEmpEntry_(nama) {
+  function loadEmpDirCache_() {
+    try {
+      var raw = localStorage.getItem(EMP_DIR_CACHE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  if (!window.__seEmpDir.length) {
+    var _cachedDir = loadEmpDirCache_();
+    if (_cachedDir.length) window.__seEmpDir = _cachedDir;
+  }
+
+  function findEmpMatches_(nama) {
     var q = normName_(nama);
-    if (!q) return null;
+    if (!q) return { hit: null, ambiguous: [] };
     var list = Array.isArray(window.__seEmpDir) ? window.__seEmpDir : [];
     var hit = list.find(function(x) { return x && normName_(x.nama) === q; });
-    if (hit) return hit;
+    if (hit) return { hit: hit, ambiguous: [] };
     hit = list.find(function(x) { return x && x.panggilan && normName_(x.panggilan) === q; });
-    if (hit) return hit;
-    if (q.length >= 4) {
+    if (hit) return { hit: hit, ambiguous: [] };
+    if (q.length >= 3) {
       var partials = list.filter(function(x) {
         if (!x) return false;
         var n = normName_(x.nama);
         return n && (n.indexOf(q) !== -1 || q.indexOf(n) !== -1);
       });
-      if (partials.length === 1) return partials[0];
+      if (partials.length === 1) return { hit: partials[0], ambiguous: [] };
+      if (partials.length > 1) return { hit: null, ambiguous: partials };
     }
-    return null;
+    return { hit: null, ambiguous: [] };
+  }
+
+  function findEmpEntry_(nama) {
+    return findEmpMatches_(nama).hit;
   }
 
   window.saveEmpAlamatCache_ = function(nama, alamat) {
@@ -8100,7 +8128,44 @@
     return '';
   };
 
+  window.lookupEmpNip_ = function(nama) {
+    var entry = findEmpEntry_(nama);
+    return (entry && cleanNipVal_(entry.nip)) ? cleanNipVal_(entry.nip) : '';
+  };
+
+  window.__seUpdateNipHint_ = function(nama) {
+    var el = document.getElementById('genNipHint');
+    if (!el) return;
+    if (!nama) {
+      el.textContent = '';
+      el.className = 'hidden mt-1 text-[10px] font-medium';
+      return;
+    }
+    var m = findEmpMatches_(nama);
+    if (m.ambiguous && m.ambiguous.length > 1) {
+      var sample = m.ambiguous.slice(0, 3).map(function(x) { return x.nama; }).join(', ');
+      el.textContent = '⚠ Ada ' + m.ambiguous.length + ' nama mirip (' + sample + '). Pilih nama lengkap agar NIP akurat.';
+      el.className = 'mt-1 text-[10px] font-medium text-amber-700';
+      return;
+    }
+    if (!m.hit) {
+      el.textContent = '';
+      el.className = 'hidden mt-1 text-[10px] font-medium';
+      return;
+    }
+    var nip = cleanNipVal_(m.hit.nip);
+    var metaTxt = [m.hit.jabatan, m.hit.divisi].filter(Boolean).join(' • ');
+    if (nip) {
+      el.textContent = '✓ NIP: ' + nip + (metaTxt ? ' (' + metaTxt + ')' : '');
+      el.className = 'mt-1 text-[10px] font-semibold text-teal-700';
+    } else {
+      el.textContent = '⚠ Nama ditemukan di data absensi/kepegawaian, tapi nomor NIP masih kosong/belum diisi.';
+      el.className = 'mt-1 text-[10px] font-medium text-amber-700';
+    }
+  };
+
   window.__seUpdateAlamatHint_ = function(nama, addr) {
+    window.__seUpdateNipHint_(nama);
     var el = document.getElementById('genAlamatHint');
     if (!el) return;
     if (!nama) {
@@ -8139,7 +8204,9 @@
       if (!nm || seen[nm.toLowerCase()]) return;
       seen[nm.toLowerCase()] = 1;
       var esc = nm.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      html += '<option value="' + esc + '"></option>';
+      var nip = cleanNipVal_(x && x.nip);
+      var lbl = nip ? ('NIP: ' + nip).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+      html += '<option value="' + esc + '"' + (lbl ? ' label="' + lbl + '"' : '') + '></option>';
     });
     dl.innerHTML = html;
   }
@@ -8147,11 +8214,11 @@
   function tryFillPlaceholderInPreview_(allowReplaceAutoFilled) {
     var previewEl = document.getElementById('previewContent');
     var tujuanEl = document.getElementById('genTujuan');
-    if (!previewEl || !tujuanEl) return;
+    if (!tujuanEl) return;
     var nama = String(tujuanEl.value || '').trim();
     var addr = window.lookupEmpAlamat_(nama);
     window.__seUpdateAlamatHint_(nama, addr);
-    if (!addr) return;
+    if (!previewEl || !addr) return;
     var fields = previewEl.querySelectorAll('.se-inline-field[data-kpk-field="alamat"]');
     fields.forEach(function(el) {
       var cur = String(el.textContent || '').trim().toLowerCase();
@@ -8178,6 +8245,16 @@
           }
         });
         localStorage.setItem(ADDR_CACHE_KEY, JSON.stringify(cache));
+        localStorage.setItem(EMP_DIR_CACHE_KEY, JSON.stringify(items.map(function(x) {
+          return {
+            nama: String(x && x.nama || '').trim(),
+            panggilan: String(x && x.panggilan || '').trim(),
+            nip: cleanNipVal_(x && x.nip),
+            divisi: String(x && x.divisi || '').trim(),
+            jabatan: String(x && x.jabatan || '').trim(),
+            alamat: String(x && x.alamat || '').trim()
+          };
+        })));
       } catch (e) {}
     }
     rebuildDatalist_();
@@ -8203,6 +8280,7 @@
     } catch (e) {}
   }
 
+  rebuildDatalist_();
   bindTujuanListener_();
   setTimeout(function() { bindTujuanListener_(); requestEmpData_(); }, 350);
   setTimeout(requestEmpData_, 1500);
