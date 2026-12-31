@@ -3569,6 +3569,9 @@
       const vAnt = document.getElementById('viewAntrean');
       const vRing = document.getElementById('viewRingkasan');
 
+      const kpiSec = document.getElementById('kpiSection');
+      if (kpiSec) kpiSec.classList.toggle('hidden', tab !== 'eksternal' && tab !== 'semua');
+
       const vRincian = document.getElementById('viewRincianKeluar');
       if (vRincian) vRincian.classList.toggle('hidden', tab !== 'eksternal');
       vTable.classList.toggle('hidden', tab !== 'semua');
