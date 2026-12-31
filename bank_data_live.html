@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Divisi & Bendahara — LTI Quran LIVE</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --lti-teal: #0d3b3c;
+      --lti-teal-2: #145354;
+      --lti-accent: #d97706;
+      --lti-bg: #f4f6f5;
+      --lti-border: #e5e9e8;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--lti-bg);
+      color: #1e293b;
+      -webkit-font-smoothing: antialiased;
+    }
+    .lti-header {
+      background: linear-gradient(135deg, #0b3334 0%, #114748 60%, #0e3d3e 100%);
+      border-bottom: 3px solid #d97706;
+    }
+    .lti-card {
+      background: #ffffff;
+      border: 1px solid var(--lti-border);
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -12px rgba(13, 59, 60, 0.08);
+    }
+    .lti-card-hover {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .lti-card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px -10px rgba(13, 59, 60, 0.14);
+      border-color: #99f6e4;
+    }
+    table { font-variant-numeric: tabular-nums; }
+    thead th {
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #64748b;
+      background: rgba(248, 250, 252, 0.95);
+      backdrop-filter: blur(4px);
+    }
+    tbody tr { transition: background-color 0.12s ease; }
+    tbody tr:hover { background-color: rgba(240, 253, 250, 0.65) !important; }
+    .num-tab { font-variant-numeric: tabular-nums; }
+    .tab-scroll::-webkit-scrollbar { height: 4px; }
+    .tab-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <header class="lti-header text-white shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 shadow-inner">
+          <i data-lucide="radio" class="w-5 h-5 text-emerald-300"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">LIVE REAL-TIME &bull; 100% Data Asli Google Sheets</div>
+          <h1 class="text-base sm:text-lg font-extrabold leading-tight truncate">Bank Data LIVE LTI Quran</h1>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button id="btnBackMain" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold transition" title="Kembali ke Pusat Layanan Yayasan LTI">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Web Utama</span>
+        </button>
+        <input id="gasUrlInput" type="url" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/60 w-56 sm:w-72 text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-400/60 transition" />
+        <button id="btnReload" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-sm transition">Muat Live</button>
+        <button id="btnSyncDrive" type="button" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold transition">Sinkron KBM</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div id="tabBar" class="flex flex-wrap items-center gap-2 py-2.5"></div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <div id="statusBanner" class="mb-4"></div>
+    <div id="toast" class="hidden fixed bottom-4 right-4 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg"></div>
+    <div id="viewRoot"></div>
+  </main>
+
+  <script>
+    const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbxXGcMuEIsPnWvbneMt1H0M2lx88FpvTFHt8pec-a_nbQ-M9J5FQn5788yWRzB2FBYN/exec';
+    const URL_KEY = 'lti_quran_live_url_v31';
+    const CACHE_KEY = 'lti_quran_live_cache_v3';
+
+    const NAV_GROUPS = [
+      { id: 'overview', label: 'Home', icon: 'home', items: null },
+      {
+        id: 'grp_bendahara', label: 'Bendahara', icon: 'wallet',
+        items: [
+          { id: 'bendahara', label: 'Keuangan & Arus Kas', icon: 'wallet', desc: 'Pemasukan, piutang & grafik arus kas' },
+          { id: 'penggajian', label: 'Penggajian per Staf', icon: 'banknote', desc: 'Rincian ujroh & gaji diterima per orang' }
+        ]
+      },
+      {
+        id: 'grp_belajar', label: 'Ruang Belajar', icon: 'book-open',
+        items: [
+          { id: 'privat', label: 'DATABASE PRIVAT', icon: 'user', desc: 'Master siswa privat & B2B' },
+          { id: 'reguler', label: 'DATABASE REGULER', icon: 'users-round', desc: 'Master siswa reguler' },
+          { id: 'alerts', label: 'Tindak Lanjut', icon: 'alert-triangle', desc: 'Deposit minus & overdue' },
+          { id: 'invoices', label: 'Himpunan & Print INV', icon: 'receipt', desc: 'Arsip pembayaran & cetak invoice' },
+          { id: 'teachers', label: 'Pengajar & KBM', icon: 'graduation-cap', desc: 'Status file & log KBM pengajar' }
+        ]
+      },
+      {
+        id: 'grp_daurah', label: 'Daurah & KPI', icon: 'calendar-days',
+        items: [
+          { id: 'daurah', label: 'Daurah & Kalender', icon: 'calendar-days', desc: 'Jadwal pekan aktif & laporan harian' },
+          { id: 'kpi', label: 'KPI & Saldo', icon: 'bar-chart-3', desc: 'Tab KPI, saldo pertemuan & rekap invoice' }
+        ]
+      }
+    ];
+
+    let state = {
+      tab: 'overview',
+      data: null,
+      loading: false,
+      syncing: false,
+      err: '',
+      search: '',
+      stFilter: 'ALL',
+      alertFilter: 'ALL',
+      benTab: 'arus',
+      openDropdown: null,
+      payFilter: 'ALL',
+      defaultTarif: 0,
+      customTarif: {}
+    };
+    let chartInst = null;
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function safeUrl(u) {
+      const s = String(u || '').trim();
+      return /^https?:\/\//i.test(s) ? s : '';
+    }
+    function fmtRp(n) { return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID'); }
+    function fmtNum(n) { return Number(n || 0).toLocaleString('id-ID'); }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__ltiT);
+      window.__ltiT = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    function getUrl() {
+      const inp = document.getElementById('gasUrlInput');
+      const v = (inp ? inp.value : '').trim() || DEFAULT_URL;
+      try { localStorage.setItem(URL_KEY, v); } catch (e) {}
+      return v;
+    }
+
+    function loadSavedUrl() {
+      let u = DEFAULT_URL;
+      try { u = localStorage.getItem(URL_KEY) || DEFAULT_URL; } catch (e) {}
+      const inp = document.getElementById('gasUrlInput');
+      if (inp) inp.value = u;
+    }
+
+    function statusBadge(st) {
+      const s = String(st || '').toUpperCase();
+      if (s === 'AKTIF' || s === 'PAID' || s === 'ONGOING') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">${esc(s)}</span>`;
+      if (s === 'CUTI' || s === 'RECRUITMENT' || s === 'PARTIAL') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">${esc(s)}</span>`;
+      if (s.includes('LANJUT') && !s.includes('TIDAK')) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">${esc(s)}</span>`;
+      if (s.includes('TIDAK') || s === 'GALBAY') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800">${esc(s)}</span>`;
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">${esc(s || '-')}</span>`;
+    }
+
+    async function parseResp(resp) {
+      const raw = (await resp.text()).trim();
+      try { return JSON.parse(raw); } catch (e) {}
+      if (/accounts\.google\.com|ServiceLogin|signin/i.test(raw)) {
+        return { ok: false, error: 'Web App meminta login Google. Pastikan Deploy → Who has access: Anyone.' };
+      }
+      return { ok: false, error: 'Respons bukan JSON valid (HTTP ' + resp.status + '). Pastikan Code_LTI_Quran_V4_Bendahara.txt sudah di-Deploy (New version).' };
+    }
+
+    async function fetchLive() {
+      const url = getUrl();
+      state.loading = true;
+      state.err = '';
+      renderBanner();
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const resp = await fetch(url + sep + 'action=full&_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+        const json = await parseResp(resp);
+        state.loading = false;
+        if (json && json.ok) {
+          state.data = json;
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(json)); } catch (e) {}
+          showToast('Data LIVE berhasil dimuat!');
+        } else {
+          state.err = (json && json.error) || 'Gagal memuat data live.';
+          showToast(state.err);
+        }
+      } catch (err) {
+        state.loading = false;
+        state.err = 'Tidak dapat terhubung ke server Apps Script (' + (err && err.message ? err.message : 'network error') + ').';
+      }
+      render();
+    }
+
+    async function syncDriveKbm() {
+      if (state.syncing) return;
+      const url = getUrl();
+      state.syncing = true;
+      renderBanner();
+      showToast('Menyinkronkan seluruh file pengajar dari Google Drive...');
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const resp = await fetch(url + sep + 'action=sync&_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+        const json = await parseResp(resp);
+        state.syncing = false;
+        if (json && json.ok) {
+          showToast('Sinkron selesai: ' + json.teachers + ' pengajar, ' + json.kbmRows + ' baris KBM.');
+          await fetchLive();
+          return;
+        }
+        state.err = (json && json.error) || 'Gagal sinkron KBM.';
+      } catch (err) {
+        state.syncing = false;
+        state.err = 'Gagal sinkron KBM: ' + (err && err.message ? err.message : err);
+      }
+      render();
+    }
+
+    function renderBanner() {
+      const b = document.getElementById('statusBanner');
+      if (state.loading) {
+        b.innerHTML = `<div class="rounded-xl bg-sky-50 border border-sky-200 px-4 py-2.5 text-xs text-sky-800 font-medium">Mengambil data live langsung dari Google Sheets...</div>`;
+      } else if (state.syncing) {
+        b.innerHTML = `<div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-800 font-medium">Menyinkronkan tab KBM dari 33 file pengajar di Google Drive (bisa 20–60 detik)...</div>`;
+      } else if (state.err) {
+        b.innerHTML = `<div class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2"><div><strong>Koneksi Live Gagal:</strong> ${esc(state.err)}</div><button type="button" id="bannerRetry" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Coba Lagi</button></div>`;
+        const r = document.getElementById('bannerRetry');
+        if (r) r.addEventListener('click', fetchLive);
+      } else if (state.data) {
+        b.innerHTML = `<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-xs text-emerald-800 flex flex-wrap items-center justify-between gap-2"><span><strong>LIVE Terhubung:</strong> Diambil ${esc(state.data.updatedAt || '-')} &bull; Sinkron KBM terakhir: ${esc(state.data.lastKbmSync || 'belum')}</span><span class="font-mono text-[11px]">${fmtNum(state.data.kpi?.privatTotal)} Privat &bull; ${fmtNum(state.data.kpi?.regulerTotal)} Reguler</span></div>`;
+      } else {
+        b.innerHTML = `<div class="rounded-xl bg-slate-100 border border-slate-200 px-4 py-2.5 text-xs text-slate-600">Klik <strong>Muat Live</strong> di kanan atas untuk menarik seluruh data asli langsung dari Google Sheets.</div>`;
+      }
+    }
+
+    function getTabMeta(id) {
+      for (const g of NAV_GROUPS) {
+        if (!g.items && g.id === id) return { label: g.label, group: null };
+        if (g.items) {
+          const found = g.items.find(it => it.id === id);
+          if (found) return { label: found.label, group: g.label };
+        }
+      }
+      return { label: id, group: null };
+    }
+
+    function renderTabs() {
+      const bar = document.getElementById('tabBar');
+      const activeMeta = getTabMeta(state.tab);
+
+      const navHtml = NAV_GROUPS.map(g => {
+        if (!g.items) {
+          const isAct = state.tab === g.id;
+          return `<button type="button" data-tab="${g.id}" class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${isAct ? 'bg-[#0d3b3c] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}">
+            <i data-lucide="${g.icon}" class="w-3.5 h-3.5"></i><span>${esc(g.label)}</span>
+          </button>`;
+        }
+        const isGroupActive = g.items.some(it => it.id === state.tab);
+        const isOpen = state.openDropdown === g.id;
+        return `
+          <div class="relative" data-dd-wrap="${g.id}">
+            <button type="button" data-dd-toggle="${g.id}" class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${isGroupActive ? 'bg-[#0d3b3c] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}">
+              <i data-lucide="${g.icon}" class="w-3.5 h-3.5"></i>
+              <span>${esc(g.label)}</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-80 transition-transform ${isOpen ? 'rotate-180' : ''}"></i>
+            </button>
+            ${isOpen ? `
+              <div class="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl py-2 z-40">
+                ${g.items.map(it => {
+                  const subAct = state.tab === it.id;
+                  return `<button type="button" data-tab="${it.id}" class="w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition ${subAct ? 'bg-teal-50 text-[#0d3b3c]' : 'hover:bg-slate-50 text-slate-700'}">
+                    <span class="mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${subAct ? 'bg-[#0d3b3c] text-white' : 'bg-slate-100 text-slate-500'}">
+                      <i data-lucide="${it.icon}" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block text-xs font-bold leading-tight">${esc(it.label)}</span>
+                      <span class="block text-[10.5px] text-slate-500 leading-snug mt-0.5">${esc(it.desc)}</span>
+                    </span>
+                  </button>`;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>`;
+      }).join('');
+
+      const crumb = activeMeta.group
+        ? `<div class="ml-auto hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-100/80 px-3 py-1.5 rounded-full"><span>${esc(activeMeta.group)}</span><span>/</span><strong class="text-[#0d3b3c]">${esc(activeMeta.label)}</strong></div>`
+        : '';
+
+      bar.innerHTML = navHtml + crumb;
+
+      bar.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.tab = btn.getAttribute('data-tab');
+        state.openDropdown = null;
+        state.search = '';
+        render();
+      }));
+      bar.querySelectorAll('[data-dd-toggle]').forEach(btn => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-dd-toggle');
+        state.openDropdown = state.openDropdown === id ? null : id;
+        renderTabs();
+        if (window.lucide) window.lucide.createIcons();
+      }));
+    }
+
+    document.addEventListener('click', (e) => {
+      if (state.openDropdown && !e.target.closest('[data-dd-wrap]')) {
+        state.openDropdown = null;
+        renderTabs();
+        if (window.lucide) window.lucide.createIcons();
+      }
+    });
+
+    function renderStudentTable(list, title) {
+      const q = state.search.toLowerCase().trim();
+      const filtered = (list || []).filter(r => {
+        if (state.stFilter === 'MINUS' && !(r.saldoDeposit < 0)) return false;
+        else if (state.stFilter !== 'ALL' && state.stFilter !== 'MINUS' && r.status !== state.stFilter) return false;
+        if (q) {
+          const hay = [r.nip, r.nama, r.pengajar, r.program, r.kelompok, r.status].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      return `
+        <div class="lti-card overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div><h2 class="text-sm font-bold text-slate-800">${esc(title)} (${fmtNum(filtered.length)} / ${fmtNum((list||[]).length)})</h2></div>
+            <div class="flex flex-wrap gap-1.5">
+              ${['ALL','AKTIF','CUTI','LANJUT BERSYARAT','TIDAK LANJUT','MINUS'].map(k => `<button type="button" data-sf="${k}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.stFilter===k?'bg-[#0f3d3e] text-white border-[#0f3d3e]':'bg-white text-slate-600 border-slate-200'}">${k==='ALL'?'Semua':(k==='MINUS'?'Dep. Minus':k)}</button>`).join('')}
+              <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari..." class="px-3 py-1 text-xs border border-slate-200 rounded-lg w-40" />
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[540px]"><table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">
+              <tr><th class="px-3 py-2">NIP</th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2">Program / Kel.</th><th class="px-3 py-2 text-center">Saldo</th><th class="px-3 py-2">Terakhir</th><th class="px-3 py-2 text-right">Total</th><th class="px-3 py-2">Status</th><th class="px-3 py-2 text-right">Sheet</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.slice(0, 300).map(r => `<tr class="hover:bg-slate-50"><td class="px-3 py-2 font-mono text-[11px] text-slate-500">${esc(r.nip)}</td><td class="px-3 py-2 font-semibold">${esc(r.nama)}</td><td class="px-3 py-2">${esc(r.pengajar||'-')}</td><td class="px-3 py-2">${esc(r.program||r.jenisKelas||'-')} ${r.kelompok?`<span class="text-[10px] px-1 rounded bg-slate-100">${esc(r.kelompok)}</span>`:''}</td><td class="px-3 py-2 text-center font-bold ${r.saldoDeposit<0?'text-rose-700 bg-rose-50':(r.saldoDeposit<=1?'text-amber-700':'text-emerald-700')}">${r.saldoDeposit}</td><td class="px-3 py-2 whitespace-nowrap text-slate-600">${esc(r.kelasTerbaru||'-')}</td><td class="px-3 py-2 text-right whitespace-nowrap">${fmtRp(r.total)}</td><td class="px-3 py-2">${statusBadge(r.status)}</td><td class="px-3 py-2 text-right">${safeUrl(r.urlAbsensi)?`<a href="${esc(safeUrl(r.urlAbsensi))}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">Buka</a>`:'-'}</td></tr>`).join('') || `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">Belum ada data atau tidak cocok dengan filter.</td></tr>`}
+            </tbody>
+          </table></div>
+          ${filtered.length > 300 ? `<div class="px-4 py-2 text-[11px] text-slate-500 bg-slate-50 border-t border-slate-200">Menampilkan 300 baris pertama. Gunakan pencarian/filter untuk mempersempit hasil.</div>` : ''}
+        </div>`;
+    }
+
+    function renderOverview() {
+      const k = state.data.kpi || {};
+      const d = state.data.daurah || {};
+      const fin = d.finance || {};
+      const himpTotal = Number((state.data.himpunanInv && state.data.himpunanInv.totalNominal) || 0);
+      const daurahYear = Number(fin.penerimaanTotalYear || 0);
+      const cards = [
+        {
+          tab: 'bendahara', icon: 'wallet', accent: 'emerald',
+          title: 'Divisi Bendahara & Keuangan',
+          metric: fmtRp(himpTotal + daurahYear),
+          sub: 'Pemasukan Belajar + Daurah thn ini • Ujroh & Piutang',
+          cta: 'Buka Bendahara'
+        },
+        {
+          tab: 'privat', icon: 'book-open', accent: 'teal',
+          title: 'Divisi Ruang Belajar (Privat & Reguler)',
+          metric: fmtNum(k.aktif) + ' Siswa Aktif',
+          sub: fmtNum(k.privatAktif) + ' Privat • ' + fmtNum(k.regulerAktif) + ' Reguler • ' + fmtNum(k.depositMinus) + ' dep. minus',
+          cta: 'Lihat Database Siswa'
+        },
+        {
+          tab: 'daurah', icon: 'calendar-days', accent: 'sky',
+          title: 'Divisi Kegiatan Daurah',
+          metric: ((d.weekly || []).length) + ' Sesi Pekan Ini',
+          sub: (d.period || '-') + ' ' + (d.week || '') + ' • Kalender & Log Harian',
+          cta: 'Buka Daurah'
+        },
+        {
+          tab: 'teachers', icon: 'graduation-cap', accent: 'amber',
+          title: 'Koordinator Pengajar & MQC',
+          metric: fmtNum(k.pengajarAktif) + ' Pengajar Aktif',
+          sub: fmtNum(k.kbmBulanIni) + ' sesi KBM bulan ini (' + esc(k.bulanFokus || '-') + ')',
+          cta: 'Lihat Pengajar & KBM'
+        },
+        {
+          tab: 'alerts', icon: 'alert-triangle', accent: 'rose',
+          title: 'Monitoring Follow-Up Admin',
+          metric: fmtNum((state.data.alerts || []).length) + ' Perlu Cek',
+          sub: fmtNum(k.depositMinus) + ' deposit minus • ' + fmtNum(k.invOverdue) + ' overdue',
+          cta: 'Buka Tindak Lanjut'
+        },
+        {
+          tab: 'kpi', icon: 'bar-chart-3', accent: 'slate',
+          title: 'Pimpinan & HRD (KPI)',
+          metric: 'Periode ' + esc(k.bulanFokus || '-'),
+          sub: 'Rekap KPI, Saldo Pertemuan & Status Invoice',
+          cta: 'Lihat KPI & Saldo'
+        }
+      ];
+      return `
+        <div class="space-y-4">
+          <div class="lti-card p-5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-[#0f3d3e]">Home Portal Divisi — LTI Quran</h2>
+              <p class="text-xs text-slate-500">Pilih divisi untuk langsung melihat ringkasan, laporan operasional, dan data keuangan yang dibutuhkan.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Data Live • ${esc(state.data.updatedAt || '-')}</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${cards.map(c => `
+              <div class="lti-card lti-card-hover p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-${c.accent}-50 text-${c.accent}-700 border border-${c.accent}-200">
+                      <i data-lucide="${c.icon}" class="w-4 h-4"></i>
+                    </span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Siap Pakai</span>
+                  </div>
+                  <div class="text-sm font-bold text-slate-800">${esc(c.title)}</div>
+                  <div class="text-2xl font-extrabold tracking-tight text-${c.accent}-700 mt-1.5 num-tab">${c.metric}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${c.sub}</div>
+                </div>
+                <button type="button" data-go-tab="${c.tab}" class="w-full py-2.5 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-[#0d3b3c] hover:text-white text-slate-700 border border-slate-200/80 transition">${esc(c.cta)} &rarr;</button>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="lti-card p-5">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Distribusi Status Siswa (Privat + Reguler)</h3>
+            <div class="relative h-60"><canvas id="chartStatusLive"></canvas></div>
+          </div>
+        </div>`;
+    }
+
+    function renderBendahara() {
+      const k = state.data.kpi || {};
+      const himp = state.data.himpunanInv || { totalCount: 0, totalNominal: 0, byPeriode: [], items: [] };
+      const fin = (state.data.daurah && state.data.daurah.finance) ? state.data.daurah.finance : { penerimaanTotalAll: 0, penerimaanTotalYear: 0, penerimaanCount: 0, penerimaanByMonth: [], penerimaanRecent: [], ujrohMasyayikh: [], ujrohMutarjim: [], ujrohAdmin: [] };
+      const totalGabungan = Number(himp.totalNominal || 0) + Number(fin.penerimaanTotalYear || 0);
+      const q = state.search.toLowerCase().trim();
+
+      let body = '';
+      if (state.benTab === 'arus') {
+        const perRows = (himp.byPeriode || []).map(p => `<tr class="hover:bg-slate-50"><td class="px-3 py-1.5 font-medium">${esc(p.periode)}</td><td class="px-3 py-1.5 text-right font-semibold text-emerald-700">${fmtRp(p.nominal)}</td></tr>`).join('');
+        body = `
+          <div class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="border border-slate-200 rounded-xl p-4">
+              <div class="text-xs font-bold text-slate-800 mb-2">Pemasukan Daurah per Bulan (<code>Copy of Penerimaan</code>)</div>
+              <div class="relative h-64"><canvas id="chartBenDaurah"></canvas></div>
+            </div>
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">Pemasukan Ruang Belajar per Periode (<code>Himpunan INV</code>)</div>
+              <div class="max-h-64 overflow-y-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-50 text-slate-500 border-b"><tr><th class="px-3 py-1.5">Periode</th><th class="px-3 py-1.5 text-right">Nominal Masuk</th></tr></thead><tbody class="divide-y divide-slate-100">${perRows || '<tr><td colspan="2" class="p-4 text-center text-slate-400">Belum ada ringkasan periode.</td></tr>'}</tbody></table></div>
+            </div>
+          </div>
+          <div class="px-4 pb-4">
+            <div class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+              <strong>Catatan Transparansi Data Pengeluaran:</strong> Pada 2 file sumber saat ini baru tersedia data <strong>pemasukan</strong> (<code>Himpunan INV</code> &amp; <code>Copy of Penerimaan</code>) dan <strong>persiapan ujroh Daurah</strong> (<code>Ujroh Masyayikh</code>, <code>Ujroh Mutarjim</code>, <code>Ujroh Admin</code>). Jika Anda punya file kas/pengeluaran operasional &amp; tarif ujroh pengajar Privat/Reguler, kita bisa sambungkan ke tab ini agar laporan Laba/Rugi bersih otomatis terhitung.
+            </div>
+          </div>`;
+      } else if (state.benTab === 'ujroh') {
+        const teachers = state.data.teachers || [];
+        const tRows = teachers.filter(t => t.kbmBulanIni > 0 || t.kbmTotal > 0).map(t => `<tr class="hover:bg-slate-50"><td class="px-3 py-1.5 font-semibold">${esc(t.pengajar)}</td><td class="px-3 py-1.5 text-center font-bold text-teal-800">${t.kbmBulanIni}</td><td class="px-3 py-1.5 text-center text-slate-600">${t.kbmTotal}</td><td class="px-3 py-1.5 font-mono text-[11px] text-slate-500">${esc(t.pertemuanTerakhir || '-')}</td></tr>`).join('');
+        body = `
+          <div class="p-4 space-y-4">
+            ${renderRawTable(fin.ujrohMasyayikh, 'Ujroh Masyayikh (Live dari Daurah 2026)')}
+            ${renderRawTable(fin.ujrohMutarjim, 'Ujroh Mutarjim (Live dari Daurah 2026)')}
+            ${renderRawTable(fin.ujrohAdmin, 'Ujroh Admin (Live dari Daurah 2026)')}
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">Acuan Hitung Gaji Pengajar Privat &amp; Reguler (Rekap Sesi KBM)</div>
+              <div class="overflow-x-auto max-h-72"><table class="w-full text-xs text-left"><thead class="bg-slate-50 text-slate-600 border-b"><tr><th class="px-3 py-1.5">Pengajar</th><th class="px-3 py-1.5 text-center">Sesi Bln Ini</th><th class="px-3 py-1.5 text-center">Total KBM</th><th class="px-3 py-1.5">Terakhir</th></tr></thead><tbody class="divide-y divide-slate-100">${tRows || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data sinkron KBM. Klik "Sinkron KBM" di atas.</td></tr>'}</tbody></table></div>
+            </div>
+          </div>`;
+      } else if (state.benTab === 'masuk_daurah') {
+        const list = (fin.penerimaanRecent || []).filter(r => !q || [r.nama, r.program, r.nomorInv, r.ket, r.penerima].join(' ').toLowerCase().includes(q));
+        body = `
+          <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap justify-between gap-2">
+            <div class="text-xs text-slate-600">150 transaksi terbaru dari <strong>${fmtNum(fin.penerimaanCount)}</strong> total baris <code>Copy of Penerimaan</code></div>
+            <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari nama / program..." class="px-3 py-1 text-xs border border-slate-200 rounded-lg w-48" />
+          </div>
+          <div class="overflow-x-auto max-h-[460px]"><table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Tgl Trf</th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Program</th><th class="px-3 py-2">Metode</th><th class="px-3 py-2 text-right">Nominal</th><th class="px-3 py-2">Penerima</th><th class="px-3 py-2 text-right">Bukti</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${list.map(r=>`<tr class="hover:bg-slate-50"><td class="px-3 py-1.5 whitespace-nowrap">${esc(r.tglTrf || r.tglCatat)}</td><td class="px-3 py-1.5 font-semibold">${esc(r.nama)}</td><td class="px-3 py-1.5">${esc(r.program)}</td><td class="px-3 py-1.5">${esc(r.metode)}</td><td class="px-3 py-1.5 text-right font-semibold text-emerald-700">${fmtRp(r.nominal)}</td><td class="px-3 py-1.5">${esc(r.penerima)}</td><td class="px-3 py-1.5 text-right">${safeUrl(r.link)?`<a href="${esc(safeUrl(r.link))}" target="_blank" rel="noopener noreferrer" class="text-teal-700 underline text-[11px]">Lihat</a>`:'-'}</td></tr>`).join('') || '<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada data penerimaan.</td></tr>'}</tbody>
+          </table></div>`;
+      } else {
+        const piutang = (state.data.alerts || []).filter(a => a.invOvrDue > 0 || a.invOutStd > 0 || a.saldoDeposit < 0);
+        body = `
+          <div class="overflow-x-auto max-h-[460px]"><table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Sumber</th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2 text-center">Saldo</th><th class="px-3 py-2 text-right">Tagihan</th><th class="px-3 py-2">Keterangan</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${piutang.slice(0,250).map(a=>`<tr class="hover:bg-slate-50"><td class="px-3 py-1.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold">${esc(a.sumber)}</span></td><td class="px-3 py-1.5 font-semibold">${esc(a.nama)}</td><td class="px-3 py-1.5">${esc(a.pengajar||'-')}</td><td class="px-3 py-1.5 text-center font-bold ${a.saldoDeposit<0?'text-rose-700':'text-slate-700'}">${a.saldoDeposit}</td><td class="px-3 py-1.5 text-right whitespace-nowrap">${fmtRp(a.total)}</td><td class="px-3 py-1.5 text-rose-700">${esc(a.alasan)}</td></tr>`).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada piutang/deposit minus.</td></tr>'}</tbody>
+          </table></div>`;
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lti-card p-5 border-t-4 border-t-emerald-500">
+              <div class="text-[10px] font-bold uppercase text-emerald-700">Pemasukan Ruang Belajar</div>
+              <div class="text-lg font-extrabold text-emerald-900 mt-1">${fmtRp(himp.totalNominal)}</div>
+              <div class="text-[11px] text-emerald-700">${fmtNum(himp.totalCount)} transaksi Himpunan INV</div>
+            </div>
+            <div class="lti-card p-5 border-t-4 border-t-teal-600">
+              <div class="text-[10px] font-bold uppercase text-teal-700">Pemasukan Daurah (Thn Ini)</div>
+              <div class="text-lg font-extrabold text-teal-900 mt-1">${fmtRp(fin.penerimaanTotalYear)}</div>
+              <div class="text-[11px] text-teal-700">Kumulatif: ${fmtRp(fin.penerimaanTotalAll)}</div>
+            </div>
+            <div class="lti-card p-5 border-t-4 border-t-sky-500">
+              <div class="text-[10px] font-bold uppercase text-sky-700">Total Pemasukan Gabungan</div>
+              <div class="text-lg font-extrabold text-sky-900 mt-1">${fmtRp(totalGabungan)}</div>
+              <div class="text-[11px] text-sky-700">Belajar + Daurah thn berjalan</div>
+            </div>
+            <div class="lti-card p-5 border-t-4 border-t-rose-500">
+              <div class="text-[10px] font-bold uppercase text-rose-700">Piutang &amp; Deposit Kritis</div>
+              <div class="text-lg font-extrabold text-rose-900 mt-1">${fmtNum(k.invOverdue)} Overdue</div>
+              <div class="text-[11px] text-rose-700">${fmtNum(k.invOutstanding)} Outstd • ${fmtNum(k.depositMinus)} dep. minus</div>
+            </div>
+          </div>
+
+          <div class="lti-card overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap gap-1.5">
+              ${[['arus','Arus Kas & Grafik'],['ujroh','Persiapan Gaji / Ujroh'],['masuk_daurah','Pemasukan Daurah'],['piutang','Piutang & Deposit Minus']].map(([id,lbl])=>`<button type="button" data-btab="${id}" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.benTab===id?'bg-[#0f3d3e] text-white':'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">${lbl}</button>`).join('')}
+            </div>
+            ${body}
+          </div>
+        </div>`;
+    }
+
+    function parseRpLoose(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      const s = String(val || '').trim();
+      if (!s || /^20\d{2}$/.test(s)) return 0;
+      if (!/[0-9]/.test(s)) return 0;
+      if (!/rp/i.test(s) && !/\d{1,3}([.,]\d{3})+/.test(s)) return 0;
+      const cleaned = s.replace(/rp\.?/gi, '').replace(/\s+/g, '').replace(/\./g, '').replace(/,/g, '.');
+      const n = Number(cleaned);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function saveTarif() {
+      try {
+        localStorage.setItem('lti_payroll_tarif_v1', JSON.stringify({
+          defaultTarif: state.defaultTarif,
+          customTarif: state.customTarif
+        }));
+      } catch (e) {}
+    }
+
+    function extractUjrohRows(tableRows, kategori) {
+      const out = [];
+      if (!Array.isArray(tableRows) || !tableRows.length) return out;
+      // Cari baris header (mengandung 'nama' atau 'pemateri' / 'mutarjim' / 'admin')
+      let headerIdx = -1;
+      let nameCol = -1;
+      let amtCol = -1;
+      for (let i = 0; i < Math.min(tableRows.length, 10); i++) {
+        const r = tableRows[i] || [];
+        for (let c = 0; c < r.length; c++) {
+          const h = String(r[c] || '').toLowerCase().trim();
+          if (nameCol < 0 && (h === 'nama' || h.includes('nama ') || h === 'pemateri' || h === 'mutarjim' || h === 'admin' || h === 'masyayikh')) {
+            nameCol = c; headerIdx = i;
+          }
+          if (amtCol < 0 && (h.includes('total') || h.includes('ujroh') || h.includes('ujrah') || h.includes('gaji') || h.includes('jumlah') || h.includes('nominal') || h.includes('diterima'))) {
+            amtCol = c;
+          }
+        }
+        if (headerIdx >= 0) break;
+      }
+      if (headerIdx < 0) {
+        // Fallback: ambil baris yang punya teks nama + nominal rupiah
+        for (let i = 0; i < tableRows.length; i++) {
+          const r = tableRows[i] || [];
+          const low0 = String(r[0] || '').toLowerCase();
+          if (low0 === 'tahun' || low0 === 'bulan' || low0 === 'total' || low0 === 'jumlah') continue;
+          let foundName = '';
+          let foundAmt = 0;
+          for (let c = 0; c < r.length; c++) {
+            const cell = String(r[c] || '').trim();
+            if (!foundName && cell && /[a-zA-Z]{2,}/.test(cell) && !/rp/i.test(cell)) foundName = cell;
+            const n = parseRpLoose(cell);
+            if (n > foundAmt) foundAmt = n;
+          }
+          if (foundName && foundAmt > 0) {
+            out.push({ nama: foundName, kategori: kategori, sesi: '-', tarif: 0, nominal: foundAmt, sumber: 'Daurah 2026', raw: r.filter(Boolean).join(' • ') });
+          }
+        }
+        return out;
+      }
+      for (let i = headerIdx + 1; i < tableRows.length; i++) {
+        const r = tableRows[i] || [];
+        const nama = String(r[nameCol] || '').trim();
+        if (!nama) continue;
+        const lowN = nama.toLowerCase();
+        if (lowN === 'total' || lowN === 'jumlah' || lowN === 'grand total') continue;
+        let nom = amtCol >= 0 ? parseRpLoose(r[amtCol]) : 0;
+        if (!nom) {
+          for (let c = r.length - 1; c >= 0; c--) {
+            const n = parseRpLoose(r[c]);
+            if (n > nom) nom = n;
+          }
+        }
+        out.push({ nama: nama, kategori: kategori, sesi: '-', tarif: 0, nominal: nom, sumber: 'Daurah 2026', raw: r.filter(Boolean).slice(0, 6).join(' • ') });
+      }
+      return out;
+    }
+
+    function renderPenggajian() {
+      const fin = (state.data.daurah && state.data.daurah.finance) ? state.data.daurah.finance : {};
+      const ujMasy = extractUjrohRows(fin.ujrohMasyayikh, 'Masyayikh');
+      const ujMut = extractUjrohRows(fin.ujrohMutarjim, 'Mutarjim');
+      const ujAdm = extractUjrohRows(fin.ujrohAdmin, 'Admin');
+      const daurahPeople = [...ujMasy, ...ujMut, ...ujAdm];
+
+      const teacherList = (state.data.teachers || []).map(t => {
+        const key = String(t.pengajar || '').trim();
+        const sesi = Number(t.kbmBulanIni || 0);
+        const tarif = (state.customTarif[key] != null && state.customTarif[key] !== '') ? Number(state.customTarif[key]) : Number(state.defaultTarif || 0);
+        return {
+          nama: key,
+          kategori: 'Pengajar',
+          sesi: sesi,
+          sesiTotal: Number(t.kbmTotal || 0),
+          tarif: isNaN(tarif) ? 0 : tarif,
+          nominal: sesi * (isNaN(tarif) ? 0 : tarif),
+          sumber: 'KBM Bulan Ini',
+          raw: t.pertemuanTerakhir ? ('Terakhir: ' + t.pertemuanTerakhir) : '-'
+        };
+      });
+
+      const allPeople = [...daurahPeople, ...teacherList];
+      const q = state.search.toLowerCase().trim();
+      const filtered = allPeople.filter(p => {
+        if (state.payFilter !== 'ALL' && p.kategori !== state.payFilter) return false;
+        if (q && ![p.nama, p.kategori, p.sumber, p.raw].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const totDaurah = daurahPeople.reduce((s, p) => s + (p.nominal || 0), 0);
+      const totPengajar = teacherList.reduce((s, p) => s + (p.nominal || 0), 0);
+      const grandTotal = totDaurah + totPengajar;
+      const aktifMengajar = teacherList.filter(t => t.sesi > 0).length;
+
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lti-card p-5 border-t-4 border-t-emerald-500">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Total Gaji / Ujroh</div>
+              <div class="text-xl font-extrabold text-emerald-900 mt-1 num-tab">${fmtRp(grandTotal)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${fmtNum(allPeople.length)} staf/pengajar terdaftar</div>
+            </div>
+            <div class="lti-card p-5 border-t-4 border-t-teal-600">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-teal-700">Ujroh Daurah (Live)</div>
+              <div class="text-xl font-extrabold text-teal-900 mt-1 num-tab">${fmtRp(totDaurah)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${ujMasy.length} Masyayikh • ${ujMut.length} Mutarjim • ${ujAdm.length} Admin</div>
+            </div>
+            <div class="lti-card p-5 border-t-4 border-t-sky-500">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-sky-700">Estimasi Pengajar</div>
+              <div class="text-xl font-extrabold text-sky-900 mt-1 num-tab">${fmtRp(totPengajar)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${aktifMengajar} pengajar aktif bulan ini</div>
+            </div>
+            <div class="lti-card p-5 border-t-4 border-t-amber-500">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-amber-700">Tarif Default / Sesi</div>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <input id="defaultTarifInput" type="number" min="0" step="5000" value="${state.defaultTarif || ''}" placeholder="Mis. 50000" class="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg num-tab" />
+                <button id="applyDefaultTarif" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#0d3b3c] text-white text-[11px] font-bold shrink-0">Set</button>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-1">Ubah tarif per orang langsung di tabel</div>
+            </div>
+          </div>
+
+          <div class="lti-card overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">Rincian Penggajian per Orang / Staf</h2>
+                <p class="text-xs text-slate-500">Gabungan tab <code>Ujroh Masyayikh</code>, <code>Ujroh Mutarjim</code>, <code>Ujroh Admin</code>, serta estimasi sesi <code>KBM</code> pengajar Privat/Reguler.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${['ALL','Masyayikh','Mutarjim','Admin','Pengajar'].map(k => `<button type="button" data-pf="${k}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${state.payFilter===k?'bg-[#0d3b3c] text-white border-[#0d3b3c]':'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${k==='ALL'?'Semua':k}</button>`).join('')}
+                <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari nama staf..." class="px-3 py-1 text-xs border border-slate-200 rounded-lg w-40" />
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-[520px]">
+              <table class="w-full text-xs text-left">
+                <thead class="border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-3.5 py-2.5">Nama Staf / Pengajar</th>
+                    <th class="px-3.5 py-2.5">Kategori</th>
+                    <th class="px-3.5 py-2.5 text-center">Sesi Bln Ini</th>
+                    <th class="px-3.5 py-2.5 text-right">Tarif / Sesi</th>
+                    <th class="px-3.5 py-2.5 text-right">Gaji Diterima</th>
+                    <th class="px-3.5 py-2.5">Sumber / Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map(p => {
+                    const isGuru = p.kategori === 'Pengajar';
+                    const catCls = p.kategori === 'Masyayikh' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : p.kategori === 'Mutarjim' ? 'bg-sky-50 text-sky-800 border-sky-200'
+                      : p.kategori === 'Admin' ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-teal-50 text-teal-800 border-teal-200';
+                    return `<tr class="hover:bg-slate-50">
+                      <td class="px-3.5 py-2.5 font-semibold text-slate-800">${esc(p.nama)}</td>
+                      <td class="px-3.5 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${catCls}">${esc(p.kategori)}</span></td>
+                      <td class="px-3.5 py-2.5 text-center font-semibold num-tab">${isGuru ? fmtNum(p.sesi) : '-'}</td>
+                      <td class="px-3.5 py-2.5 text-right">${isGuru ? `<input type="number" min="0" step="5000" data-tarif-name="${esc(p.nama)}" value="${p.tarif || ''}" placeholder="0" class="w-24 px-2 py-1 text-right text-xs border border-slate-200 rounded-lg num-tab" />` : '<span class="text-slate-400">-</span>'}</td>
+                      <td class="px-3.5 py-2.5 text-right font-bold num-tab ${p.nominal > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtRp(p.nominal)}</td>
+                      <td class="px-3.5 py-2.5 text-[11px] text-slate-500 max-w-[260px] truncate" title="${esc(p.raw)}">${esc(p.sumber)}${p.raw ? ' • ' + esc(p.raw) : ''}</td>
+                    </tr>`;
+                  }).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada data penggajian untuk filter ini.</td></tr>`}
+                </tbody>
+                <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs">
+                  <tr>
+                    <td colspan="4" class="px-3.5 py-2.5 text-right text-slate-700">Total Ditampilkan (${filtered.length} orang)</td>
+                    <td class="px-3.5 py-2.5 text-right text-[#0d3b3c] num-tab">${fmtRp(filtered.reduce((s, p) => s + (p.nominal || 0), 0))}</td>
+                    <td class="px-3.5 py-2.5 text-[10px] font-normal text-slate-500">Otomatis tersimpan di browser</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            ${renderRawTable(fin.ujrohMasyayikh, 'Tabel Asli: Ujroh Masyayikh')}
+            ${renderRawTable(fin.ujrohMutarjim, 'Tabel Asli: Ujroh Mutarjim')}
+            ${renderRawTable(fin.ujrohAdmin, 'Tabel Asli: Ujroh Admin')}
+          </div>
+        </div>`;
+    }
+
+    function renderAlerts() {
+      const q = state.search.toLowerCase().trim();
+      const rows = (state.data.alerts || []).filter(a => {
+        if (state.alertFilter === 'MINUS' && !(a.saldoDeposit < 0)) return false;
+        if (state.alertFilter === 'MENIPIS' && !(a.saldoDeposit >= 0 && a.saldoDeposit <= 1)) return false;
+        if (state.alertFilter === 'OVERDUE' && !(a.invOvrDue > 0 || a.invOutStd > 0)) return false;
+        if (q && ![a.nama, a.pengajar, a.program, a.alasan].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      return `
+        <div class="lti-card overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800">Perlu Tindak Lanjut (${fmtNum(rows.length)})</h2>
+            <div class="flex flex-wrap gap-1.5">
+              ${[['ALL','Semua'],['MINUS','Deposit Minus'],['MENIPIS','Menipis'],['OVERDUE','Overdue/Outstd']].map(([k,l])=>`<button type="button" data-af="${k}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${state.alertFilter===k?'bg-rose-600 text-white border-rose-600':'bg-white text-slate-600 border-slate-200'}">${l}</button>`).join('')}
+              <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari..." class="px-3 py-1 text-xs border border-slate-200 rounded-lg w-40" />
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[540px]"><table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Sumber</th><th class="px-3 py-2">Nama</th><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2">Status</th><th class="px-3 py-2 text-center">Saldo</th><th class="px-3 py-2">Peringatan</th><th class="px-3 py-2 text-right">Sheet</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${rows.slice(0,300).map(a=>`<tr class="hover:bg-slate-50"><td class="px-3 py-2"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold">${esc(a.sumber)}</span></td><td class="px-3 py-2 font-semibold">${esc(a.nama)}</td><td class="px-3 py-2">${esc(a.pengajar||'-')}</td><td class="px-3 py-2">${statusBadge(a.status)}</td><td class="px-3 py-2 text-center font-bold ${a.saldoDeposit<0?'text-rose-700':'text-amber-700'}">${a.saldoDeposit}</td><td class="px-3 py-2 text-rose-700">${esc(a.alasan)}</td><td class="px-3 py-2 text-right">${safeUrl(a.urlAbsensi)?`<a href="${esc(safeUrl(a.urlAbsensi))}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">Buka</a>`:'-'}</td></tr>`).join('')}</tbody>
+          </table></div>
+        </div>`;
+    }
+
+    function renderInvoices() {
+      const h = state.data.himpunanInv || { items: [] };
+      const q = state.search.toLowerCase().trim();
+      const rows = (h.items || []).filter(r => !q || [r.nip, r.tertagih, r.peserta, r.pengajar, r.periode].join(' ').toLowerCase().includes(q));
+      return `
+        <div class="space-y-4">
+          <div class="lti-card overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between gap-2">
+              <div><h2 class="text-sm font-bold text-slate-800">Himpunan INV (300 Terbaru dari ${fmtNum(h.totalCount)})</h2><p class="text-xs text-slate-500">Total nominal masuk tercatat: <strong class="text-emerald-700">${fmtRp(h.totalNominal)}</strong></p></div>
+              <input id="searchInp" type="text" value="${esc(state.search)}" placeholder="Cari transaksi..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg w-48" />
+            </div>
+            <div class="overflow-x-auto max-h-[420px]"><table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">NIP</th><th class="px-3 py-2">Tertagih</th><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2">Periode</th><th class="px-3 py-2 text-right">Total</th><th class="px-3 py-2 text-right">Nominal</th><th class="px-3 py-2">Tgl Trf</th><th class="px-3 py-2">Status</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${rows.map(r=>`<tr><td class="px-3 py-2 font-mono text-[11px]">${esc(r.nip)}</td><td class="px-3 py-2 font-semibold">${esc(r.tertagih||r.peserta)}</td><td class="px-3 py-2">${esc(r.pengajar)}</td><td class="px-3 py-2">${esc(r.periode)}</td><td class="px-3 py-2 text-right">${fmtRp(r.total)}</td><td class="px-3 py-2 text-right font-semibold text-emerald-700">${fmtRp(r.nominal)}</td><td class="px-3 py-2 whitespace-nowrap">${esc(r.tglTrf)}</td><td class="px-3 py-2">${statusBadge(r.status)}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+          <div class="lti-card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">PRINT INV (200 Terbaru)</div>
+            <div class="overflow-x-auto max-h-72"><table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Invoice</th><th class="px-3 py-2">Kepada</th><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Tempo</th><th class="px-3 py-2 text-right">Total</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${(state.data.printInv||[]).map(p=>`<tr><td class="px-3 py-2 font-mono text-[11px]">${esc(p.invoice)}</td><td class="px-3 py-2 font-semibold">${esc(p.kepada)}</td><td class="px-3 py-2">${esc(p.tanggal)}</td><td class="px-3 py-2">${esc(p.jatuhTempo)}</td><td class="px-3 py-2 text-right font-semibold">${fmtRp(p.total)}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+        </div>`;
+    }
+
+    function renderTeachers() {
+      const tList = state.data.teachers || [];
+      const kList = state.data.kbmRecent || [];
+      return `
+        <div class="space-y-4">
+          <div class="lti-card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">Status File Pengajar (${fmtNum(tList.length)})</div>
+            <div class="overflow-x-auto max-h-80"><table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2 text-center">Status</th><th class="px-3 py-2 text-center">KBM Bln Ini</th><th class="px-3 py-2 text-center">KBM Total</th><th class="px-3 py-2">Terakhir</th><th class="px-3 py-2 text-right">File</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${tList.map(t=>`<tr><td class="px-3 py-2 font-semibold">${esc(t.pengajar)}</td><td class="px-3 py-2 text-center">${statusBadge(t.statusFile)}</td><td class="px-3 py-2 text-center font-bold text-teal-800">${t.kbmBulanIni}</td><td class="px-3 py-2 text-center">${t.kbmTotal}</td><td class="px-3 py-2 font-mono text-[11px]">${esc(t.pertemuanTerakhir||'-')}</td><td class="px-3 py-2 text-right">${safeUrl(t.urlFile)?`<a href="${esc(safeUrl(t.urlFile))}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-semibold">Buka</a>`:'-'}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+          <div class="lti-card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">Log KBM Terbaru (${fmtNum(kList.length)})</div>
+            <div class="overflow-x-auto max-h-96"><table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Pengajar</th><th class="px-3 py-2">Peserta</th><th class="px-3 py-2">Jenis Kelas</th><th class="px-3 py-2">Materi</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${kList.map(k=>`<tr><td class="px-3 py-2 font-mono text-[11px] whitespace-nowrap">${esc(k.tanggal)}</td><td class="px-3 py-2 font-semibold">${esc(k.pengajar)}</td><td class="px-3 py-2">${esc(k.peserta||'-')}</td><td class="px-3 py-2">${esc(k.jenisKelas||'-')}</td><td class="px-3 py-2">${esc(k.materi||'-')}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+        </div>`;
+    }
+
+    function renderDaurah() {
+      const d = state.data.daurah || {};
+      return `
+        <div class="space-y-4">
+          <div class="lti-card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">Daurah Calender Live — ${esc(d.period||'')} ${esc(d.week||'')} (${esc(d.dateRange||'')})</div>
+            <div class="overflow-x-auto"><table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200"><tr><th class="px-3 py-2">Tanggal / Waktu</th><th class="px-3 py-2">ID</th><th class="px-3 py-2">Pemateri</th><th class="px-3 py-2">Mutarjim</th><th class="px-3 py-2">Operator</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Progres</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${(d.weekly||[]).map(s=>`<tr><td class="px-3 py-2 whitespace-nowrap">${esc(s.day)}, ${esc(s.date)} &bull; ${esc(s.time)}</td><td class="px-3 py-2 font-mono font-bold text-[#0f3d3e]">${esc(s.id)}</td><td class="px-3 py-2">${esc(s.speaker)}</td><td class="px-3 py-2">${esc(s.interpreter)}</td><td class="px-3 py-2">${esc(s.operator)}</td><td class="px-3 py-2">${statusBadge(s.status)}</td><td class="px-3 py-2 font-semibold">${esc(s.progress || (s.done + '/' + s.total))}</td></tr>`).join('') || `<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada jadwal.</td></tr>`}</tbody>
+            </table></div>
+          </div>
+          <div class="lti-card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">Laporan Daurah Terbaru (${fmtNum((d.laporanRecent||[]).length)})</div>
+            <div class="overflow-x-auto max-h-96"><table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0"><tr><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Class</th><th class="px-3 py-2">Sesi</th><th class="px-3 py-2">Pemateri</th><th class="px-3 py-2 text-center">Hadir</th><th class="px-3 py-2">Materi</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${(d.laporanRecent||[]).map(l=>`<tr><td class="px-3 py-2 font-mono text-[11px] whitespace-nowrap">${esc(l.date)}</td><td class="px-3 py-2 font-bold">${esc(l.classId)}</td><td class="px-3 py-2">${esc(l.session)}</td><td class="px-3 py-2">${esc(l.speaker)}</td><td class="px-3 py-2 text-center font-semibold">${l.attendance}</td><td class="px-3 py-2">${esc(l.subject||'-')}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+        </div>`;
+    }
+
+    function renderRawTable(rows, title) {
+      if (!rows || !rows.length) return `<div class="bg-white rounded-xl border border-slate-200 p-6 text-xs text-slate-400 text-center">${esc(title)} kosong.</div>`;
+      return `<div class="lti-card overflow-hidden"><div class="px-4 py-3 border-b border-slate-200 font-bold text-sm text-slate-800">${esc(title)}</div><div class="overflow-x-auto max-h-96"><table class="w-full text-xs text-left"><tbody class="divide-y divide-slate-100">${rows.map((r,i)=>`<tr class="${i===0?'bg-slate-50 font-semibold':''}">${r.map(c=>`<td class="px-3 py-1.5 whitespace-nowrap">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    function drawChart() {
+      const c = document.getElementById('chartStatusLive');
+      if (!c || !window.Chart || !state.data) return;
+      if (chartInst) { chartInst.destroy(); chartInst = null; }
+      const k = state.data.kpi;
+      chartInst = new Chart(c, {
+        type: 'doughnut',
+        data: {
+          labels: ['AKTIF (' + k.aktif + ')', 'CUTI (' + k.cuti + ')', 'LANJUT BERSYARAT (' + k.lanjutBersyarat + ')', 'TIDAK LANJUT (' + k.tidakLanjut + ')'],
+          datasets: [{ data: [k.aktif, k.cuti, k.lanjutBersyarat, k.tidakLanjut], backgroundColor: ['#059669','#d97706','#0284c7','#e11d48'], borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
+      });
+    }
+
+    function drawBenChart() {
+      const c = document.getElementById('chartBenDaurah');
+      const fin = (state.data && state.data.daurah && state.data.daurah.finance) ? state.data.daurah.finance : null;
+      if (!c || !window.Chart || !fin || !Array.isArray(fin.penerimaanByMonth) || !fin.penerimaanByMonth.length) return;
+      if (chartInst) { chartInst.destroy(); chartInst = null; }
+      chartInst = new Chart(c, {
+        type: 'bar',
+        data: {
+          labels: fin.penerimaanByMonth.map(x => x.bulan),
+          datasets: [{ label: 'Pemasukan Daurah (Rp)', data: fin.penerimaanByMonth.map(x => x.nominal), backgroundColor: '#0d9488', hoverBackgroundColor: '#0d3b3c', borderRadius: 8, maxBarThickness: 38 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { font: { size: 11 } } }, y: { beginAtZero: true, border: { display: false }, grid: { color: '#eef2f2' }, ticks: { font: { size: 11 } } } } }
+      });
+    }
+
+    function render() {
+      renderTabs();
+      renderBanner();
+      const root = document.getElementById('viewRoot');
+      if (chartInst) { chartInst.destroy(); chartInst = null; }
+      if (!state.data) {
+        root.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-2"><div class="text-sm font-bold text-slate-700">Belum Ada Data Live Dimuat</div><div class="text-xs text-slate-500">Buka file ini di browser (atau unggah ke GitHub Pages), pastikan <code>Code_LTI_Quran_V4_Bendahara.txt</code> sudah di-Deploy (<strong>New version</strong>), lalu klik <strong>Muat Live</strong>.</div></div>`;
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+      if (state.tab === 'overview') root.innerHTML = renderOverview();
+      else if (state.tab === 'bendahara') root.innerHTML = renderBendahara();
+      else if (state.tab === 'penggajian') root.innerHTML = renderPenggajian();
+      else if (state.tab === 'privat') root.innerHTML = renderStudentTable(state.data.privat, 'DATABASE PRIVAT (Live)');
+      else if (state.tab === 'reguler') root.innerHTML = renderStudentTable(state.data.reguler, 'DATABASE REGULER (Live)');
+      else if (state.tab === 'alerts') root.innerHTML = renderAlerts();
+      else if (state.tab === 'invoices') root.innerHTML = renderInvoices();
+      else if (state.tab === 'teachers') root.innerHTML = renderTeachers();
+      else if (state.tab === 'daurah') root.innerHTML = renderDaurah();
+      else if (state.tab === 'kpi') root.innerHTML = `<div class="space-y-4">${renderRawTable(state.data.kpiTable,'Tab KPI (Live)')}${renderRawTable(state.data.saldoPertemuan,'Tab Saldo Pertemuan (Live)')}${renderRawTable(state.data.rekapStatusInvoice,'Tab Rekap Status Invoice (Live)')}</div>`;
+
+      document.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => { state.stFilter = b.getAttribute('data-sf'); render(); }));
+      document.querySelectorAll('[data-af]').forEach(b => b.addEventListener('click', () => { state.alertFilter = b.getAttribute('data-af'); render(); }));
+      document.querySelectorAll('[data-pf]').forEach(b => b.addEventListener('click', () => { state.payFilter = b.getAttribute('data-pf'); render(); }));
+      const applyT = document.getElementById('applyDefaultTarif');
+      if (applyT) applyT.addEventListener('click', () => {
+        const val = Number((document.getElementById('defaultTarifInput') || {}).value || 0);
+        state.defaultTarif = isNaN(val) ? 0 : val;
+        saveTarif();
+        showToast('Tarif default diperbarui: ' + fmtRp(state.defaultTarif) + '/sesi');
+        render();
+      });
+      document.querySelectorAll('[data-tarif-name]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const nm = inp.getAttribute('data-tarif-name');
+          const v = inp.value.trim();
+          if (v === '') delete state.customTarif[nm];
+          else state.customTarif[nm] = Number(v) || 0;
+          saveTarif();
+          render();
+        });
+      });
+      const s = document.getElementById('searchInp');
+      if (s) s.addEventListener('input', e => { state.search = e.target.value; const p = e.target.selectionStart || 0; render(); const el = document.getElementById('searchInp'); if (el) { el.focus(); try { el.setSelectionRange(p, p); } catch(_) {} } });
+
+      if (state.tab === 'overview') drawChart();
+      else if (state.tab === 'bendahara' && state.benTab === 'arus') drawBenChart();
+      document.querySelectorAll('[data-go-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.getAttribute('data-go-tab'); state.search = ''; render(); }));
+      document.querySelectorAll('[data-btab]').forEach(b => b.addEventListener('click', () => { state.benTab = b.getAttribute('data-btab'); state.search = ''; render(); }));
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    document.getElementById('btnBackMain').addEventListener('click', () => {
+      try {
+        if (window.parent && window.parent !== window) {
+          if (typeof window.parent.switchTab === 'function') {
+            window.parent.switchTab('dashboard');
+            return;
+          }
+          window.parent.postMessage({ type: 'LTI_BACK_TO_MAIN' }, '*');
+          return;
+        }
+      } catch (e) {
+        try { window.parent.postMessage({ type: 'LTI_BACK_TO_MAIN' }, '*'); return; } catch (_) {}
+      }
+      window.location.href = './index.html';
+    });
+    document.getElementById('btnReload').addEventListener('click', fetchLive);
+    document.getElementById('btnSyncDrive').addEventListener('click', syncDriveKbm);
+    loadSavedUrl();
+    try {
+      const savedT = JSON.parse(localStorage.getItem('lti_payroll_tarif_v1') || '{}');
+      if (savedT && typeof savedT === 'object') {
+        state.defaultTarif = Number(savedT.defaultTarif || 0);
+        state.customTarif = savedT.customTarif || {};
+      }
+    } catch (e) {}
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) state.data = JSON.parse(cached);
+    } catch (e) {}
+    render();
+    fetchLive();
+  </script>
+</body>
+</html>

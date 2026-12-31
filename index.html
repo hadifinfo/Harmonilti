@@ -1341,6 +1341,9 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
  <button type="button" data-tab="ruang_online" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition">
  <i data-lucide="video" class="w-4 h-4 shrink-0"></i><span>Ruang Online</span>
  </button>
+ <button type="button" data-tab="bank_data_live" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition">
+ <i data-lucide="radio" class="w-4 h-4 shrink-0"></i><span>Bank Data LIVE</span>
+ </button>
  <button type="button" data-tab="chat" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left transition">
  <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="message-circle" class="w-4 h-4 shrink-0"></i><span class="truncate">Chat Internal</span></span>
  <span id="chatUnreadBadge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[#0d3b3c] text-[10px] font-bold flex items-center justify-center shrink-0">0</span>
@@ -2877,8 +2880,37 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  return false;
  }
 
+ const AKSES_KHUSUS_STORAGE_KEY = 'lti_akses_khusus_users_v1';
+ function getAksesKhususList_() {
+  try {
+   const arr = JSON.parse(localStorage.getItem(AKSES_KHUSUS_STORAGE_KEY) || '[]');
+   return Array.isArray(arr) ? arr.map(x => String(x || '').trim().toLowerCase()).filter(Boolean) : [];
+  } catch (e) { return []; }
+ }
+ function saveAksesKhususList_(list) {
+  try {
+   const clean = Array.from(new Set((list || []).map(x => String(x || '').trim().toLowerCase()).filter(Boolean)));
+   localStorage.setItem(AKSES_KHUSUS_STORAGE_KEY, JSON.stringify(clean));
+   return clean;
+  } catch (e) { return []; }
+ }
+ function isAksesKhususUser(u) {
+  const obj = u || (typeof state !== 'undefined' ? state.currentUser : null);
+  if (!obj) return false;
+  const rawRole = String(obj.role || obj.akses || '').trim().toLowerCase();
+  if (rawRole === 'akses_khusus' || rawRole === 'akses khusus' || rawRole === 'khusus') return true;
+  const list = getAksesKhususList_();
+  const em = String(obj.email || '').trim().toLowerCase();
+  const nm = String(obj.nama || '').trim().toLowerCase();
+  if (em && list.includes(em)) return true;
+  if (nm && list.includes(nm)) return true;
+  return false;
+ }
+ window.isAksesKhususUser = isAksesKhususUser;
+
  function isTabAllowed(tab) {
  if (tab === 'kelola_user') return isMasterHrdAccount();
+ if (tab === 'bank_data_live') return isMasterHrdAccount() || isAksesKhususUser();
  if (tab === 'riwayat_admin') return hasFullAdminAccess();
  if (tab === 'ruang_online') return Boolean(state.currentUser);
  if (tab === 'chat') return Boolean(state.currentUser);
@@ -3134,7 +3166,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
   return;
  }
  if (tab !== 'kpi') document.body.classList.remove('dp-host-fullscreen');
- if (tab !== 'surat_eksternal' && tab !== 'mqc') {
+ if (tab !== 'surat_eksternal' && tab !== 'mqc' && tab !== 'bank_data_live') {
   const _m = document.getElementById('mainScroll'); if (_m) _m.className = 'flex-1 overflow-y-auto p-4 sm:p-6 space-y-6';
   const _s = document.getElementById('pageSubtitle'); if (_s) _s.classList.remove('hidden');
   const _h = document.getElementById('globalHeader'); if (_h) _h.className = 'bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 shrink-0';
@@ -3172,7 +3204,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  }
  const gControls = document.getElementById('globalHeaderControls');
  if (gControls) {
-  gControls.classList.toggle('hidden', tab === 'surat' || tab === 'surat_eksternal' || tab === 'mqc' || tab === 'ruang_online' || tab === 'chat' || tab === 'impor');
+  gControls.classList.toggle('hidden', tab === 'surat' || tab === 'surat_eksternal' || tab === 'mqc' || tab === 'bank_data_live' || tab === 'ruang_online' || tab === 'chat' || tab === 'impor');
  }
  const sActions = document.getElementById('suratHeaderActions');
  if (sActions) sActions.classList.toggle('hidden', tab !== 'surat');
@@ -12427,6 +12459,7 @@ function applyCustomSuratOverride_(key, defObj) {
   const r = String(role || '').toLowerCase();
   if (r === 'admin') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
   if (r === 'kadiv') return 'bg-sky-100 text-sky-800 border-sky-200';
+  if (r === 'akses_khusus' || r === 'akses khusus') return 'bg-amber-100 text-amber-900 border-amber-300';
   if (r === 'terbatas') return 'bg-amber-100 text-amber-800 border-amber-200';
   if (r === 'mqc_koordinator') return 'bg-indigo-100 text-indigo-800 border-indigo-200';
   if (r === 'mqc' || r === 'mqci') return 'bg-purple-100 text-purple-800 border-purple-200';
@@ -12437,6 +12470,7 @@ function applyCustomSuratOverride_(key, defObj) {
   const r = String(role || '').toLowerCase();
   if (r === 'admin') return 'Admin (Penuh)';
   if (r === 'kadiv') return 'Kepala Divisi (Kadiv)';
+  if (r === 'akses_khusus' || r === 'akses khusus') return 'Akses Khusus';
   if (r === 'terbatas') return 'Terbatas';
   if (r === 'mqc_koordinator') return 'User MQC (Semua Nama)';
   if (r === 'mqc' || r === 'mqci') return 'MQC (Pengajar)';
@@ -12549,6 +12583,7 @@ function applyCustomSuratOverride_(key, defObj) {
         <option value="" ${fr === '' ? 'selected' : ''}>Semua Role</option>
         <option value="admin" ${fr === 'admin' ? 'selected' : ''}>Admin (Penuh)</option>
         <option value="kadiv" ${fr === 'kadiv' ? 'selected' : ''}>Kepala Divisi (Kadiv)</option>
+        <option value="akses_khusus" ${fr === 'akses_khusus' ? 'selected' : ''}>Akses Khusus</option>
         <option value="terbatas" ${fr === 'terbatas' ? 'selected' : ''}>Terbatas</option>
         <option value="mqc_koordinator" ${fr === 'mqc_koordinator' ? 'selected' : ''}>User MQC (Semua Nama)</option>
         <option value="mqc" ${fr === 'mqc' ? 'selected' : ''}>MQC (Pengajar)</option>
@@ -12589,6 +12624,7 @@ function applyCustomSuratOverride_(key, defObj) {
              <select data-ku-role="${safeEmail}" ${isSelf ? 'disabled title="Role Master HRD dikunci agar tidak terkunci sendiri"' : ''} class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-teal-500/40">
               <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin (Penuh)</option>
               <option value="kadiv" ${u.role === 'kadiv' ? 'selected' : ''}>Kepala Divisi (Kadiv)</option>
+              <option value="akses_khusus" ${(u.role === 'akses_khusus' || u.role === 'akses khusus') ? 'selected' : ''}>Akses Khusus</option>
               <option value="terbatas" ${u.role === 'terbatas' ? 'selected' : ''}>Terbatas</option>
               <option value="mqc_koordinator" ${u.role === 'mqc_koordinator' ? 'selected' : ''}>User MQC (Semua Nama)</option>
               <option value="mqc" ${(u.role === 'mqc' || u.role === 'mqci') ? 'selected' : ''}>MQC (Pengajar)</option>
@@ -12610,6 +12646,27 @@ function applyCustomSuratOverride_(key, defObj) {
       </table>
      </div>
     </div>
+    <div class="mt-4 bg-white rounded-2xl border border-amber-200 shadow-sm p-4 sm:p-5 space-y-3">
+     <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+       <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+        <i data-lucide="shield-check" class="w-4 h-4 text-amber-600"></i>
+        <span>Daftar Akses Khusus &mdash; Bank Data LIVE</span>
+       </h3>
+       <p class="text-[11px] text-slate-500 mt-0.5">Tambahkan email atau nama pengguna yang diizinkan membuka tab <strong>Bank Data LIVE</strong> (selain <strong>Master User</strong>). Berlaku langsung &amp; melengkapi role <em>Akses Khusus</em> di tabel di atas.</p>
+      </div>
+      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${getAksesKhususList_().length} Pengguna</span>
+     </div>
+     <div class="flex flex-wrap gap-2">
+      <input id="kuAksesKhususInput" type="text" placeholder="Masukkan email atau nama lengkap user..." class="flex-1 min-w-[220px] px-3 py-2 text-xs rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/40" />
+      <button id="btnAddAksesKhusus" type="button" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-sm">+ Tambah Akses Khusus</button>
+     </div>
+     <div class="flex flex-wrap gap-2" id="kuAksesKhususChips">
+      ${getAksesKhususList_().length
+        ? getAksesKhususList_().map(item => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium"><span>${escapeHtml(item)}</span><button type="button" data-rm-khusus="${escapeHtml(item)}" class="text-amber-700 hover:text-rose-600 font-bold leading-none" title="Hapus akses">&times;</button></span>`).join('')
+        : '<span class="text-xs text-slate-400 italic">Belum ada user tambahan. Saat ini hanya Master User yang bisa mengakses tab Bank Data LIVE.</span>'}
+     </div>
+    </div>
    </div>`;
 
   document.getElementById('kuBtnReload')?.addEventListener('click', () => fetchKelolaUsers_(true));
@@ -12624,6 +12681,30 @@ function applyCustomSuratOverride_(key, defObj) {
   document.getElementById('kuFilterRole')?.addEventListener('change', e => {
    st.filterRole = e.target.value;
    render();
+  });
+
+  
+  const _btnAddAk = document.getElementById('btnAddAksesKhusus');
+  if (_btnAddAk) {
+   _btnAddAk.addEventListener('click', () => {
+    const inp = document.getElementById('kuAksesKhususInput');
+    const val = String((inp && inp.value) || '').trim().toLowerCase();
+    if (!val) { showToast('Isi email atau nama user terlebih dahulu.'); return; }
+    const cur = getAksesKhususList_();
+    if (!cur.includes(val)) cur.push(val);
+    saveAksesKhususList_(cur);
+    showToast('Akses Khusus ditambahkan untuk: ' + val);
+    render();
+   });
+  }
+  el.querySelectorAll('[data-rm-khusus]').forEach(btn => {
+   btn.addEventListener('click', () => {
+    const target = String(btn.getAttribute('data-rm-khusus') || '').trim().toLowerCase();
+    const next = getAksesKhususList_().filter(x => x !== target);
+    saveAksesKhususList_(next);
+    showToast('Akses Khusus dicabut dari: ' + target);
+    render();
+   });
   });
 
   el.querySelectorAll('[data-ku-role]').forEach(sel => {
@@ -13677,6 +13758,7 @@ function applyCustomSuratOverride_(key, defObj) {
  surat: renderSurat,
  surat_eksternal: renderSuratEksternal,
  mqc: renderMqc,
+ bank_data_live: renderBankDataLive,
  ruang_online: renderRuangOnline,
  chat: renderChatInternal,
  inbox: renderInbox,
@@ -16159,7 +16241,7 @@ function applyCustomSuratOverride_(key, defObj) {
    if (typeof logAdminActivity === 'function') logAdminActivity('Data', 'Impor dari Server LTI', `${RAW_DATA.rekap.length.toLocaleString('id-ID')} baris dimuat dari server.`);
    const _activeTag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
    const _isTyping = _activeTag === 'INPUT' || _activeTag === 'TEXTAREA' || _activeTag === 'SELECT' || (document.activeElement && document.activeElement.isContentEditable);
-   if (silent && (state.tab === 'kpi' || state.tab === 'mqc' || state.tab === 'ruang_online' || state.tab === 'chat' || _isTyping)) {
+   if (silent && (state.tab === 'kpi' || state.tab === 'mqc' || state.tab === 'bank_data_live' || state.tab === 'ruang_online' || state.tab === 'chat' || _isTyping)) {
     if (typeof syncAttendanceSnapshotForKpi === 'function') syncAttendanceSnapshotForKpi();
     if (typeof updateSidebarDataStatus === 'function') updateSidebarDataStatus();
    } else {
@@ -18071,6 +18153,43 @@ async function submitAdminResetPassword(e) {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  window.addEventListener('message', function(ev) {
+    if (ev && ev.data && ev.data.type === 'LTI_BACK_TO_MAIN') {
+      if (typeof switchTab === 'function') switchTab('dashboard');
+    }
+  });
+  function renderBankDataLive(el) {
+    if (!isTabAllowed('bank_data_live')) {
+      el.innerHTML = `
+        <div class="max-w-xl mx-auto mt-10 bg-white border border-rose-200 rounded-2xl p-6 text-center shadow-sm">
+          <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="shield-alert" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Akses Khusus Diperlukan</h2>
+          <p class="text-xs text-slate-600 mt-1">Halaman <strong>Bank Data LIVE (Portal Divisi &amp; Bendahara)</strong> hanya dapat diakses oleh <strong>Master User</strong> dan pengguna dengan role <strong>Akses Khusus</strong>.</p>
+        </div>`;
+      if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+      return;
+    }
+    const mainEl = document.getElementById('mainScroll');
+    if (mainEl) mainEl.className = 'flex-1 overflow-hidden p-0';
+    const subEl = document.getElementById('pageSubtitle');
+    if (subEl) subEl.classList.add('hidden');
+    const hdrEl = document.getElementById('globalHeader');
+    if (hdrEl) hdrEl.classList.add('hidden');
+    const existing = document.getElementById('bankDataLiveFrame');
+    if (existing && el.contains(existing)) return;
+    el.innerHTML = `
+      <div class="relative w-full h-full flex flex-col bg-[#f4f6f5]" style="height: 100vh;">
+        <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden fixed top-2 left-2 z-20 p-2 rounded-lg bg-[#0d3b3c] text-white shadow-md" aria-label="Buka menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <iframe id="bankDataLiveFrame" src="./bank_data_live.html?v=20261231v199" title="Portal Divisi &amp; Bendahara — LTI Quran LIVE" class="w-full h-full border-0 bg-[#f4f6f5]" sandbox="allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"></iframe>
+      </div>
+    `;
+    if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
   }
   function renderMqc(el) {
     const mainEl = document.getElementById('mainScroll');
