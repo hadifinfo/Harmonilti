@@ -17513,7 +17513,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20261231v225"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20270101v248"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
@@ -19016,11 +19016,55 @@ async function submitAdminResetPassword(e) {
 </script>
 
 <script>
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+  // PWA Chrome Install & Auto-Update (v248) — mencegah cache lama tertahan di tablet/HP
+  (function () {
+    window.__ltiDeferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__ltiDeferredInstallPrompt = e;
     });
-  }
+    window.ltiForceRefreshApp_ = async function () {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(function (r) { return r.unregister(); }));
+        }
+      } catch (_e) {}
+      const u = new URL(location.href);
+      u.searchParams.set('_refresh', String(Date.now()));
+      location.replace(u.toString());
+    };
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      let __swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (__swReloaded) return;
+        __swReloaded = true;
+        // Hanya reload otomatis bila sebelumnya sudah ada controller aktif (bukan install pertama)
+        try {
+          if (sessionStorage.getItem('lti_sw_had_ctrl') === '1') {
+            location.reload();
+          }
+        } catch (_e) {}
+      });
+      if (navigator.serviceWorker.controller) {
+        try { sessionStorage.setItem('lti_sw_had_ctrl', '1'); } catch (_e) {}
+      }
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js?v=20270101v248', { updateViaCache: 'none' }).then(function (reg) {
+          try { reg.update(); } catch (_e) {}
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+              try { reg.update(); } catch (_e) {}
+            }
+          });
+        }).catch(function () {});
+      });
+    }
+  })();
 </script>
 <!-- LTI_KONTRAK_REMINDER_START -->
 <div id="ltiKontrakFab" class="fixed bottom-4 right-4 z-40 hidden">
