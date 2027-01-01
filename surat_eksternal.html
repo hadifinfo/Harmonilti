@@ -7604,7 +7604,7 @@
             showLinkMsg('Tanda tangan ' + (_gotLink || _expLink || 'Pihak Kedua') + ' ditemukan di Sheet & langsung ditempel ke surat!', false);
           }
         } else {
-          showLinkMsg('Tanda tangan ' + (_expLink || 'Pihak Kedua') + ' belum tersimpan / belum ada. Masukkan tanda tangan dulu (lewat layar monitor atau kirim link WhatsApp).', true);
+          showLinkMsg('Tanda tangan ' + (_expLink || 'Pihak Kedua') + ' belum ada / sudah terpakai di surat yang terbit. Masukkan tanda tangan baru (lewat layar monitor atau kirim link WhatsApp).', true);
         }
       } catch (e) {
         showLinkMsg('Endpoint otomatis "getempsig" belum aktif di Apps Script. Sementara karyawan bisa kirim file PNG via WhatsApp lalu tempel pakai tombol "Upload PNG".', true);
@@ -9129,6 +9129,13 @@
             window.deleteAntreanItemFromSheet_(oldKey);
           }
         }
+        // v257: Tandai TTD Pihak Kedua sebagai SUDAH_TERBIT di TTD_Karyawan agar tidak bisa dipakai ulang di surat lain
+        try {
+          if (typeof callSheetApi === 'function') {
+            var _usedNm = String((list[idx] && (list[idx].pihak || list[idx].penerima)) || '').trim();
+            callSheetApi('POST', { action: 'markempsigused', oldNomor: oldKey || finalNomor, nomor: finalNomor, nama: _usedNm }).catch(function(){});
+          }
+        } catch (_muE) {}
         var recPub = list[idx];
         if (typeof records !== 'undefined' && Array.isArray(records)) {
           var existingRec = records.find(function(r) { return String(r.nomor || '').trim() === finalNomor; });
