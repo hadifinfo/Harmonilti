@@ -17513,7 +17513,7 @@ async function submitAdminResetPassword(e) {
 
 <script>
   // ==================== TAB GABUNGAN: PORTAL SURAT EKSTERNAL LTI ====================
-  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20270101v253"; let _seHtmlCache = "";
+  const SURAT_EKSTERNAL_URL = "./surat_eksternal.html?v=20270101v255"; let _seHtmlCache = "";
   function decodeSuratEksternalHtml_() {
     const bin = atob(SURAT_EKSTERNAL_B64);
     const bytes = new Uint8Array(bin.length);
@@ -19054,7 +19054,7 @@ async function submitAdminResetPassword(e) {
         try { sessionStorage.setItem('lti_sw_had_ctrl', '1'); } catch (_e) {}
       }
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=20270101v253', { updateViaCache: 'none' }).then(function (reg) {
+        navigator.serviceWorker.register('./sw.js?v=20270101v255', { updateViaCache: 'none' }).then(function (reg) {
           try { reg.update(); } catch (_e) {}
           document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') {

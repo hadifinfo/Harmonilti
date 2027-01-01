@@ -225,7 +225,7 @@
     }
     .se-sig-paraf {
       position: absolute;
-      left: 122px;
+      left: 56px;
       bottom: 4px;
       max-height: 40px;
       max-width: 72px;
@@ -236,7 +236,7 @@
       pointer-events: none;
     }
     .se-sig-paraf.only-paraf {
-      left: 42px;
+      left: 36px;
       bottom: 14px;
       max-height: 48px;
       max-width: 90px;
@@ -5822,13 +5822,10 @@
           if (pChecked && seAuth.paraf) {
             const hasTtd = Boolean(tChecked && seAuth.ttd);
             const cls = hasTtd ? 'se-sig-paraf' : 'se-sig-paraf only-paraf';
-            const parafStyle = isCentered
-              ? (hasTtd
-                  ? 'position:absolute;left:50%;bottom:4px;transform:translateX(20%);height:38px;width:auto;max-width:72px;object-fit:contain;z-index:3;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;'
-                  : 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);height:46px;width:auto;max-width:90px;object-fit:contain;z-index:3;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;')
-              : (hasTtd
-                  ? 'position:absolute;left:122px;bottom:4px;height:38px;width:auto;max-width:72px;object-fit:contain;z-index:3;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;'
-                  : 'position:absolute;left:42px;bottom:14px;height:46px;width:auto;max-width:90px;object-fit:contain;z-index:3;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;');
+            // Dekatkan paraf sampai ujungnya menempel ke stempel (kanan stempel ~64px)
+            const parafStyle = hasTtd
+              ? 'position:absolute;left:56px;bottom:6px;height:38px;width:auto;max-width:72px;object-fit:contain;z-index:3;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;'
+              : 'position:absolute;left:36px;bottom:12px;height:46px;width:auto;max-width:90px;object-fit:contain;z-index:3;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;';
             html += `<img src="${seAuth.paraf}" alt="Paraf HRD" class="${cls}" style="${parafStyle}" />`;
           }
           if (html) {
@@ -7345,7 +7342,10 @@
         var _expOv = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || (typeof getGenMeta === 'function' ? String(getGenMeta().nama || '').trim() : '');
         var _sigOwnerOv = sig ? String(sig.nama || '').trim() : '';
         var _isDirectOv = Boolean(sig && /^(layar sentuh|upload png)$/i.test(String(sig.source || '').trim()));
-        var _ownerMismatchOv = Boolean(!_isDirectOv && sig && sig.dataUrl && _expOv && (!_sigOwnerOv || (typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(_sigOwnerOv, _expOv))));
+        var _metaNamaOv = (typeof getGenMeta === 'function' ? String(getGenMeta().nama || '').trim() : '');
+        var _mfOv = (typeof window.seNamesMatchStrict_ === 'function') ? window.seNamesMatchStrict_ : null;
+        var _matchAnyOv = !_mfOv || (_sigOwnerOv && ((_expOv && _mfOv(_sigOwnerOv, _expOv)) || (_metaNamaOv && _mfOv(_sigOwnerOv, _metaNamaOv))));
+        var _ownerMismatchOv = Boolean(!_isDirectOv && sig && sig.dataUrl && (_expOv || _metaNamaOv) && !_matchAnyOv);
         if (sig && sig.dataUrl && !_ownerMismatchOv) {
           var ov = document.createElement('div');
           ov.className = 'se-emp-sig-overlay';
@@ -7548,12 +7548,22 @@
       showLinkMsg('Memeriksa tanda tangan masuk di Google Sheet…', false);
       try {
         if (typeof callSheetApi !== 'function') throw new Error('API sinkronisasi belum tersedia.');
-        var res = await callSheetApi('POST', { action: 'getempsig', nomor: m.nomor });
+        var _expLink = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || String((m && m.nama) || '').trim();
+        var res = await callSheetApi('POST', { action: 'getempsig', nomor: m.nomor, nama: _expLink });
         if (res && res.ok && res.sig && res.sig.dataUrl) {
-          setCurrentSig(res.sig);
-          showLinkMsg('Berhasil! Tanda tangan ' + (res.sig.nama || '') + ' langsung ditempel ke surat.', false);
+          var _gotLink = String(res.sig.nama || '').trim();
+          var _matchFn = (typeof window.seNamesMatchStrict_ === 'function') ? window.seNamesMatchStrict_ : null;
+          var _okOwner = !_expLink || !_matchFn || (_gotLink && (_matchFn(_gotLink, _expLink) || (m && m.nama && _matchFn(_gotLink, String(m.nama).trim()))));
+          if (!_okOwner) {
+            showLinkMsg('Tanda tangan ' + (_expLink || 'Pihak Kedua') + ' belum tersimpan / belum ada (yang tersimpan di nomor ini milik "' + (_gotLink || 'orang lain') + '"). Masukkan tanda tangan dulu lewat layar monitor atau kirim link WhatsApp.', true);
+          } else {
+            res.sig.source = res.sig.source || 'Link WA';
+            setCurrentSig(res.sig);
+            if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
+            showLinkMsg('Tanda tangan ' + (_gotLink || _expLink || 'Pihak Kedua') + ' ditemukan di Sheet & langsung ditempel ke surat!', false);
+          }
         } else {
-          showLinkMsg('Belum ada tanda tangan masuk untuk nomor ini. Jika karyawan mengirim PNG lewat WhatsApp, pakai tombol "Upload PNG".', true);
+          showLinkMsg('Tanda tangan ' + (_expLink || 'Pihak Kedua') + ' belum tersimpan / belum ada. Masukkan tanda tangan dulu (lewat layar monitor atau kirim link WhatsApp).', true);
         }
       } catch (e) {
         showLinkMsg('Endpoint otomatis "getempsig" belum aktif di Apps Script. Sementara karyawan bisa kirim file PNG via WhatsApp lalu tempel pakai tombol "Upload PNG".', true);
