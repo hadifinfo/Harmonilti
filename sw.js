@@ -1,5 +1,5 @@
-// Service Worker — Pusat Layanan Yayasan LTI (PWA Auto-Update v258)
-const CACHE_NAME = 'lti-layanan-v258';
+// Service Worker — Pusat Layanan Yayasan LTI (PWA)
+const CACHE_NAME = 'lti-layanan-v260';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -37,25 +37,7 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin APIs (Google Apps Script, OAuth, Sheets, CDNs)
   if (url.origin !== self.location.origin) return;
 
-  const isHtml = req.mode === 'navigate' || url.pathname === '/' || url.pathname.toLowerCase().endsWith('.html');
-
-  if (isHtml) {
-    // Always bypass HTTP/CDN cache for HTML so updates appear immediately
-    event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then((res) => {
-          if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
-    return;
-  }
-
-  // Network-first for static assets with cache fallback if offline
+  // Network-first so every deploy updates immediately, with cache fallback if offline
   event.respondWith(
     fetch(req)
       .then((res) => {

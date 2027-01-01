@@ -144,7 +144,8 @@
           { id: 'kegiatan', label: 'Per Kegiatan (149 Batch)', desc: 'Detail arus kas bulanan & kehadiran tiap batch', icon: 'layers' },
           { id: 'evaluasi', label: 'Tahunan & Tindak Lanjut', desc: 'Program berhasil vs menurun + 5 langkah aksi', icon: 'bar-chart-3' },
           { id: 'live_fin', label: 'Keuangan Privat & Reguler (Live)', desc: 'Himpunan invoice & evaluasi program live', icon: 'database' },
-          { id: 'keu_peserta', label: 'Keuangan per Peserta', desc: 'Rekap kas & tagihan per peserta (terpisah: Daurah, Privat, Reguler)', icon: 'user-check' }
+          { id: 'keu_peserta', label: 'Keuangan per Peserta', desc: 'Rekap kas & tagihan per peserta (terpisah: Daurah, Privat, Reguler)', icon: 'user-check' },
+          { id: 'tx_admin', label: 'Transaksi Admin', desc: 'Laporan per transaksi & rekap kas per admin dari awal sampai sekarang', icon: 'receipt' }
         ]
       },
       {
@@ -202,6 +203,16 @@
       kpSearch: '',
       kpSort: 'nom_desc',
       kpPage: 1,
+      // Transaksi Admin (laporan penuh dari awal sampai sekarang)
+      txAdminData: null,
+      txAdminLoading: false,
+      txAdminError: '',
+      txAdminSelected: 'ALL',
+      txAdminKat: 'ALL',
+      txAdminSearch: '',
+      txAdminPage: 1,
+      txAdminRoleFilter: 'ALL',
+      txAdminShowHeaders: false,
       // Catatan Peserta
       pYear: 'ALL',
       pBatch: 'ALL',
@@ -605,6 +616,470 @@
         programsArr: Array.from(e.programs).sort(),
         statusesArr: Array.from(e.statuses).sort()
       }));
+    }
+
+
+    // ── Transaksi Admin (V7: Pemisahan Peran CRM / Admin Peserta / Bendahara + Inspeksi Header) ──
+    const TX_ROLE_KEY = 'lti_admin_role_map_v1';
+    const TX_ROLE_OPTIONS = [
+      { id: 'UNMAPPED', label: 'Belum Dipetakan', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
+      { id: 'CRM', label: 'CRM', badge: 'bg-violet-50 text-violet-800 border-violet-200' },
+      { id: 'ADMIN_PESERTA', label: 'Admin Peserta', badge: 'bg-sky-50 text-sky-800 border-sky-200' },
+      { id: 'BENDAHARA', label: 'Admin Bendahara', badge: 'bg-amber-50 text-amber-800 border-amber-200' }
+    ];
+    function getTxRoleMap_() {
+      try {
+        const raw = localStorage.getItem(TX_ROLE_KEY);
+        return raw ? (JSON.parse(raw) || {}) : {};
+      } catch (e) { return {}; }
+    }
+    function setTxRoleForAdmin_(adminName, roleId) {
+      const m = getTxRoleMap_();
+      if (!roleId || roleId === 'UNMAPPED') delete m[adminName];
+      else m[adminName] = roleId;
+      try { localStorage.setItem(TX_ROLE_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+    function getTxRoleMeta_(roleId) {
+      return TX_ROLE_OPTIONS.find(x => x.id === roleId) || TX_ROLE_OPTIONS[0];
+    }
+
+    function normalizeTxAdminFallback_() {
+      const items = [];
+      const adminMap = {};
+      let daurahRows = 0, invRows = 0, totalNominal = 0;
+
+      function pushTx(o) {
+        let adm = String(o.admin || '').trim();
+        if (!adm || adm === '-' || adm === '#N/A' || adm === '#REF!') adm = 'Belum Diisi';
+        const nom = Number(o.nominal || 0) || 0;
+        const iso = String(o.iso || o.tgl || '').trim();
+        const item = Object.assign({}, o, { admin: adm, nominal: nom, iso: iso });
+        items.push(item);
+        totalNominal += nom;
+        if (!adminMap[adm]) {
+          adminMap[adm] = {
+            admin: adm, txCount: 0, totalNominal: 0,
+            daurahCount: 0, daurahNominal: 0, invCount: 0, invNominal: 0,
+            firstDate: '', lastDate: ''
+          };
+        }
+        const a = adminMap[adm];
+        a.txCount++;
+        a.totalNominal += nom;
+        if (item.kategori === 'Daurah') { a.daurahCount++; a.daurahNominal += nom; }
+        else { a.invCount++; a.invNominal += nom; }
+        if (iso && iso.length >= 10) {
+          const d10 = iso.slice(0, 10);
+          if (!a.firstDate || d10 < a.firstDate) a.firstDate = d10;
+          if (!a.lastDate || d10 > a.lastDate) a.lastDate = d10;
+        }
+      }
+
+      const dRec = (state.liveData && state.liveData.daurah && state.liveData.daurah.finance && state.liveData.daurah.finance.penerimaanRecent) || [];
+      dRec.forEach(r => {
+        daurahRows++;
+        pushTx({
+          kategori: 'Daurah',
+          tgl: r.tgl || r.tanggal || '',
+          iso: r.iso || r.tgl || '',
+          admin: r.penerima || r.admin || '',
+          nama: r.nama || '',
+          program: r.program || '',
+          nomorInv: r.nomorInv || r.inv || '',
+          metode: r.metode || '',
+          nominal: r.nominal || 0,
+          ket: r.ket || r.keterangan || '',
+          status: 'Masuk',
+          bukti: r.link || r.bukti || '',
+          extraRoles: ''
+        });
+      });
+
+      const invItems = (state.liveData && state.liveData.himpunanInv && state.liveData.himpunanInv.items) || [];
+      invItems.forEach(r => {
+        invRows++;
+        pushTx({
+          kategori: 'Privat & Reguler',
+          tgl: r.tglTrf || r.tgl || r.periode || '',
+          iso: r.iso || r.tglTrf || '',
+          admin: r.penerima || r.admin || '',
+          nama: r.tertagih || r.peserta || r.nama || '',
+          program: r.program || r.pengajar || '',
+          nomorInv: r.nomorInv || r.inv || '',
+          metode: r.metode || '',
+          nominal: r.nominal || r.bayar || 0,
+          ket: r.periode || r.ket || '',
+          status: r.status || '-',
+          bukti: r.bukti || '',
+          extraRoles: ''
+        });
+      });
+
+      items.sort((a, b) => String(b.iso || b.tgl || '').localeCompare(String(a.iso || a.tgl || '')));
+      const admins = Object.keys(adminMap).map(k => adminMap[k]);
+      admins.sort((a, b) => (b.totalNominal - a.totalNominal) || (b.txCount - a.txCount));
+      return {
+        ok: true,
+        isFallback: true,
+        totalCount: items.length,
+        totalNominal,
+        daurahRows,
+        invRows,
+        adminCount: admins.length,
+        admins,
+        items,
+        sheetHeaders: { daurah: [], inv: [] }
+      };
+    }
+
+    function loadAdminTransactions(force) {
+      if (state.txAdminLoading) return;
+      if (state.txAdminData && !state.txAdminData.isFallback && !force) return;
+      state.txAdminLoading = true;
+      state.txAdminError = '';
+      if (state.tab === 'tx_admin') render();
+
+      let baseUrl = DEFAULT_URL;
+      try { baseUrl = localStorage.getItem(URL_KEY) || DEFAULT_URL; } catch (e) {}
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const url = baseUrl + sep + 'action=admin_tx&_t=' + Date.now();
+
+      fetch(url, { method: 'GET', redirect: 'follow', cache: 'no-store' })
+        .then(res => res.json())
+        .then(json => {
+          state.txAdminLoading = false;
+          if (json && json.ok && Array.isArray(json.items)) {
+            state.txAdminData = json;
+            state.txAdminError = '';
+          } else {
+            state.txAdminError = (json && json.error) || 'Endpoint action=admin_tx belum aktif — deploy Code_LTI_Quran_V7_TransaksiAdminPeran_Full.txt.';
+          }
+          if (state.tab === 'tx_admin') render();
+        })
+        .catch(err => {
+          state.txAdminLoading = false;
+          state.txAdminError = 'Gagal memuat riwayat penuh admin (' + (err && err.message ? err.message : 'koneksi gagal') + ').';
+          if (state.tab === 'tx_admin') render();
+        });
+    }
+
+    function getTxAdminFiltered_() {
+      const ds = (state.txAdminData && !state.txAdminData.error) ? state.txAdminData : normalizeTxAdminFallback_();
+      const roleMap = getTxRoleMap_();
+      const selRole = state.txAdminRoleFilter || 'ALL';
+      const selAdm = state.txAdminSelected || 'ALL';
+      const selKat = state.txAdminKat || 'ALL';
+      const q = String(state.txAdminSearch || '').trim().toLowerCase();
+
+      const filtered = (ds.items || []).filter(it => {
+        const rId = roleMap[it.admin] || 'UNMAPPED';
+        if (selRole !== 'ALL' && rId !== selRole) return false;
+        if (selAdm !== 'ALL' && it.admin !== selAdm) return false;
+        if (selKat !== 'ALL' && it.kategori !== selKat) return false;
+        if (q) {
+          const hay = [it.admin, it.nama, it.program, it.nomorInv, it.metode, it.ket, it.tgl, it.status, it.extraRoles || ''].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      return { ds, filtered, roleMap };
+    }
+
+    window.txAdminRefresh = function() {
+      state.txAdminPage = 1;
+      loadAdminTransactions(true);
+    };
+    window.txAdminSetRoleFilter = function(el) {
+      state.txAdminRoleFilter = el && el.getAttribute ? (el.getAttribute('data-role') || 'ALL') : 'ALL';
+      state.txAdminSelected = 'ALL';
+      state.txAdminPage = 1;
+      render();
+    };
+    window.txAdminAssignRole = function(el) {
+      const adm = el && el.getAttribute ? (el.getAttribute('data-admin') || '') : '';
+      const val = el && el.value ? el.value : 'UNMAPPED';
+      if (adm) setTxRoleForAdmin_(adm, val);
+      render();
+    };
+    window.txAdminToggleHeaders = function() {
+      state.txAdminShowHeaders = !state.txAdminShowHeaders;
+      render();
+    };
+    window.txAdminSelectAdmin = function(el) {
+      const adm = el && el.getAttribute ? (el.getAttribute('data-admin') || 'ALL') : String(el || 'ALL');
+      state.txAdminSelected = (state.txAdminSelected === adm && adm !== 'ALL') ? 'ALL' : adm;
+      state.txAdminPage = 1;
+      render();
+    };
+    window.txAdminSetKat = function(el) {
+      const kat = el && el.getAttribute ? (el.getAttribute('data-kat') || 'ALL') : String(el || 'ALL');
+      state.txAdminKat = kat;
+      state.txAdminPage = 1;
+      render();
+    };
+    window.txAdminSetSearch = function(val) {
+      state.txAdminSearch = val || '';
+      state.txAdminPage = 1;
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById('txAdminSearchInput');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }, 0);
+    };
+    window.txAdminSetPage = function(p) {
+      state.txAdminPage = Math.max(1, Number(p || 1));
+      render();
+    };
+    window.txAdminExportCsv = function() {
+      const { filtered, roleMap } = getTxAdminFiltered_();
+      const headers = ['No','Tanggal','Peran Admin','Admin/Penerima','Kategori','Nama Peserta/Tertagih','Program','Nomor INV','Metode','Nominal','Status','Keterangan','Kolom Peran Tambahan','Bukti'];
+      const escCsv = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const rows = [headers.join(',')];
+      filtered.forEach((it, idx) => {
+        const rMeta = getTxRoleMeta_(roleMap[it.admin] || 'UNMAPPED');
+        rows.push([
+          idx + 1, it.tgl || '', rMeta.label, it.admin || '', it.kategori || '', it.nama || '',
+          it.program || '', it.nomorInv || '', it.metode || '', Number(it.nominal || 0),
+          it.status || '', it.ket || '', it.extraRoles || '', it.bukti || ''
+        ].map(escCsv).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const admSlug = (state.txAdminSelected || state.txAdminRoleFilter || 'Semua').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      a.download = 'Transaksi_Admin_' + admSlug + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
+    };
+
+    function renderTxAdmin() {
+      if (!state.txAdminData && !state.txAdminLoading && !state.txAdminError) {
+        setTimeout(() => loadAdminTransactions(false), 0);
+      }
+      const { ds, filtered, roleMap } = getTxAdminFiltered_();
+      const isFallback = !!ds.isFallback;
+      const totalFilteredNom = filtered.reduce((s, x) => s + Number(x.nominal || 0), 0);
+      const pageSize = 50;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (state.txAdminPage > totalPages) state.txAdminPage = totalPages;
+      const startIdx = (state.txAdminPage - 1) * pageSize;
+      const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+      const allAdmins = ds.admins || [];
+      const activeRole = state.txAdminRoleFilter || 'ALL';
+      const activeAdm = state.txAdminSelected || 'ALL';
+      const activeKat = state.txAdminKat || 'ALL';
+
+      // Hitung ringkasan per peran (tanpa menebak — default Belum Dipetakan)
+      const roleStats = {
+        CRM: { admins: 0, tx: 0, nom: 0 },
+        ADMIN_PESERTA: { admins: 0, tx: 0, nom: 0 },
+        BENDAHARA: { admins: 0, tx: 0, nom: 0 },
+        UNMAPPED: { admins: 0, tx: 0, nom: 0 }
+      };
+      allAdmins.forEach(a => {
+        const rId = roleMap[a.admin] || 'UNMAPPED';
+        roleStats[rId].admins++;
+        roleStats[rId].tx += Number(a.txCount || 0);
+        roleStats[rId].nom += Number(a.totalNominal || 0);
+      });
+
+      const visibleAdmins = allAdmins.filter(a => {
+        if (activeRole === 'ALL') return true;
+        return (roleMap[a.admin] || 'UNMAPPED') === activeRole;
+      });
+
+      const roleFilterBtns = [
+        { id: 'ALL', label: 'Semua Peran', count: allAdmins.length },
+        { id: 'CRM', label: 'CRM', count: roleStats.CRM.admins },
+        { id: 'ADMIN_PESERTA', label: 'Admin Peserta', count: roleStats.ADMIN_PESERTA.admins },
+        { id: 'BENDAHARA', label: 'Admin Bendahara', count: roleStats.BENDAHARA.admins },
+        { id: 'UNMAPPED', label: 'Belum Dipetakan', count: roleStats.UNMAPPED.admins }
+      ].map(b => {
+        const act = activeRole === b.id;
+        return `<button type="button" data-role="${esc(b.id)}" onclick="window.txAdminSetRoleFilter(this)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${act ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}">${esc(b.label)} <span class="${act ? 'text-emerald-100' : 'text-slate-400'}">(${fmtNum(b.count)})</span></button>`;
+      }).join('');
+
+      const katButtons = [
+        ['ALL', 'Semua Sumber'],
+        ['Daurah', 'Daurah'],
+        ['Privat & Reguler', 'Privat & Reguler']
+      ].map(([val, lbl]) => {
+        const active = activeKat === val;
+        return `<button type="button" data-kat="${esc(val)}" onclick="window.txAdminSetKat(this)" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition ${active ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}">${esc(lbl)}</button>`;
+      }).join('');
+
+      const adminCards = visibleAdmins.map(a => {
+        const isSel = activeAdm === a.admin;
+        const rId = roleMap[a.admin] || 'UNMAPPED';
+        const rMeta = getTxRoleMeta_(rId);
+        const pct = ds.totalNominal > 0 ? Math.round((a.totalNominal / ds.totalNominal) * 100) : 0;
+        const rangeTxt = (a.firstDate || a.lastDate) ? `${esc(a.firstDate || '-')} s.d. ${esc(a.lastDate || '-')}` : 'Tanggal belum lengkap';
+        const optsHtml = TX_ROLE_OPTIONS.map(o => `<option value="${esc(o.id)}" ${o.id === rId ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+        return `<div class="p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2 ${isSel ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-200' : 'bg-white border-slate-200 hover:border-emerald-300'}">
+          <button type="button" data-admin="${esc(a.admin)}" onclick="window.txAdminSelectAdmin(this)" class="text-left w-full">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-extrabold text-sm text-slate-900 truncate" title="${esc(a.admin)}">${esc(a.admin)}</div>
+              <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${isSel ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}">${fmtNum(a.txCount)} trx</span>
+            </div>
+            <div class="mt-1.5 text-base font-black text-emerald-700">${fmtRp(a.totalNominal)}</div>
+            <div class="mt-1 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-emerald-600 h-1.5 rounded-full" style="width:${Math.max(2, Math.min(100, pct))}%"></div>
+            </div>
+            <div class="mt-2 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-slate-600">
+              <span>Daurah: <strong>${fmtNum(a.daurahCount)}</strong></span>
+              <span>INV: <strong>${fmtNum(a.invCount)}</strong></span>
+              <span>${pct}%</span>
+            </div>
+            <div class="mt-1 text-[10px] text-slate-400 truncate">${rangeTxt}</div>
+          </button>
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${rMeta.badge}">Peran</span>
+            <select data-admin="${esc(a.admin)}" onchange="window.txAdminAssignRole(this)" class="text-[11px] font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-700 focus:outline-none focus:border-emerald-500">
+              ${optsHtml}
+            </select>
+          </div>
+        </div>`;
+      }).join('');
+
+      const rowsHtml = pageRows.length ? pageRows.map((it, i) => {
+        const no = startIdx + i + 1;
+        const rMeta = getTxRoleMeta_(roleMap[it.admin] || 'UNMAPPED');
+        const katBadge = it.kategori === 'Daurah'
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : 'bg-sky-50 text-sky-800 border-sky-200';
+        const buktiHtml = (it.bukti && /^https?:\/\//i.test(it.bukti))
+          ? `<a href="${esc(it.bukti)}" target="_blank" rel="noopener" class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100">Lihat</a>`
+          : `<span class="text-slate-300">-</span>`;
+        return `<tr class="border-t border-slate-100 hover:bg-slate-50/80">
+          <td class="px-3 py-2 text-[11px] text-slate-400 tabular-nums">${no}</td>
+          <td class="px-3 py-2 text-[11px] text-slate-700 whitespace-nowrap">${esc(it.tgl || '-')}</td>
+          <td class="px-3 py-2 text-[10px] whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border font-bold ${rMeta.badge}">${esc(rMeta.label)}</span></td>
+          <td class="px-3 py-2 text-[11px] font-bold text-slate-900 whitespace-nowrap">${esc(it.admin)}${it.extraRoles ? `<div class="text-[9px] font-normal text-slate-400">${esc(it.extraRoles)}</div>` : ''}</td>
+          <td class="px-3 py-2 text-[10px] whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border font-bold ${katBadge}">${esc(it.kategori)}</span></td>
+          <td class="px-3 py-2 text-[11px] text-slate-800 min-w-[140px]">${esc(it.nama || '-')}</td>
+          <td class="px-3 py-2 text-[11px] text-slate-600 min-w-[130px]">${esc(it.program || '-')}</td>
+          <td class="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap font-mono">${esc(it.nomorInv || '-')}</td>
+          <td class="px-3 py-2 text-[11px] text-slate-600 whitespace-nowrap">${esc(it.metode || '-')}</td>
+          <td class="px-3 py-2 text-[11px] font-extrabold text-emerald-700 text-right whitespace-nowrap tabular-nums">${fmtRp(it.nominal)}</td>
+          <td class="px-3 py-2 text-[10px] text-slate-600 whitespace-nowrap">${esc(it.status || '-')}</td>
+          <td class="px-3 py-2 text-[11px] text-center whitespace-nowrap">${buktiHtml}</td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="12" class="px-4 py-8 text-center text-xs text-slate-400">Tidak ada transaksi yang cocok dengan filter saat ini.</td></tr>`;
+
+      const hdrObj = ds.sheetHeaders || { daurah: [], inv: [] };
+      const headersPanel = state.txAdminShowHeaders ? `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2.5">
+        <div class="font-extrabold text-slate-800">Judul Kolom Asli di Google Sheet (Baris 1)</div>
+        <div>
+          <div class="font-bold text-slate-600 mb-1">Copy of Penerimaan (Daurah):</div>
+          <div class="flex flex-wrap gap-1.5">${(hdrObj.daurah && hdrObj.daurah.length) ? hdrObj.daurah.map(h => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px]"><strong>${esc(h.col)}:</strong> ${esc(h.title || '(kosong)')}</span>`).join('') : '<span class="text-slate-400">Belum tersedia (deploy backend V7 dulu).</span>'}</div>
+        </div>
+        <div>
+          <div class="font-bold text-slate-600 mb-1">Himpunan INV (Privat &amp; Reguler):</div>
+          <div class="flex flex-wrap gap-1.5">${(hdrObj.inv && hdrObj.inv.length) ? hdrObj.inv.map(h => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px]"><strong>${esc(h.col)}:</strong> ${esc(h.title || '(kosong)')}</span>`).join('') : '<span class="text-slate-400">Belum tersedia (deploy backend V7 dulu).</span>'}</div>
+        </div>
+      </div>` : '';
+
+      const statusBanner = state.txAdminLoading
+        ? `<div class="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-800 font-semibold">⏳ Memuat seluruh riwayat transaksi admin dari awal sampai sekarang (Daurah &amp; Himpunan INV)...</div>`
+        : (isFallback
+          ? `<div class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+              <strong>Mode Sementara (Data Cache Terbaru):</strong> ${esc(state.txAdminError || 'Menunggu endpoint penuh ?action=admin_tx aktif.')}
+              <span class="opacity-80">Deploy <code>Code_LTI_Quran_V7_TransaksiAdminPeran_Full.txt</code> di Apps Script Bank Data agar <strong>seluruh transaksi &amp; judul kolom asli</strong> terbaca lengkap.</span>
+            </div>`
+          : `<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-[11px] text-emerald-800">
+              <strong>Aman Tanpa Tebak-Tebakan (V7):</strong> Semua baris tetap utuh (${fmtNum(ds.daurahRows || 0)} Daurah + ${fmtNum(ds.invRows || 0)} INV). Pilih peran pada kartu masing-masing admin (<strong>CRM</strong> / <strong>Admin Peserta</strong> / <strong>Admin Bendahara</strong>) — tersimpan otomatis di perangkat ini.
+            </div>`);
+
+      return `<div class="space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 class="text-lg sm:text-xl font-black text-slate-900">Transaksi Admin — Pemisahan Peran</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Kelompokkan nama dari data mentah ke <strong>CRM</strong>, <strong>Admin Peserta</strong>, atau <strong>Admin Bendahara</strong> untuk laporan rapi tanpa hitung ganda.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.txAdminToggleHeaders()" class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">${state.txAdminShowHeaders ? 'Tutup Kolom Asli' : 'Lihat Kolom Asli Sheet'}</button>
+            <button type="button" onclick="window.txAdminRefresh()" class="px-3 py-2 rounded-xl text-xs font-bold border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">${state.txAdminLoading ? 'Memuat...' : 'Muat Ulang Penuh'}</button>
+            <button type="button" onclick="window.txAdminExportCsv()" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 transition">Unduh CSV (${fmtNum(filtered.length)})</button>
+          </div>
+        </div>
+
+        ${statusBanner}
+        ${headersPanel}
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="p-3.5 rounded-2xl bg-violet-50 border border-violet-200">
+            <div class="text-[11px] font-bold text-violet-800">CRM (${fmtNum(roleStats.CRM.admins)} admin)</div>
+            <div class="mt-1 text-lg sm:text-xl font-black text-violet-900">${fmtRp(roleStats.CRM.nom)}</div>
+            <div class="text-[10px] text-violet-700">${fmtNum(roleStats.CRM.tx)} transaksi</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+            <div class="text-[11px] font-bold text-sky-800">Admin Peserta (${fmtNum(roleStats.ADMIN_PESERTA.admins)} admin)</div>
+            <div class="mt-1 text-lg sm:text-xl font-black text-sky-900">${fmtRp(roleStats.ADMIN_PESERTA.nom)}</div>
+            <div class="text-[10px] text-sky-700">${fmtNum(roleStats.ADMIN_PESERTA.tx)} transaksi</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="text-[11px] font-bold text-amber-800">Admin Bendahara (${fmtNum(roleStats.BENDAHARA.admins)} admin)</div>
+            <div class="mt-1 text-lg sm:text-xl font-black text-amber-900">${fmtRp(roleStats.BENDAHARA.nom)}</div>
+            <div class="text-[10px] text-amber-700">${fmtNum(roleStats.BENDAHARA.tx)} transaksi</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-white border border-slate-200">
+            <div class="text-[11px] font-bold text-slate-600">Belum Dipetakan (${fmtNum(roleStats.UNMAPPED.admins)} admin)</div>
+            <div class="mt-1 text-lg sm:text-xl font-black text-slate-900">${fmtRp(roleStats.UNMAPPED.nom)}</div>
+            <div class="text-[10px] text-slate-500">${fmtNum(roleStats.UNMAPPED.tx)} trx • Total: ${fmtRp(ds.totalNominal || 0)}</div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">${roleFilterBtns}</div>
+            ${activeAdm !== 'ALL' ? `<button type="button" data-admin="ALL" onclick="window.txAdminSelectAdmin(this)" class="text-xs font-bold text-emerald-700 hover:underline">Reset Pilihan Admin</button>` : `<span class="text-[11px] text-slate-400">Filter aktif: <strong>${fmtRp(totalFilteredNom)}</strong> (${fmtNum(filtered.length)} trx)</span>`}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            ${adminCards || '<div class="text-xs text-slate-400">Tidak ada admin pada filter peran ini.</div>'}
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">${katButtons}</div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input id="txAdminSearchInput" type="search" value="${esc(state.txAdminSearch || '')}" oninput="window.txAdminSetSearch(this.value)" placeholder="Cari nama, program, INV, metode..." class="w-full sm:w-64 px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500" />
+            </div>
+          </div>
+          <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
+            <span>Menampilkan <strong>${filtered.length ? (startIdx + 1) : 0}–${Math.min(startIdx + pageSize, filtered.length)}</strong> dari <strong>${fmtNum(filtered.length)}</strong> transaksi</span>
+            <span>Halaman ${state.txAdminPage} / ${totalPages}</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                <tr>
+                  <th class="px-3 py-2">#</th>
+                  <th class="px-3 py-2">Tanggal</th>
+                  <th class="px-3 py-2">Peran</th>
+                  <th class="px-3 py-2">Admin</th>
+                  <th class="px-3 py-2">Sumber</th>
+                  <th class="px-3 py-2">Nama</th>
+                  <th class="px-3 py-2">Program</th>
+                  <th class="px-3 py-2">Nomor INV</th>
+                  <th class="px-3 py-2">Metode</th>
+                  <th class="px-3 py-2 text-right">Nominal</th>
+                  <th class="px-3 py-2">Status</th>
+                  <th class="px-3 py-2 text-center">Bukti</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="p-3 border-t border-slate-100 flex items-center justify-between">
+            <button type="button" ${state.txAdminPage <= 1 ? 'disabled' : ''} onclick="window.txAdminSetPage(${state.txAdminPage - 1})" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 disabled:opacity-40 hover:bg-slate-50">← Sebelumnya</button>
+            <span class="text-[11px] text-slate-500">Hal. ${state.txAdminPage} dari ${totalPages}</span>
+            <button type="button" ${state.txAdminPage >= totalPages ? 'disabled' : ''} onclick="window.txAdminSetPage(${state.txAdminPage + 1})" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 disabled:opacity-40 hover:bg-slate-50">Berikutnya →</button>
+          </div>
+        </div>
+      </div>`;
     }
 
     function renderKeuPeserta() {
@@ -1644,6 +2119,7 @@
       else if (state.tab === 'evaluasi') root.innerHTML = renderEvaluasi();
       else if (state.tab === 'live_fin') root.innerHTML = renderLiveFin();
       else if (state.tab === 'keu_peserta') root.innerHTML = renderKeuPeserta();
+      else if (state.tab === 'tx_admin') root.innerHTML = renderTxAdmin();
       else if (state.tab === 'tim_staf_kontak') root.innerHTML = renderStafKontak();
       else if (state.tab.startsWith('keg_')) root.innerHTML = renderKegiatanRiwayat();
       else if (state.tab.startsWith('tim_')) root.innerHTML = renderTimPanitia();
