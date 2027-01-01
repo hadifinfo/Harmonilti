@@ -5962,10 +5962,21 @@
       window.getSeSigAssetFallbacks_ = function () {
         let cached = {};
         try { cached = JSON.parse(localStorage.getItem(SE_AUTO_CACHE_KEY) || '{}') || {}; } catch (e) {}
+        function pickBest(list) {
+          for (const v of list) {
+            const s = String(v || '').trim();
+            if (s.startsWith('data:image/')) return s;
+          }
+          for (const v of list) {
+            const s = String(v || '').trim();
+            if (s) return s;
+          }
+          return '';
+        }
         return {
-          stamp: (typeof seAuth !== 'undefined' && seAuth.stamp) || seAuthAuto.stamp || seAuthManual.stamp || cached.stamp || '',
-          ttd: (typeof seAuth !== 'undefined' && seAuth.ttd) || seAuthAuto.ttd || seAuthManual.ttd || cached.ttd || '',
-          paraf: (typeof seAuth !== 'undefined' && seAuth.paraf) || seAuthAuto.paraf || seAuthManual.paraf || cached.paraf || ''
+          stamp: pickBest([seAuthAuto.stamp, cached.stamp, (typeof seAuth !== 'undefined' ? seAuth.stamp : ''), seAuthManual.stamp]),
+          ttd: pickBest([seAuthAuto.ttd, cached.ttd, (typeof seAuth !== 'undefined' ? seAuth.ttd : ''), seAuthManual.ttd]),
+          paraf: pickBest([seAuthAuto.paraf, cached.paraf, (typeof seAuth !== 'undefined' ? seAuth.paraf : ''), seAuthManual.paraf])
         };
       };
 
@@ -5987,7 +5998,16 @@
             });
             if (dUrl) img.setAttribute('src', String(dUrl));
           } catch (e) {
-            // Biarkan src asli jika server tidak mengizinkan CORS fetch
+            // Drive link lintas-domain diblokir CORS di html2canvas -> fallback ke aset data:image/ otomatis jika tersedia
+            const fb = (typeof window.getSeSigAssetFallbacks_ === 'function') ? window.getSeSigAssetFallbacks_() : {};
+            const cls = String(img.getAttribute('class') || '');
+            const alt = String(img.getAttribute('alt') || '');
+            const repl = (/se-sig-stamp/i.test(cls) || /stempel/i.test(alt)) ? fb.stamp
+              : ((/se-sig-ttd/i.test(cls) || /tanda tangan resmi|ttd pimpinan/i.test(alt)) ? fb.ttd
+              : ((/se-sig-paraf/i.test(cls) || /paraf/i.test(alt)) ? fb.paraf : ''));
+            if (repl && String(repl).startsWith('data:image/')) {
+              img.setAttribute('src', String(repl));
+            }
           }
         }
       };
@@ -8483,7 +8503,31 @@
       if (typeof window.ensureSeQrDataUrlInClone_ === 'function') {
         await window.ensureSeQrDataUrlInClone_(target);
       }
-      await new Promise(function(r) { setTimeout(r, 250); });
+      // Tunggu seluruh gambar di target selesai dimuat agar tidak terlewat oleh html2canvas
+      var _allImgs = Array.from(target.querySelectorAll('img'));
+      await Promise.all(_allImgs.map(function(im) {
+        if (im.complete && im.naturalWidth > 0) return Promise.resolve();
+        return new Promise(function(resolve) {
+          var done = false;
+          var fin = function() { if (!done) { done = true; resolve(); } };
+          im.addEventListener('load', fin, { once: true });
+          im.addEventListener('error', fin, { once: true });
+          setTimeout(fin, 1500);
+        });
+      }));
+      // Diagnostik ringkas status gambar yang ikut dirender ke PDF otomatis
+      var _diag = { ttd1: 'kosong', stamp: 'kosong', qr: 'kosong', ttd2: 'kosong' };
+      target.querySelectorAll('img').forEach(function(im) {
+        var c = String(im.getAttribute('class') || ''), a = String(im.getAttribute('alt') || ''), s = String(im.getAttribute('src') || '').trim();
+        var tag = s.startsWith('data:image/') ? 'OK(data)' : (s ? 'URL(CORS)' : 'KOSONG');
+        if (/se-sig-ttd|se-sig-paraf/i.test(c) || /tanda tangan resmi|ttd pimpinan|paraf/i.test(a)) _diag.ttd1 = tag;
+        if (/se-sig-stamp/i.test(c) || /stempel/i.test(a)) _diag.stamp = tag;
+        if (im.hasAttribute('data-se-qr-code') || /qr/i.test(a)) _diag.qr = tag;
+        if (/se-emp-sig-img/i.test(c) || /tanda tangan karyawan|tanda tangan pihak/i.test(a)) _diag.ttd2 = tag;
+      });
+      var _diagText = 'TTD1:' + _diag.ttd1 + ' • Stempel:' + _diag.stamp + ' • QR:' + _diag.qr + ' • TTD2:' + _diag.ttd2;
+      setSePdfStatusBadge_('loading', 'Menyimpan PDF ke Google Drive...', 'Surat ' + nomorStr + ' sedang diproses. [' + _diagText + ']', '');
+      await new Promise(function(r) { setTimeout(r, 150); });
       var dataUri = '';
       if (hasHtml2Pdf) {
         var worker = window.html2pdf().set({
