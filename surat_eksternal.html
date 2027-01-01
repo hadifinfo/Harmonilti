@@ -1262,6 +1262,11 @@
                 </span>
                 <span id="badgeDraftGenCount" class="px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold">0</span>
               </button>
+              <div class="border-t border-slate-100 my-1"></div>
+              <button id="btnOpenMirrorGDoc" type="button" class="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2.5 transition" title="Tarik isi surat dari Google Docs (format PDF, kop, dan TTD tetap ikut web)">
+                <i data-lucide="file-symlink" class="w-4 h-4 text-emerald-600"></i>
+                <span>Mirror Google Docs</span>
+              </button>
             </div>
           </div>
           <div id="printMenuWrap" class="hidden relative">
@@ -11685,6 +11690,246 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
+})();
+</script>
+
+
+<!-- Modal Mirror Google Docs (opsi tarik isi dari Google Docs) -->
+<div id="mirrorGDocModal" class="fixed inset-0 z-[9995] hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+  <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+    <div class="px-5 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="file-symlink" class="w-4 h-4"></i>
+        <h3 class="text-sm font-bold">Mirror Isi dari Google Docs</h3>
+      </div>
+      <button id="btnCloseMirrorGDoc" type="button" class="p-1 rounded-lg hover:bg-white/15 transition" title="Tutup">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div class="p-5 space-y-3.5 text-xs text-slate-700">
+      <p class="leading-relaxed text-slate-600">
+        Tempel link <strong>Google Docs</strong> yang berisi teks suratnya saja. <strong>Kop surat atas/bawah, font Lexend, ukuran PDF A4, stempel/TTD, dan QR verifikasi</strong> tetap mengikuti format web.
+      </p>
+      <div>
+        <label for="mirrorGDocUrl" class="block font-semibold text-slate-700 mb-1">Link atau ID Google Docs</label>
+        <input id="mirrorGDocUrl" type="url" placeholder="https://docs.google.com/document/d/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500" />
+      </div>
+      <label class="flex items-start gap-2 cursor-pointer select-none bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <input id="mirrorGDocApplyTags" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+        <span class="text-[11px] text-slate-600 leading-snug">
+          Ganti penanda otomatis jika ada di dokumen:
+          <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">{{NAMA}}</code>
+          <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">{{NOMOR}}</code>
+          <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">{{TANGGAL}}</code>
+          <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">{{NIK}}</code>
+          <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">{{ALAMAT}}</code>
+        </span>
+      </label>
+      <div id="mirrorGDocStatus" class="text-[11px] text-slate-500 min-h-[18px]"></div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnCancelMirrorGDoc" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50 transition">Batal</button>
+        <button id="btnPullMirrorGDoc" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Tarik &amp; Terapkan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var LAST_URL_KEY = 'lti_se_last_gdoc_url_v1';
+
+  function setStatus(msg, cls) {
+    var el = document.getElementById('mirrorGDocStatus');
+    if (el) {
+      el.textContent = msg || '';
+      el.className = 'text-[11px] min-h-[18px] ' + (cls || 'text-slate-500');
+    }
+  }
+
+  function openModal() {
+    var modal = document.getElementById('mirrorGDocModal');
+    if (!modal) return;
+    var inp = document.getElementById('mirrorGDocUrl');
+    if (inp && !inp.value) {
+      try { inp.value = localStorage.getItem(LAST_URL_KEY) || ''; } catch (_e) {}
+    }
+    setStatus('Pastikan dokumen bisa diakses oleh akun Google pemilik Apps Script Indeks Surat.', 'text-slate-500');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    var dd = document.getElementById('genSettingsDropdown');
+    if (dd) dd.classList.add('hidden');
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    if (inp) setTimeout(function() { inp.focus(); inp.select(); }, 60);
+  }
+
+  function closeModal() {
+    var modal = document.getElementById('mirrorGDocModal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  function cleanGDocHtml_(rawHtml) {
+    var tmp = document.createElement('div');
+    tmp.innerHTML = String(rawHtml || '');
+
+    tmp.querySelectorAll('script, style, meta, link, title').forEach(function(n) { n.remove(); });
+
+    tmp.querySelectorAll('*').forEach(function(el) {
+      var tag = el.tagName.toLowerCase();
+      el.removeAttribute('id');
+      el.removeAttribute('class');
+
+      var st = el.style;
+      var keepAlign = (st && (st.textAlign === 'center' || st.textAlign === 'right' || st.textAlign === 'justify')) ? st.textAlign : '';
+      var isBold = st && (st.fontWeight === 'bold' || st.fontWeight === '700' || st.fontWeight === '600' || Number(st.fontWeight) >= 600);
+      var isItalic = st && st.fontStyle === 'italic';
+      var isUnderline = st && /underline/i.test(st.textDecoration || '');
+      var keepCol = el.getAttribute('colspan');
+      var keepRow = el.getAttribute('rowspan');
+
+      el.removeAttribute('style');
+      el.removeAttribute('width');
+      el.removeAttribute('height');
+
+      if (tag === 'span') {
+        if (isBold) el.style.fontWeight = '700';
+        if (isItalic) el.style.fontStyle = 'italic';
+        if (isUnderline) el.style.textDecoration = 'underline';
+      } else if (tag === 'p' || tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4' || tag === 'div' || tag === 'td' || tag === 'th') {
+        if (keepAlign) el.style.textAlign = keepAlign;
+      }
+
+      if (tag === 'table') {
+        el.style.width = '100%';
+        el.style.borderCollapse = 'collapse';
+        el.style.margin = '10px 0';
+        el.style.fontSize = '12.5px';
+      } else if (tag === 'td' || tag === 'th') {
+        el.style.border = '1px solid #cbd5e1';
+        el.style.padding = '5px 8px';
+        el.style.verticalAlign = 'top';
+        if (keepCol) el.setAttribute('colspan', keepCol);
+        if (keepRow) el.setAttribute('rowspan', keepRow);
+      } else if (tag === 'p') {
+        el.style.margin = '0 0 8px 0';
+      } else if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
+        el.style.margin = '10px 0 6px 0';
+        el.style.fontWeight = '700';
+      }
+    });
+
+    var prevEmpty = false;
+    tmp.querySelectorAll('p').forEach(function(p) {
+      var hasImg = p.querySelector('img, table');
+      var isEmpty = !hasImg && !String(p.textContent || '').replace(/\u00a0/g, '').trim();
+      if (isEmpty && prevEmpty) {
+        p.remove();
+      } else {
+        prevEmpty = isEmpty;
+      }
+    });
+
+    return tmp.innerHTML.trim();
+  }
+
+  function applyPlaceholders_(htmlStr) {
+    var tujuan = ((document.getElementById('genTujuan') || {}).value || '').trim();
+    var perihal = ((document.getElementById('genPerihal') || {}).value || '').trim();
+    var signer = ((document.getElementById('genSigner') || {}).value || '').trim() || 'Rohidul Afkar';
+    var signerRole = ((document.getElementById('genSignerRole') || {}).value || '').trim() || 'Manajer Pengembangan SDM Yayasan Tarbiyyah Islamiyyah';
+    var tanggal = ((document.getElementById('genTanggal') || {}).value || '').trim();
+    var dt = (typeof formatHariTanggal === 'function') ? formatHariTanggal(tanggal) : { hari: '', full: '' };
+    var typeKey = (document.getElementById('genJenis') || {}).value || 'PER_PERMOHONAN';
+    var ref = (typeof REF_TYPES !== 'undefined' && REF_TYPES.find(function(t) { return t.key === typeKey; })) || { kode: 'PER', divisi: 'YYS' };
+    var divisi = (document.getElementById('genDivisi') || {}).value || ref.divisi || 'YYS';
+    var ry = (typeof getRomanAndYear === 'function') ? getRomanAndYear(tanggal) : { bulan: '', tahun: '' };
+    var _lockedNo = String(window.__seFullEditLockedNomor || '').trim();
+    var nextNo = _lockedNo ? (_lockedNo.split('/')[0] || '') : ((typeof getEffectiveNextNoUrut_ === 'function') ? getEffectiveNextNoUrut_() : '001');
+    var nomor = _lockedNo || (nextNo + '/' + ref.kode + '-' + divisi + '.LTI/' + ry.bulan + '/' + ry.tahun);
+    var nik = (typeof window.lookupEmpNik_ === 'function' && tujuan) ? window.lookupEmpNik_(tujuan) : '';
+    var alamat = (typeof window.lookupEmpAlamat_ === 'function' && tujuan) ? window.lookupEmpAlamat_(tujuan) : '';
+
+    var esc = (typeof escapeHtml === 'function') ? escapeHtml : function(v) { return String(v || ''); };
+    var pairs = [
+      [/\{\{\s*NAMA\s*\}\}/gi, '<span data-slot="tujuan">' + esc(tujuan || '[Nama Penerima]') + '</span>'],
+      [/\{\{\s*NOMOR\s*\}\}/gi, '<span data-slot="nomor">' + esc(nomor) + '</span>'],
+      [/\{\{\s*TANGGAL\s*\}\}/gi, '<span data-slot="dtFull">' + esc(dt.full || '') + '</span>'],
+      [/\{\{\s*HARI\s*\}\}/gi, '<span data-slot="dtHari">' + esc(dt.hari || '') + '</span>'],
+      [/\{\{\s*PERIHAL\s*\}\}/gi, '<span data-slot="perihal">' + esc(perihal) + '</span>'],
+      [/\{\{\s*PENANDATANGAN\s*\}\}/gi, '<span data-slot="signer">' + esc(signer) + '</span>'],
+      [/\{\{\s*JABATAN\s*\}\}/gi, '<span data-slot="signerRole">' + esc(signerRole) + '</span>'],
+      [/\{\{\s*NIK\s*\}\}/gi, '<span data-kpk-field="nik">' + esc(nik || 'Isi NIK / No. KTP') + '</span>'],
+      [/\{\{\s*ALAMAT\s*\}\}/gi, '<span data-kpk-field="alamat">' + esc(alamat || 'Isi alamat lengkap') + '</span>']
+    ];
+    var out = String(htmlStr || '');
+    pairs.forEach(function(pair) { out = out.replace(pair[0], pair[1]); });
+    return out;
+  }
+
+  function pullFromGDoc() {
+    var inp = document.getElementById('mirrorGDocUrl');
+    var url = inp ? String(inp.value || '').trim() : '';
+    if (!url) {
+      setStatus('Tempel link Google Docs terlebih dahulu.', 'text-rose-600 font-semibold');
+      if (inp) inp.focus();
+      return;
+    }
+    if (typeof callSheetApi !== 'function') {
+      setStatus('Koneksi API Indeks Surat tidak ditemukan.', 'text-rose-600 font-semibold');
+      return;
+    }
+    var btn = document.getElementById('btnPullMirrorGDoc');
+    if (btn) btn.disabled = true;
+    setStatus('Sedang menarik isi dari Google Docs...', 'text-emerald-700 font-semibold');
+
+    callSheetApi('GET', { action: 'fetchgdochtml', docUrl: url }).then(function(res) {
+      if (!res || !res.ok || !res.html) {
+        setStatus((res && res.error) ? res.error : 'Gagal menarik isi Google Docs. Pastikan backend v221 sudah di-deploy.', 'text-rose-600 font-semibold');
+        return;
+      }
+      var clean = cleanGDocHtml_(res.html);
+      var applyTags = (document.getElementById('mirrorGDocApplyTags') || {}).checked;
+      if (applyTags) clean = applyPlaceholders_(clean);
+
+      var prev = document.getElementById('previewContent');
+      if (!prev) {
+        setStatus('Area preview surat tidak ditemukan.', 'text-rose-600 font-semibold');
+        return;
+      }
+      prev.innerHTML = clean;
+      window.__seInlineTextEdited = true;
+      window.__seWarnedSidebarKeepText = true;
+      window.__seLastSyncedTujuan = ((document.getElementById('genTujuan') || {}).value || '').trim();
+      try { localStorage.setItem(LAST_URL_KEY, url); } catch (_e) {}
+
+      if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
+      if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
+      if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
+
+      closeModal();
+      if (typeof showToast === 'function') {
+        showToast('Isi surat berhasil dimirror dari "' + (res.title || 'Google Docs') + '"!');
+      }
+    }).catch(function(err) {
+      setStatus('Gagal terhubung: ' + String(err && err.message ? err.message : err), 'text-rose-600 font-semibold');
+    }).finally(function() {
+      if (btn) btn.disabled = false;
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('btnOpenMirrorGDoc')?.addEventListener('click', openModal);
+    document.getElementById('btnCloseMirrorGDoc')?.addEventListener('click', closeModal);
+    document.getElementById('btnCancelMirrorGDoc')?.addEventListener('click', closeModal);
+    document.getElementById('btnPullMirrorGDoc')?.addEventListener('click', pullFromGDoc);
+    document.getElementById('mirrorGDocModal')?.addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+  });
 })();
 </script>
 
