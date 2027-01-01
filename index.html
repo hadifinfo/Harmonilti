@@ -2946,7 +2946,14 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  if (tab === 'riwayat_admin') return hasFullAdminAccess();
  if (tab === 'ruang_online') return Boolean(state.currentUser);
  if (tab === 'chat') return Boolean(state.currentUser);
- if (!state.currentUser || !Array.isArray(state.currentUser.allowedTabs)) return true;
+ if (!state.currentUser) return true;
+ if (typeof isKadivAccessUser === 'function' && isKadivAccessUser(state.currentUser) && typeof KADIV_ALLOWED_TABS !== 'undefined') {
+  return KADIV_ALLOWED_TABS.includes(tab);
+ }
+ if (typeof isAksesKhususRoleOnly_ === 'function' && isAksesKhususRoleOnly_(state.currentUser) && typeof AKSES_KHUSUS_ALLOWED_TABS !== 'undefined') {
+  return AKSES_KHUSUS_ALLOWED_TABS.includes(tab);
+ }
+ if (!Array.isArray(state.currentUser.allowedTabs)) return true;
  return state.currentUser.allowedTabs.includes(tab);
  }
 
@@ -5596,8 +5603,9 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
    }
    const kpiTheme = mapHostThemeToKpiTheme();
    html = html.replace('<html lang="id" data-theme="lti">', `<html lang="id" data-theme="${kpiTheme}">`);
-   const isKadivModeForKpi = typeof isKadivAccessUser === 'function' && isKadivAccessUser(state.currentUser);
-   const isStaffModeForKpi = isStaffAccessUser(state.currentUser) && !isKadivModeForKpi;
+   const _isKadivFullKpi = typeof isKadivAccessUser === 'function' && isKadivAccessUser(state.currentUser);
+   const isKadivModeForKpi = false; // v269: Kadiv diberi akses penuh KPI (edit master, lihat & validasi semua pegawai)
+   const isStaffModeForKpi = isStaffAccessUser(state.currentUser) && !_isKadivFullKpi;
    const hostUserPayload = state.currentUser ? {
     name: state.currentUser.name || '',
     role: state.currentUser.role || '',
@@ -9612,7 +9620,7 @@ function renderPegawai(el) {
    <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
      <div class="px-4 py-3 border-b border-slate-200 font-semibold text-sm flex items-center justify-between gap-2">
        <span>Daftar Hari Libur &amp; Cuti Bersama (${filtered.length})</span>
-       <span class="text-[11px] font-normal text-slate-500">Klik "Buat Pengumuman" untuk isi form otomatis</span>
+       <span class="text-[11px] font-normal text-slate-500">${(typeof isFullAdminUser === 'function' && isFullAdminUser(state.currentUser)) ? 'Klik "Buat Pengumuman" untuk isi form otomatis' : 'Mode lihat saja — informasi hari libur resmi'}</span>
      </div>
      <div class="overflow-x-auto">
        <table class="w-full text-xs sm:text-sm text-left">
@@ -21515,6 +21523,17 @@ async function submitAdminResetPassword(e) {
   var _subTab = 'buat'; // 'buat' | 'review' | 'terbit'
   var _activePreviewItem = null;
 
+  function canManagePbl_() {
+    var u = (typeof state !== 'undefined' && state) ? state.currentUser : null;
+    if (!u) return false;
+    if (typeof hasFullAdminAccess === 'function' && hasFullAdminAccess()) return true;
+    if (typeof isMasterHrdAccount === 'function' && isMasterHrdAccount(u)) return true;
+    if (typeof isFullAdminUser === 'function' && isFullAdminUser(u)) return true;
+    var r = String(u.role || u.akses || '').trim().toLowerCase();
+    if (r === 'staf_surat' || r === 'staf surat') return true;
+    return false;
+  }
+
   var EVENT_PRESETS = {
     tarhib: {
       kategori: 'PBA',
@@ -22072,12 +22091,30 @@ async function submitAdminResetPassword(e) {
     var ready = _items.filter(function(x) { return x.status === 'Siap Terbit'; });
     var pub = _items.filter(function(x) { return x.status === 'Diterbitkan' || x.status === 'Diarsipkan'; });
 
+    var _canMgr = canManagePbl_();
+    if (!_canMgr && _subTab !== 'terbit') _subTab = 'terbit';
     var cRev = document.getElementById('pblBadgeReview');
     var cPub = document.getElementById('pblBadgeReady');
     var cAll = document.getElementById('pblArchiveCount');
     if (cRev) cRev.textContent = reviews.length;
     if (cPub) cPub.textContent = ready.length;
-    if (cAll) cAll.textContent = _items.length;
+    if (cAll) cAll.textContent = _canMgr ? _items.length : pub.length;
+    var _btnBuat = document.getElementById('pblSubBtn_buat');
+    var _btnRev = document.getElementById('pblSubBtn_review');
+    if (_btnBuat) _btnBuat.classList.toggle('hidden', !_canMgr);
+    if (_btnRev) _btnRev.classList.toggle('hidden', !_canMgr);
+    var _rWrap = document.getElementById('pblReadyList');
+    if (_rWrap && _rWrap.parentElement) _rWrap.parentElement.classList.toggle('hidden', !_canMgr);
+    ['pblPullSheetBtn', 'pblSyncHolidaysBtn'].forEach(function(bid) {
+      var bel = document.getElementById(bid);
+      if (bel) bel.classList.toggle('hidden', !_canMgr);
+    });
+    var _hdrBtns = document.querySelectorAll('#ltiPblContainer button[onclick*="__pblToggleSheetCfg_"], #ltiPblContainer a[href*="spreadsheets"], #ltiPblContainer a[href*="drive.google.com"]');
+    _hdrBtns.forEach(function(el) { el.classList.toggle('hidden', !_canMgr); });
+    var _cfgBox = document.getElementById('pblSheetCfgBox');
+    if (_cfgBox && !_canMgr) _cfgBox.classList.add('hidden');
+    var _tBtn = document.getElementById('pblSubBtn_terbit');
+    if (_tBtn && !_canMgr) _tBtn.textContent = 'Pengumuman Resmi (Mode Lihat Saja)';
 
     ['buat','review','terbit'].forEach(function(k) {
       var btn = document.getElementById('pblSubBtn_' + k);
@@ -22168,10 +22205,10 @@ async function submitAdminResetPassword(e) {
           '<td class="px-3 py-2 whitespace-nowrap">' + statusBadge_(it.status) + '<div class="text-[10px] text-slate-400 mt-0.5">' + escapeHtml(it.modeTerbit || 'Manual') + (it.waktuTerbit ? ' • ' + escapeHtml(it.waktuTerbit) : '') + '</div></td>' +
           '<td class="px-3 py-2 text-right whitespace-nowrap space-x-1">' +
             '<button type="button" onclick="window.__pblPrintById_(\'' + id + '\')" class="px-2 py-1 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold">Pratinjau / PDF</button>' +
-            '<button type="button" onclick="window.__pblTriggerUploadPdf_(\'' + id + '\')" class="px-2 py-1 rounded bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold">' + (pdf ? 'Ganti PDF' : 'Upload PDF') + '</button>' +
+            (canManagePbl_() ? '<button type="button" onclick="window.__pblTriggerUploadPdf_(\'' + id + '\')" class="px-2 py-1 rounded bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold">' + (pdf ? 'Ganti PDF' : 'Upload PDF') + '</button>' : '') +
             '<button type="button" onclick="window.__pblCopyById_(\'' + id + '\')" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">Salin WA</button>' +
-            (it.status === 'Diterbitkan' ? '<button type="button" onclick="window.__pblMoveStatus_(\'' + id + '\',\'Diarsipkan\')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold">Arsipkan</button>' : '') +
-            '<button type="button" onclick="window.__pblDeleteById_(\'' + id + '\')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">Hapus</button>' +
+            (canManagePbl_() && it.status === 'Diterbitkan' ? '<button type="button" onclick="window.__pblMoveStatus_(\'' + id + '\',\'Diarsipkan\')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold">Arsipkan</button>' : '') +
+            (canManagePbl_() ? '<button type="button" onclick="window.__pblDeleteById_(\'' + id + '\')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">Hapus</button>' : '') +
           '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400 text-xs">Belum ada pengumuman yang diterbitkan.</td></tr>';
     }
@@ -22197,9 +22234,10 @@ async function submitAdminResetPassword(e) {
     };
   }
 
-  window.__pblSwitchSubTab_ = function(tab) { _subTab = tab; renderAllViews_(); };
+  window.__pblSwitchSubTab_ = function(tab) { _subTab = canManagePbl_() ? tab : 'terbit'; renderAllViews_(); };
 
   window.__pblApplyPreset_ = function(key) {
+    if (!canManagePbl_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: aksi ini khusus Admin/Staf Surat.'); return; }
     var pr = EVENT_PRESETS[key];
     if (!pr) return;
     _subTab = 'buat';
@@ -22339,6 +22377,7 @@ async function submitAdminResetPassword(e) {
   };
 
   window.__pblToggleSheetCfg_ = function() {
+    if (!canManagePbl_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: aksi ini khusus Admin/Staf Surat.'); return; }
     var box = document.getElementById('pblSheetCfgBox');
     if (box) box.classList.toggle('hidden');
   };
@@ -22431,6 +22470,7 @@ async function submitAdminResetPassword(e) {
   };
 
   window.__pblEditToForm_ = function(id) {
+    if (!canManagePbl_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: aksi ini khusus Admin/Staf Surat.'); return; }
     var it = _items.find(function(x) { return x.id === id; });
     if (!it) return;
     _subTab = 'buat';
@@ -22782,6 +22822,7 @@ async function submitAdminResetPassword(e) {
   }
 
   window.__pblTriggerUploadPdf_ = function(id) {
+    if (!canManagePbl_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: aksi ini khusus Admin/Staf Surat.'); return; }
     _pendingUploadId = id;
     bindPdfInput_();
     var inp = document.getElementById('pblPdfFileInput');
