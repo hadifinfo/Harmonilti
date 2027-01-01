@@ -7499,7 +7499,16 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
   }
  }
 
+ function isKadivSuratViewOnly_() {
+  const u = (typeof state !== 'undefined' && state) ? state.currentUser : null;
+  if (!u) return false;
+  if (typeof isMasterHrdAccount === 'function' && isMasterHrdAccount(u)) return false;
+  if (typeof isFullAdminUser === 'function' && isFullAdminUser(u)) return false;
+  if (typeof isAksesKhususRoleOnly_ === 'function' && isAksesKhususRoleOnly_(u)) return false;
+  return (typeof isKadivAccessUser === 'function' && isKadivAccessUser(u));
+ }
  function openSuratFormModal(id) {
+  if (isKadivSuratViewOnly_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: Kepala Divisi tidak dapat mengedit atau menambah surat.'); return; }
   const modal = document.getElementById('suratFormModal');
   const titleEl = document.getElementById('suratFormModalTitle');
   const presetEl = document.getElementById('suratFieldPerihalPreset');
@@ -7698,6 +7707,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  }
 
  function deleteSuratRecord(id) {
+  if (isKadivSuratViewOnly_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: Kepala Divisi tidak dapat menghapus surat.'); return; }
   const rec = loadSuratRecords().find(r => r.id === id);
   if (!rec) return;
   showConfirmModal(
@@ -8116,7 +8126,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
     downloadSuratRecordPDF(rec.id);
    };
   }
-  document.getElementById('suratDetailEditBtn').onclick = () => {
+  const _sdeBtn = document.getElementById('suratDetailEditBtn'); if (_sdeBtn) _sdeBtn.classList.toggle('hidden', isKadivSuratViewOnly_()); if (_sdeBtn) _sdeBtn.onclick = () => {
    closeSuratDetailModal();
    openSuratFormModal(rec.id);
   };
@@ -8247,6 +8257,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  }
 
  function renderSurat(el) {
+ const _hideSuratAdd = isKadivSuratViewOnly_(); document.querySelectorAll('button[onclick="openSuratFormModal()"]').forEach(b => b.classList.toggle('hidden', _hideSuratAdd));
   if (typeof ensureLetterAssetsLoaded === 'function' && !hasAllLetterAssets() && !_letterAssetsPromise) {
    setTimeout(() => ensureLetterAssetsLoaded(), 0);
   }
@@ -8473,12 +8484,12 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
              <button type="button" onclick="openSuratDetailModal('${escapeHtml(r.id)}')" class="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50 transition" title="Lihat Detail">
               <i data-lucide="eye" class="w-4 h-4"></i>
              </button>
-             <button type="button" onclick="openSuratFormModal('${escapeHtml(r.id)}')" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition" title="Edit Surat">
+             ${isKadivSuratViewOnly_() ? '' : `<button type="button" onclick="openSuratFormModal('${escapeHtml(r.id)}')" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition" title="Edit Surat">
               <i data-lucide="pencil" class="w-4 h-4"></i>
              </button>
              <button type="button" onclick="deleteSuratRecord('${escapeHtml(r.id)}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition" title="Hapus Surat">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
-             </button>
+             </button>`}
             </div>
            </td>
           </tr>

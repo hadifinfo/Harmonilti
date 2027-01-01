@@ -3567,6 +3567,7 @@
     }
 
     function switchTab(tab) {
+      if (tab === 'generator' && typeof window.__seIsKadivViewOnly_ === 'function' && window.__seIsKadivViewOnly_()) { if (typeof showToast === 'function') showToast('Mode lihat saja: Kepala Divisi tidak dapat membuka Generator surat.'); tab = 'antrean'; }
       activeTab = tab;
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -11119,6 +11120,54 @@
     return r;
   };
 
+  window.__seIsKadivViewOnly_ = function() {
+    var r = (typeof window.__seGetCurrentUserRole_ === 'function') ? window.__seGetCurrentUserRole_() : '';
+    if (!r) {
+      try {
+        var raw = localStorage.getItem('lti_auth_user') || sessionStorage.getItem('lti_auth_user');
+        if (raw) {
+          var u = JSON.parse(raw);
+          var rawR = String((u && (u.role || u.akses)) || '').trim().toLowerCase();
+          if (rawR === 'kepala divisi' || rawR === 'kadiv' || rawR === 'kepala_divisi' || rawR === 'ka. divisi' || rawR === 'ka divisi') return true;
+        }
+      } catch (e) {}
+    }
+    return (r === 'kadiv' || r === 'kepala divisi' || r === 'kepala_divisi' || r === 'ka. divisi' || r === 'ka divisi');
+  };
+
+  window.__seApplyKadivViewOnly_ = function() {
+    var ro = window.__seIsKadivViewOnly_();
+    ['btnToggleLock', 'btnNewLetterHeader', 'btnOpenFullEditFromModal', 'btnSaveFullEdit'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', ro);
+    });
+    document.querySelectorAll('button[data-tab="generator"]').forEach(function(el) {
+      el.classList.toggle('hidden', ro);
+    });
+    if (ro) {
+      document.querySelectorAll('[data-upload-pdf], [data-draft], [data-edit], [data-delete], [data-act="edit"], [data-act="remove"], [data-act="uploadpdf"]').forEach(function(el) {
+        el.classList.add('hidden');
+      });
+      var badgeId = 'seKadivReadOnlyBanner';
+      if (!document.getElementById(badgeId)) {
+        var main = document.querySelector('main');
+        if (main) {
+          var div = document.createElement('div');
+          div.id = badgeId;
+          div.className = 'mb-3 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs font-medium';
+          div.textContent = 'Mode Kepala Divisi: Anda hanya dapat melihat surat, membuka PDF/File Mentah, dan melakukan ACC Kadiv (tanpa edit/hapus/tambah surat).';
+          main.insertBefore(div, main.firstChild);
+        }
+      }
+      if (typeof activeTab !== 'undefined' && activeTab === 'generator' && typeof switchTab === 'function') {
+        switchTab('antrean');
+      }
+    } else {
+      var oldB = document.getElementById('seKadivReadOnlyBanner');
+      if (oldB) oldB.remove();
+    }
+  };
+
   function applyCurrentUserToPembuat_(force) {
     var nm = window.__seGetCurrentUserName_();
     var gp = document.getElementById('genPembuat');
@@ -11204,5 +11253,39 @@
       </div>
     </div>
   </div>
+
+<script>
+(function() {
+  function run() {
+    if (typeof window.__seApplyKadivViewOnly_ === 'function') window.__seApplyKadivViewOnly_();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
+  window.addEventListener('message', function() { setTimeout(run, 60); });
+  var obs = new MutationObserver(function() {
+    if (typeof window.__seIsKadivViewOnly_ === 'function' && window.__seIsKadivViewOnly_()) {
+      document.querySelectorAll('[data-upload-pdf], [data-draft], [data-edit], [data-delete], [data-act="edit"], [data-act="remove"], [data-act="uploadpdf"]').forEach(function(el) {
+        if (!el.classList.contains('hidden')) el.classList.add('hidden');
+      });
+    }
+  });
+  function startObs() {
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObs);
+  else startObs();
+  document.addEventListener('click', function(e) {
+    if (typeof window.__seIsKadivViewOnly_ === 'function' && window.__seIsKadivViewOnly_()) {
+      var bad = e.target && e.target.closest ? e.target.closest('[data-upload-pdf], [data-draft], [data-edit], [data-delete], [data-act="edit"], [data-act="remove"], [data-act="uploadpdf"], #btnToggleLock, #btnNewLetterHeader, #btnSaveFullEdit, #btnOpenFullEditFromModal') : null;
+      if (bad) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof showToast === 'function') showToast('Mode lihat saja: Kepala Divisi hanya dapat melihat dan melakukan ACC.');
+      }
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>
