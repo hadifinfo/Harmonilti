@@ -6116,10 +6116,13 @@
       }
       window.seExtractEmpSignatoryName_ = extractEmpSignatoryName_;
       function isGenericSigLabel_(txt) {
-        const t = String(txt || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        const raw = String(txt || '').trim();
+        const t = raw.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!t || t.length < 3) return true;
+        // Tolak angka / nominal gaji (mis. "3.100.000", "Rp 500.000") atau teks tanpa huruf
+        if (/\d/.test(raw) || !/[a-z]{2,}/i.test(t) || /^rp\b/i.test(t)) return true;
         return /^(pihak\s*(pertama|kedua|1|2|i|ii)|karyawan|pegawai|staf|yang\s*bersangkutan|mengetahui|menyetujui|penerima|pengaju|pelaksana|saksi|ttd|tanda\s*tangan|materai|meterai|yang\s*membuat|hormat\s*kami)$/.test(t)
-          || /^\.{3,}$/.test(String(txt || '').trim());
+          || /^\.{3,}$/.test(raw);
       }
       function extractEmpSignatoryName_() {
         // Ambil nama Pihak Pertama agar TIDAK PERNAH salah terpilih sebagai Pihak Kedua
@@ -6132,7 +6135,12 @@
           return String(raw || '').replace(/^[\s(]+|[\s)]+$/g, '').trim();
         };
 
-        // 1) Prioritas tertinggi: cek kolom Pihak Kedua langsung di surat preview
+        // 0) Prioritas paling pasti: nama resmi Pihak Kedua dari field genTujuan (yang dipakai link WA!)
+        const _metaTop = (typeof getGenMeta === 'function') ? getGenMeta() : {};
+        const _mnTop = cleanCand(_metaTop.nama || '');
+        if (!isGenericSigLabel_(_mnTop) && !isPihak1(_mnTop)) return _mnTop;
+
+        // 1) Prioritas berikutnya: cek kolom Pihak Kedua langsung di surat preview
         const preview = document.getElementById('previewContent');
         if (preview) {
           // Cari kolom yang jelas bertuliskan "Pihak Kedua" / "Yang Menerima" / "Penerima Kuasa"
@@ -7589,7 +7597,9 @@
       showLinkMsg('Memeriksa tanda tangan masuk di Google Sheet…', false);
       try {
         if (typeof callSheetApi !== 'function') throw new Error('API sinkronisasi belum tersedia.');
-        var _expLink = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || String((m && m.nama) || '').trim();
+        var _mNamaClean = String((m && m.nama) || '').trim();
+        var _hasRealMNama = Boolean(_mNamaClean && _mNamaClean.length >= 3 && !/\d/.test(_mNamaClean));
+        var _expLink = _hasRealMNama ? _mNamaClean : (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '');
         var res = await callSheetApi('POST', { action: 'getempsig', nomor: m.nomor, nama: _expLink });
         if (res && res.ok && res.sig && res.sig.dataUrl) {
           var _gotLink = String(res.sig.nama || '').trim();
