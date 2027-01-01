@@ -212,7 +212,7 @@
     }
     .se-sig-ttd {
       position: absolute;
-      left: 34px;
+      left: 8px;
       top: 50%;
       transform: translateY(-50%);
       max-height: 68px;
@@ -5810,15 +5810,13 @@
           );
           let html = '';
           if (sChecked && seAuth.stamp) {
-            const stampPos = isCentered
-              ? 'left:50%;top:50%;transform:translate(-88%,-50%) rotate(-6deg);'
-              : 'left:0px;top:50%;transform:translateY(-50%) rotate(-6deg);';
+            // Sejajarkan kiri dengan huruf depan nama penandatangan (bukan di tengah)
+            const stampPos = 'left:-6px;top:50%;transform:translateY(-50%) rotate(-6deg);';
             html += `<img src="${seAuth.stamp}" alt="Stempel Resmi LTI" class="se-sig-stamp" style="position:absolute;${stampPos}height:70px;width:70px;max-width:118px;opacity:0.88;object-fit:contain;z-index:4;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;visibility:visible;" />`;
           }
           if (tChecked && seAuth.ttd) {
-            const ttdPos = isCentered
-              ? 'left:50%;top:50%;transform:translate(-50%,-50%);'
-              : 'left:34px;top:50%;transform:translateY(-50%);';
+            // Sejajarkan kiri dengan huruf depan nama penandatangan (bukan di tengah)
+            const ttdPos = 'left:8px;top:50%;transform:translateY(-50%);';
             html += `<img src="${seAuth.ttd}" alt="Tanda Tangan Resmi" class="se-sig-ttd" style="position:absolute;${ttdPos}height:66px;width:auto;max-width:155px;object-fit:contain;z-index:2;mix-blend-mode:multiply;pointer-events:none;display:block;margin:0;" />`;
           }
           if (pChecked && seAuth.paraf) {
@@ -6120,22 +6118,37 @@
         return common.length >= Math.min(2, Math.min(tA.length, tB.length));
       }
       window.seExtractEmpSignatoryName_ = extractEmpSignatoryName_;
+      function isGenericSigLabel_(txt) {
+        const t = String(txt || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!t || t.length < 3) return true;
+        return /^(pihak\s*(pertama|kedua|1|2|i|ii)|karyawan|pegawai|staf|yang\s*bersangkutan|mengetahui|menyetujui|penerima|pengaju|pelaksana|saksi|ttd|tanda\s*tangan|materai|meterai|yang\s*membuat|hormat\s*kami)$/.test(t)
+          || /^\.{3,}$/.test(String(txt || '').trim());
+      }
       function extractEmpSignatoryName_() {
         const preview = document.getElementById('previewContent');
         if (preview) {
           const slot = preview.querySelector('.se-emp-sig-space') || (preview.querySelectorAll('.sig-space').length >= 2 ? preview.querySelectorAll('.sig-space')[1] : null);
           if (slot) {
-            const box = slot.closest('td, .sig-col, .sig-single, div') && (slot.closest('td, .sig-col, .sig-single') || slot.parentElement);
+            const box = slot.closest('td, .sig-col, .sig-single') || slot.parentElement;
             if (box) {
-              const nameEl = box.querySelector('.sig-name, strong, b, u');
-              if (nameEl && nameEl.textContent && nameEl.textContent.trim().length >= 3) {
-                return nameEl.textContent.replace(/^[\s(]+|[\s)]+$/g, '').trim();
+              // 1) Prioritaskan elemen .sig-name
+              const sigNameEl = box.querySelector('.sig-name');
+              if (sigNameEl && sigNameEl.textContent) {
+                const sn = sigNameEl.textContent.replace(/^[\s(]+|[\s)]+$/g, '').trim();
+                if (!isGenericSigLabel_(sn)) return sn;
+              }
+              // 2) Ambil elemen strong/b/u dari BAWAH (di bawah kotak TTD), lewati label seperti "Pihak Kedua"
+              const candidates = Array.from(box.querySelectorAll('strong, b, u')).reverse();
+              for (const el of candidates) {
+                const txt = String(el.textContent || '').replace(/^[\s(]+|[\s)]+$/g, '').trim();
+                if (!isGenericSigLabel_(txt)) return txt;
               }
             }
           }
         }
         const meta = (typeof getGenMeta === 'function') ? getGenMeta() : {};
-        return String(meta.nama || '').trim();
+        const mn = String(meta.nama || '').trim();
+        return isGenericSigLabel_(mn) ? '' : mn;
       }
       window.guardSeSignatoryBeforePrint_ = function () {
         const preview = document.getElementById('previewContent');
@@ -6175,7 +6188,8 @@
             return false;
           }
           const sigOwner = String(sig.nama || '').trim();
-          if (expectedEmp && (!sigOwner || !namesMatchStrict_(sigOwner, expectedEmp))) {
+          const isDirectSig = /^(layar sentuh|upload png)$/i.test(String(sig.source || '').trim());
+          if (!isDirectSig && expectedEmp && (!sigOwner || !namesMatchStrict_(sigOwner, expectedEmp))) {
             const msg3 = `Cetak/PDF ditolak: tanda tangan Pihak Kedua yang terpasang milik "${sigOwner}", tidak cocok dengan nama yang terdaftar di surat ("${expectedEmp}"). Silakan hapus TTD yang salah dan minta tanda tangan ulang.`;
             if (typeof showSeVerifyStatus_ === 'function') showSeVerifyStatus_('err', msg3);
             if (typeof showToast === 'function') showToast(msg3, 'error');
@@ -7330,7 +7344,8 @@
         if (old) old.remove();
         var _expOv = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || (typeof getGenMeta === 'function' ? String(getGenMeta().nama || '').trim() : '');
         var _sigOwnerOv = sig ? String(sig.nama || '').trim() : '';
-        var _ownerMismatchOv = Boolean(sig && sig.dataUrl && _expOv && (!_sigOwnerOv || (typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(_sigOwnerOv, _expOv))));
+        var _isDirectOv = Boolean(sig && /^(layar sentuh|upload png)$/i.test(String(sig.source || '').trim()));
+        var _ownerMismatchOv = Boolean(!_isDirectOv && sig && sig.dataUrl && _expOv && (!_sigOwnerOv || (typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(_sigOwnerOv, _expOv))));
         if (sig && sig.dataUrl && !_ownerMismatchOv) {
           var ov = document.createElement('div');
           ov.className = 'se-emp-sig-overlay';
@@ -7443,24 +7458,10 @@
       if (!hasInk) { if (typeof showToast === 'function') showToast('Goreskan tanda tangan terlebih dahulu.'); return; }
       var m = getGenMeta();
       var expName = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || String(m.nama || '').trim();
-      var typed = prompt('Verifikasi pemilik tanda tangan Pihak Kedua.\nKetik NAMA LENGKAP penanda tangan sesuai surat' + (expName ? ' (' + expName + ')' : '') + ':', '');
-      if (typed === null) return;
-      typed = String(typed || '').trim();
-      if (!typed) {
-        if (typeof showToast === 'function') showToast('Ditolak: nama penanda tangan wajib diisi.', 'error');
-        alert('Tanda tangan ditolak: nama penanda tangan wajib diisi.');
-        return;
-      }
-      if (expName && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(typed, expName)) {
-        var msgPad = 'Tanda tangan ditolak: nama "' + typed + '" tidak cocok dengan Pihak Kedua di surat ("' + expName + '").';
-        if (typeof showToast === 'function') showToast(msgPad, 'error');
-        alert(msgPad);
-        return;
-      }
       var dataUrl = trimPng(canvas);
-      setCurrentSig({ nomor: m.nomor, nama: typed, dataUrl: dataUrl, signedAt: new Date().toISOString(), source: 'Layar Sentuh' });
+      setCurrentSig({ nomor: m.nomor, nama: expName, dataUrl: dataUrl, signedAt: new Date().toISOString(), source: 'Layar Sentuh' });
       modal.classList.add('hidden');
-      if (typeof showToast === 'function') showToast('Tanda tangan terverifikasi untuk ' + typed + ' berhasil ditempel ke surat!');
+      if (typeof showToast === 'function') showToast('Tanda tangan langsung berhasil ditempel ke surat!');
     });
 
     // Clear & Upload PNG
@@ -7477,22 +7478,8 @@
       reader.onload = function() {
         var m = getGenMeta();
         var expNameU = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || String(m.nama || '').trim();
-        var typedU = prompt('Verifikasi pemilik file tanda tangan Pihak Kedua.\nKetik NAMA LENGKAP pemilik tanda tangan sesuai surat' + (expNameU ? ' (' + expNameU + ')' : '') + ':', '');
-        if (typedU === null) return;
-        typedU = String(typedU || '').trim();
-        if (!typedU) {
-          if (typeof showToast === 'function') showToast('Ditolak: nama pemilik tanda tangan wajib diisi.', 'error');
-          alert('Upload TTD ditolak: nama pemilik tanda tangan wajib diisi.');
-          return;
-        }
-        if (expNameU && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(typedU, expNameU)) {
-          var msgU = 'Upload TTD ditolak: nama "' + typedU + '" tidak cocok dengan Pihak Kedua di surat ("' + expNameU + '").';
-          if (typeof showToast === 'function') showToast(msgU, 'error');
-          alert(msgU);
-          return;
-        }
-        setCurrentSig({ nomor: m.nomor, nama: typedU, dataUrl: String(reader.result || ''), signedAt: new Date().toISOString(), source: 'Upload PNG' });
-        if (typeof showToast === 'function') showToast('File TTD terverifikasi untuk ' + typedU + ' berhasil ditempel!');
+        setCurrentSig({ nomor: m.nomor, nama: expNameU, dataUrl: String(reader.result || ''), signedAt: new Date().toISOString(), source: 'Upload PNG' });
+        if (typeof showToast === 'function') showToast('File tanda tangan berhasil ditempel ke surat!');
       };
       reader.readAsDataURL(f);
       this.value = '';
@@ -8512,7 +8499,8 @@
     try {
       var _expAuto = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '');
       var _curSigAuto = (window.__seEmpSigCurrent && (!item.nomor || window.__seEmpSigCurrent._key === String(item.nomor).trim().toLowerCase())) ? window.__seEmpSigCurrent : null;
-      if (_curSigAuto && _curSigAuto.dataUrl && _expAuto) {
+      var _isDirectAuto = Boolean(_curSigAuto && /^(layar sentuh|upload png)$/i.test(String(_curSigAuto.source || '').trim()));
+      if (!_isDirectAuto && _curSigAuto && _curSigAuto.dataUrl && _expAuto) {
         var _ownAuto = String(_curSigAuto.nama || '').trim();
         if (!_ownAuto || (typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(_ownAuto, _expAuto))) {
           setSePdfStatusBadge_('error', 'PDF ditolak: TTD Pihak Kedua tidak cocok', 'TTD terpasang milik "' + (_ownAuto || 'kosong') + '", bukan "' + _expAuto + '". Hapus TTD salah & minta tanda tangan ulang.', '');
@@ -8905,8 +8893,9 @@
         var entC = (window.__seEmpSigCurrent && window.__seEmpSigCurrent._key === keyC) ? window.__seEmpSigCurrent : (empStoreC[keyC] || null);
         if (entC && entC.nama) sigOwnerCheck = String(entC.nama).trim();
       } catch (_ec) {}
-      if (expectedPihak && sigOwnerCheck && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(sigOwnerCheck, expectedPihak)) {
-        empMismatchMsg = 'Nama TTD Pihak 2 tidak cocok (' + sigOwnerCheck + ' ≠ ' + expectedPihak + ')';
+      var isDirectComp = Boolean(entC && /^(layar sentuh|upload png)$/i.test(String(entC.source || '').trim()));
+      if (!isDirectComp && expectedPihak && sigOwnerCheck && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(sigOwnerCheck, expectedPihak)) {
+        empMismatchMsg = 'Nama TTD Pihak 2 (dari link) tidak cocok (' + sigOwnerCheck + ' ≠ ' + expectedPihak + ')';
       }
     }
     // Cek juga keberadaan kode/strip QR verifikasi di HTML jika tidak pakai tag img klasik
