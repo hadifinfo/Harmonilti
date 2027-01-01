@@ -5980,34 +5980,72 @@
         };
       };
 
-            window.ensureSeSigAssetsDataUrlInClone_ = async function (cloneEl) {
+      window.__seDriveImgDataCache = window.__seDriveImgDataCache || {};
+      function extractDriveIdFromUrl_(rawUrl) {
+        const u = String(rawUrl || '').trim();
+        let m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/i);
+        if (m) return m[1];
+        m = u.match(/[?&]id=([a-zA-Z0-9_-]{15,})/i);
+        if (m) return m[1];
+        m = u.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{15,})/i);
+        if (m) return m[1];
+        return '';
+      }
+
+      window.ensureSeSigAssetsDataUrlInClone_ = async function (cloneEl) {
         if (!cloneEl) return;
         const imgs = Array.from(cloneEl.querySelectorAll('.se-sig-stamp, .se-sig-ttd, .se-sig-paraf'));
         for (const img of imgs) {
           const src = String(img.getAttribute('src') || '').trim();
           if (!src || src.startsWith('data:image/')) continue;
+
+          // 1) Coba fetch langsung dengan CORS (jika URL mendukung CORS)
+          let converted = '';
           try {
             const resp = await fetch(src, { mode: 'cors' });
-            if (!resp.ok) continue;
-            const blob = await resp.blob();
-            const dUrl = await new Promise((resolve, reject) => {
-              const fr = new FileReader();
-              fr.onload = () => resolve(fr.result);
-              fr.onerror = reject;
-              fr.readAsDataURL(blob);
-            });
-            if (dUrl) img.setAttribute('src', String(dUrl));
-          } catch (e) {
-            // Drive link lintas-domain diblokir CORS di html2canvas -> fallback ke aset data:image/ otomatis jika tersedia
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const dUrl = await new Promise((resolve, reject) => {
+                const fr = new FileReader();
+                fr.onload = () => resolve(fr.result);
+                fr.onerror = reject;
+                fr.readAsDataURL(blob);
+              });
+              if (dUrl && String(dUrl).startsWith('data:image/')) converted = String(dUrl);
+            }
+          } catch (_corsErr) {}
+
+          // 2) Jika URL Google Drive terblokir CORS -> konversi lewat proxy Apps Script (?action=img_data&id=...)
+          if (!converted) {
+            const driveId = extractDriveIdFromUrl_(src);
+            if (driveId) {
+              if (window.__seDriveImgDataCache[driveId]) {
+                converted = window.__seDriveImgDataCache[driveId];
+              } else if (typeof callSheetApi === 'function') {
+                try {
+                  const pr = await callSheetApi('GET', { action: 'img_data', id: driveId });
+                  if (pr && pr.ok && pr.dataUrl && String(pr.dataUrl).startsWith('data:image/')) {
+                    converted = String(pr.dataUrl);
+                    window.__seDriveImgDataCache[driveId] = converted;
+                  }
+                } catch (_prErr) {}
+              }
+            }
+          }
+
+          // 3) Fallback terakhir ke aset otomatis data:image/ yang sudah ada di cache/memori
+          if (!converted) {
             const fb = (typeof window.getSeSigAssetFallbacks_ === 'function') ? window.getSeSigAssetFallbacks_() : {};
             const cls = String(img.getAttribute('class') || '');
             const alt = String(img.getAttribute('alt') || '');
             const repl = (/se-sig-stamp/i.test(cls) || /stempel/i.test(alt)) ? fb.stamp
               : ((/se-sig-ttd/i.test(cls) || /tanda tangan resmi|ttd pimpinan/i.test(alt)) ? fb.ttd
               : ((/se-sig-paraf/i.test(cls) || /paraf/i.test(alt)) ? fb.paraf : ''));
-            if (repl && String(repl).startsWith('data:image/')) {
-              img.setAttribute('src', String(repl));
-            }
+            if (repl && String(repl).startsWith('data:image/')) converted = String(repl);
+          }
+
+          if (converted) {
+            img.setAttribute('src', converted);
           }
         }
       };
@@ -6051,7 +6089,9 @@
         if (nA === nB || nA.includes(nB) || nB.includes(nA)) return true;
         const tA = nA.split(' ').filter(t => t.length >= 3);
         const tB = nB.split(' ').filter(t => t.length >= 3);
-        return tA.length > 0 && tB.length > 0 && tA.some(t => tB.includes(t));
+        if (!tA.length || !tB.length) return false;
+        const common = tA.filter(t => tB.includes(t));
+        return common.length >= Math.min(2, Math.min(tA.length, tB.length));
       }
       function extractEmpSignatoryName_() {
         const preview = document.getElementById('previewContent');
@@ -6098,7 +6138,7 @@
           try {
             const store = JSON.parse(localStorage.getItem('lti_emp_sig_v1') || '{}') || {};
             const metaKey = ((typeof getGenMeta === 'function' ? getGenMeta().nomor : '') || 'DRAFT').toLowerCase();
-            sig = window.__seEmpSigCurrent || store[metaKey] || null;
+            sig = (window.__seEmpSigCurrent && window.__seEmpSigCurrent._key === metaKey) ? window.__seEmpSigCurrent : (store[metaKey] || null);
           } catch (e) { sig = window.__seEmpSigCurrent || null; }
           if (!sig || !sig.dataUrl) {
             const msg2 = `Cetak/PDF ditolak: Pihak Kedua (${expectedEmp || 'Karyawan'}) belum memberikan tanda tangan yang terdaftar.`;
@@ -6108,7 +6148,7 @@
             return false;
           }
           const sigOwner = String(sig.nama || '').trim();
-          if (expectedEmp && sigOwner && !namesMatchStrict_(sigOwner, expectedEmp)) {
+          if (expectedEmp && (!sigOwner || !namesMatchStrict_(sigOwner, expectedEmp))) {
             const msg3 = `Cetak/PDF ditolak: tanda tangan Pihak Kedua yang terpasang milik "${sigOwner}", tidak cocok dengan nama yang terdaftar di surat ("${expectedEmp}"). Silakan hapus TTD yang salah dan minta tanda tangan ulang.`;
             if (typeof showSeVerifyStatus_ === 'function') showSeVerifyStatus_('err', msg3);
             if (typeof showToast === 'function') showToast(msg3, 'error');
@@ -7194,9 +7234,15 @@
     }
     function getCurrentSig() {
       var st = loadStore();
-      return window.__seEmpSigCurrent || st[currentKey()] || null;
+      var k = currentKey();
+      if (window.__seEmpSigCurrent && window.__seEmpSigCurrent._key === k) {
+        return window.__seEmpSigCurrent;
+      }
+      return st[k] || null;
     }
     function setCurrentSig(entry) {
+      var _ckNow = currentKey();
+      if (entry && typeof entry === 'object') entry._key = _ckNow;
       window.__seEmpSigCurrent = entry || null;
       var st = loadStore();
       var k = currentKey();
@@ -8526,7 +8572,11 @@
         if (/se-emp-sig-img/i.test(c) || /tanda tangan karyawan|tanda tangan pihak/i.test(a)) _diag.ttd2 = tag;
       });
       var _diagText = 'TTD1:' + _diag.ttd1 + ' • Stempel:' + _diag.stamp + ' • QR:' + _diag.qr + ' • TTD2:' + _diag.ttd2;
-      setSePdfStatusBadge_('loading', 'Menyimpan PDF ke Google Drive...', 'Surat ' + nomorStr + ' sedang diproses. [' + _diagText + ']', '');
+      if (_diag.ttd1 === 'URL(CORS)' || _diag.stamp === 'URL(CORS)') {
+        setSePdfStatusBadge_('loading', 'Perhatian: Aset Drive terblokir CORS', 'Surat ' + nomorStr + ' memiliki link Drive lintas domain yang sering dilewati html2canvas. Gunakan mode Aset Otomatis (data base64) agar TTD1 & Stempel selalu tercetak. [' + _diagText + ']', '');
+      } else {
+        setSePdfStatusBadge_('loading', 'Menyimpan PDF ke Google Drive...', 'Surat ' + nomorStr + ' sedang diproses. [' + _diagText + ']', '');
+      }
       await new Promise(function(r) { setTimeout(r, 150); });
       var dataUri = '';
       if (hasHtml2Pdf) {
