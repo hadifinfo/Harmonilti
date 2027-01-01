@@ -900,6 +900,12 @@
         </div>
         <div id="genGapNoPicker" class="hidden flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900"></div>
 
+        <button id="btnToggleGenFields" type="button" class="hidden w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-semibold text-slate-700 transition">
+          <span id="btnToggleGenFieldsLabel">▸ Tampilkan Data Surat (Jenis, Nama, Bulan, dll.)</span>
+          <span class="text-[10px] font-normal text-slate-500">Opsional</span>
+        </button>
+
+        <div id="genFieldsCollapsibleWrap">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="sm:col-span-2">
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis Surat (19 Kode)</label>
@@ -1034,6 +1040,7 @@
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Isi Tambahan / Rincian Pokok</label>
             <textarea id="genBodyCustom" rows="4" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600/30" placeholder="Rincian khusus yang ingin dimasukkan ke badan surat..."></textarea>
           </div>
+        </div>
         </div>
 
         <div id="seDraftModeNotice" class="mt-3 p-3 rounded-xl border border-slate-200 bg-slate-50 text-[11.5px] text-slate-600 leading-relaxed"><div class="font-semibold text-slate-800 mb-0.5">Tahap 1 — Draf Kosong (Tanpa TTD &amp; QR)</div>Saat membuat surat baru di sini, tombol <strong>Tanda Tangan</strong> &amp; <strong>Terbitkan Kode QR</strong> sengaja disembunyikan. Klik <strong>Simpan ke Antrean TTD</strong> terlebih dahulu, lalu buka menu <strong>Edit</strong> di tab <strong>Antrean TTD</strong> untuk memasang tanda tangan (bisa disimpan bertahap satu per satu) dan menerbitkan QR sebelum terbit resmi.</div>
@@ -6100,6 +6107,7 @@
         const inp = document.getElementById('genPenandatangan');
         return inp && inp.value ? inp.value.trim() : '';
       }
+      window.seNamesMatchStrict_ = namesMatchStrict_;
       function namesMatchStrict_(a, b) {
         const nA = normPersonName_(a);
         const nB = normPersonName_(b);
@@ -6111,6 +6119,7 @@
         const common = tA.filter(t => tB.includes(t));
         return common.length >= Math.min(2, Math.min(tA.length, tB.length));
       }
+      window.seExtractEmpSignatoryName_ = extractEmpSignatoryName_;
       function extractEmpSignatoryName_() {
         const preview = document.getElementById('previewContent');
         if (preview) {
@@ -7319,7 +7328,10 @@
         slot.style.overflow = 'visible';
         var old = slot.querySelector('.se-emp-sig-overlay');
         if (old) old.remove();
-        if (sig && sig.dataUrl) {
+        var _expOv = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || (typeof getGenMeta === 'function' ? String(getGenMeta().nama || '').trim() : '');
+        var _sigOwnerOv = sig ? String(sig.nama || '').trim() : '';
+        var _ownerMismatchOv = Boolean(sig && sig.dataUrl && _expOv && (!_sigOwnerOv || (typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(_sigOwnerOv, _expOv))));
+        if (sig && sig.dataUrl && !_ownerMismatchOv) {
           var ov = document.createElement('div');
           ov.className = 'se-emp-sig-overlay';
           var isEmpCentered = Boolean(slot.closest('td') || /justify-content\s*:\s*center/i.test(slot.getAttribute('style') || ''));
@@ -7430,10 +7442,25 @@
     if (btnPadSave) btnPadSave.addEventListener('click', function() {
       if (!hasInk) { if (typeof showToast === 'function') showToast('Goreskan tanda tangan terlebih dahulu.'); return; }
       var m = getGenMeta();
+      var expName = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || String(m.nama || '').trim();
+      var typed = prompt('Verifikasi pemilik tanda tangan Pihak Kedua.\nKetik NAMA LENGKAP penanda tangan sesuai surat' + (expName ? ' (' + expName + ')' : '') + ':', '');
+      if (typed === null) return;
+      typed = String(typed || '').trim();
+      if (!typed) {
+        if (typeof showToast === 'function') showToast('Ditolak: nama penanda tangan wajib diisi.', 'error');
+        alert('Tanda tangan ditolak: nama penanda tangan wajib diisi.');
+        return;
+      }
+      if (expName && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(typed, expName)) {
+        var msgPad = 'Tanda tangan ditolak: nama "' + typed + '" tidak cocok dengan Pihak Kedua di surat ("' + expName + '").';
+        if (typeof showToast === 'function') showToast(msgPad, 'error');
+        alert(msgPad);
+        return;
+      }
       var dataUrl = trimPng(canvas);
-      setCurrentSig({ nomor: m.nomor, nama: m.nama, dataUrl: dataUrl, signedAt: new Date().toISOString(), source: 'Layar Sentuh' });
+      setCurrentSig({ nomor: m.nomor, nama: typed, dataUrl: dataUrl, signedAt: new Date().toISOString(), source: 'Layar Sentuh' });
       modal.classList.add('hidden');
-      if (typeof showToast === 'function') showToast('Tanda tangan karyawan berhasil ditempel ke surat!');
+      if (typeof showToast === 'function') showToast('Tanda tangan terverifikasi untuk ' + typed + ' berhasil ditempel ke surat!');
     });
 
     // Clear & Upload PNG
@@ -7449,8 +7476,23 @@
       var reader = new FileReader();
       reader.onload = function() {
         var m = getGenMeta();
-        setCurrentSig({ nomor: m.nomor, nama: m.nama, dataUrl: String(reader.result || ''), signedAt: new Date().toISOString(), source: 'Upload PNG' });
-        if (typeof showToast === 'function') showToast('File tanda tangan karyawan ditempel ke surat!');
+        var expNameU = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '') || String(m.nama || '').trim();
+        var typedU = prompt('Verifikasi pemilik file tanda tangan Pihak Kedua.\nKetik NAMA LENGKAP pemilik tanda tangan sesuai surat' + (expNameU ? ' (' + expNameU + ')' : '') + ':', '');
+        if (typedU === null) return;
+        typedU = String(typedU || '').trim();
+        if (!typedU) {
+          if (typeof showToast === 'function') showToast('Ditolak: nama pemilik tanda tangan wajib diisi.', 'error');
+          alert('Upload TTD ditolak: nama pemilik tanda tangan wajib diisi.');
+          return;
+        }
+        if (expNameU && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(typedU, expNameU)) {
+          var msgU = 'Upload TTD ditolak: nama "' + typedU + '" tidak cocok dengan Pihak Kedua di surat ("' + expNameU + '").';
+          if (typeof showToast === 'function') showToast(msgU, 'error');
+          alert(msgU);
+          return;
+        }
+        setCurrentSig({ nomor: m.nomor, nama: typedU, dataUrl: String(reader.result || ''), signedAt: new Date().toISOString(), source: 'Upload PNG' });
+        if (typeof showToast === 'function') showToast('File TTD terverifikasi untuk ' + typedU + ' berhasil ditempel!');
       };
       reader.readAsDataURL(f);
       this.value = '';
@@ -8466,6 +8508,18 @@
   window.autoUploadPublishedPdf_ = async function(item, htmlLatest) {
     if (!item || !item.nomor) return;
     var nomorStr = String(item.nomor).trim();
+    // Kunci ketat: jangan simpan PDF otomatis bila TTD Pihak Kedua yang aktif tidak cocok dengan nama surat
+    try {
+      var _expAuto = (typeof window.seExtractEmpSignatoryName_ === 'function' ? window.seExtractEmpSignatoryName_() : '');
+      var _curSigAuto = (window.__seEmpSigCurrent && (!item.nomor || window.__seEmpSigCurrent._key === String(item.nomor).trim().toLowerCase())) ? window.__seEmpSigCurrent : null;
+      if (_curSigAuto && _curSigAuto.dataUrl && _expAuto) {
+        var _ownAuto = String(_curSigAuto.nama || '').trim();
+        if (!_ownAuto || (typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(_ownAuto, _expAuto))) {
+          setSePdfStatusBadge_('error', 'PDF ditolak: TTD Pihak Kedua tidak cocok', 'TTD terpasang milik "' + (_ownAuto || 'kosong') + '", bukan "' + _expAuto + '". Hapus TTD salah & minta tanda tangan ulang.', '');
+          return;
+        }
+      }
+    } catch (_chkAuto) {}
     var hasHtml2Pdf = (typeof window.html2pdf === 'function');
     var hasRawPair = (typeof window.html2canvas === 'function' && window.jspdf && window.jspdf.jsPDF);
     if (!hasHtml2Pdf && !hasRawPair) {
@@ -8813,6 +8867,7 @@
     var hasTtd1 = Boolean(item && item._hasTtd1);
     var hasStamp = Boolean(item && item._hasStamp);
     var hasTtd2 = Boolean(item && item._hasTtd2);
+    var hasQr = Boolean(item && item._hasQr);
     var needsTtd2 = /se-emp-sig-space|Pihak\s+Kedua/i.test(htmlBody);
     if (doc) {
       var imgs = doc.querySelectorAll('img');
@@ -8824,6 +8879,7 @@
         if (/se-sig-ttd|se-sig-paraf/i.test(cls) || /tanda tangan resmi|ttd pimpinan|paraf/i.test(alt)) hasTtd1 = true;
         if (/se-sig-stamp/i.test(cls) || /stempel/i.test(alt)) hasStamp = true;
         if (/se-emp-sig-img/i.test(cls) || /tanda tangan karyawan|tanda tangan pihak/i.test(alt)) hasTtd2 = true;
+        if (img.hasAttribute('data-se-qr-code') || /^qr\b|barcode/i.test(alt)) hasQr = true;
       }
       // Single-party Evaluasi Staf / Pembinaan letters may embed stamp/ttd without se-sig-* class
       if (!needsTtd2 && !hasTtd1 && !hasStamp) {
@@ -8838,15 +8894,37 @@
         }
       }
     }
+    // Cek kecocokan pemilik TTD Pihak 2 (bila ada slot Pihak Kedua)
+    var empMismatchMsg = '';
+    if (needsTtd2 && hasTtd2) {
+      var expectedPihak = String((item && (item.pihak || item.penerima)) || '').trim();
+      var sigOwnerCheck = '';
+      try {
+        var empStoreC = JSON.parse(localStorage.getItem('lti_emp_sig_v1') || '{}') || {};
+        var keyC = String((item && item.nomor) || '').trim().toLowerCase();
+        var entC = (window.__seEmpSigCurrent && window.__seEmpSigCurrent._key === keyC) ? window.__seEmpSigCurrent : (empStoreC[keyC] || null);
+        if (entC && entC.nama) sigOwnerCheck = String(entC.nama).trim();
+      } catch (_ec) {}
+      if (expectedPihak && sigOwnerCheck && typeof window.seNamesMatchStrict_ === 'function' && !window.seNamesMatchStrict_(sigOwnerCheck, expectedPihak)) {
+        empMismatchMsg = 'Nama TTD Pihak 2 tidak cocok (' + sigOwnerCheck + ' ≠ ' + expectedPihak + ')';
+      }
+    }
+    // Cek juga keberadaan kode/strip QR verifikasi di HTML jika tidak pakai tag img klasik
+    if (!hasQr && (/data-se-qr-code=/i.test(htmlBody) || /lti-qr-verify-strip/i.test(htmlBody))) {
+      hasQr = true;
+    }
     var missing = [];
     if (!hasTtd1) missing.push('TTD/Paraf Pimpinan');
     if (!hasStamp) missing.push('Stempel');
     if (needsTtd2 && !hasTtd2) missing.push('TTD Pihak 2');
+    if (empMismatchMsg) missing.push(empMismatchMsg);
+    if (!hasQr) missing.push('Barcode/QR Verifikasi');
     return {
       ok: missing.length === 0,
       hasTtd1: hasTtd1,
       hasStamp: hasStamp,
       hasTtd2: hasTtd2,
+      hasQr: hasQr,
       needsTtd2: needsTtd2,
       missing: missing
     };
@@ -8904,7 +8982,7 @@
             ? '<button type="button" data-act="publish" data-nomor="' + esc_(item.nomor) + '" title="Semua tanda tangan & stempel lengkap — siap diterbitkan ke Agenda" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">Terbitkan ke Agenda</button>'
             : '<button type="button" disabled title="Belum lengkap: ' + esc_(_sigCheck.missing.join(', ')) + '" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 text-[11px] font-semibold whitespace-nowrap cursor-not-allowed">Terbitkan ke Agenda</button>');
       var _sigMissingHint = (!isPublished && !_sigCheck.ok)
-        ? '<div class="text-[10px] text-rose-600 mt-0.5">Kurang: ' + esc_(_sigCheck.missing.join(', ')) + '</div>'
+        ? '<div class="text-[10px] text-rose-600 mt-0.5">Belum bisa diterbitkan — ' + esc_(_sigCheck.missing.join(' • ')) + '</div>'
         : '';
       return '<tr class="hover:bg-slate-50/80">' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + (item.source === 'evaluasi' ? ' <span class="inline-flex items-center px-1.5 py-0.5 ml-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">Evaluasi Staf</span>' : '') + '</div></td>' +
@@ -9246,14 +9324,46 @@
     if (typeof showToast === 'function') showToast('Status ' + nomor + ' diperbarui: ' + (STATUS_LABELS[sel.value] || sel.value));
   });
 
+  window.__seSyncGenFieldsToggleLabel_ = function(isOpen) {
+    var lbl = document.getElementById('btnToggleGenFieldsLabel');
+    if (lbl) lbl.textContent = isOpen ? '▾ Sembunyikan Data Surat (Jenis, Nama, Bulan, dll.)' : '▸ Tampilkan Data Surat (Jenis, Nama, Bulan, dll.)';
+  };
+  (function initGenFieldsToggle_() {
+    var btn = document.getElementById('btnToggleGenFields');
+    var wrap = document.getElementById('genFieldsCollapsibleWrap');
+    if (btn && wrap && !btn.dataset.boundToggle) {
+      btn.dataset.boundToggle = '1';
+      btn.addEventListener('click', function() {
+        var nowHidden = wrap.classList.toggle('hidden');
+        window.__seSyncGenFieldsToggleLabel_(!nowHidden);
+      });
+    }
+  })();
   window.__seSyncAuthPanelVisibility_ = function() {
     var inEdit = !!String(window.__seFullEditLockedNomor || '').trim();
     var authP = document.getElementById('seAuthVerifyPanel');
     var draftN = document.getElementById('seDraftModeNotice');
     var btnQueue = document.getElementById('btnSaveFromGen');
+    var genWrap = document.getElementById('genFieldsCollapsibleWrap');
+    var genBtn = document.getElementById('btnToggleGenFields');
     if (authP) authP.classList.toggle('hidden', !inEdit);
     if (draftN) draftN.classList.toggle('hidden', inEdit);
     if (btnQueue) btnQueue.classList.toggle('hidden', inEdit);
+    if (genBtn) genBtn.classList.toggle('hidden', !inEdit);
+    if (genWrap) {
+      if (inEdit) {
+        // Saat masuk mode Edit/Review dari Antrean: bawaannya sembunyi
+        if (genWrap.dataset.lastEditNomor !== String(window.__seFullEditLockedNomor || '')) {
+          genWrap.classList.add('hidden');
+          genWrap.dataset.lastEditNomor = String(window.__seFullEditLockedNomor || '');
+        }
+        window.__seSyncGenFieldsToggleLabel_(!genWrap.classList.contains('hidden'));
+      } else {
+        // Di Generator awal: otomatis tampil penuh seperti biasa
+        genWrap.classList.remove('hidden');
+        genWrap.dataset.lastEditNomor = '';
+      }
+    }
   };
   setTimeout(function() { updateBadge_(); window.__seSyncAuthPanelVisibility_(); }, 250);
   setTimeout(function() { if (typeof window.pullAntreanFromSheet_ === 'function') window.pullAntreanFromSheet_(true); }, 1200);
