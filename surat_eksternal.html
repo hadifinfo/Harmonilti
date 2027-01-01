@@ -4039,7 +4039,7 @@
       });
     });
 
-    document.getElementById('btnCopyLetter').addEventListener('click', () => {
+    document.getElementById('btnCopyLetter')?.addEventListener('click', () => {
       const text = document.getElementById('previewContent').innerText;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => showToast('Draf surat disalin ke clipboard.')).catch(() => fallbackCopy(text));
