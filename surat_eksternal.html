@@ -8367,7 +8367,7 @@
     if (cR) cR.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_REVIEW'; }).length);
     if (cB) cB.textContent = String(list.filter(function(x) { return isAccLevelStatus_(x.status) && !x.accBendaharaAt; }).length);
     if (cK) cK.textContent = String(list.filter(function(x) { return isAccLevelStatus_(x.status) && !x.accKadivAt; }).length);
-    if (cP) cP.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIMPINAN'; }).length);
+    if (cP) cP.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIMPINAN' && x.accBendaharaAt && x.accKadivAt; }).length);
     if (c2) c2.textContent = String(list.filter(function(x) { return x.status === 'MENUNGGU_TTD_PIHAK2'; }).length);
     if (cS) cS.textContent = String(list.filter(function(x) { return x.status === 'SIAP_TERBIT'; }).length);
   }
@@ -8988,8 +8988,9 @@
     if (!body) return;
     var filtered = list.filter(function(item) {
       if (activeFilter === 'ACTIVE') return true;
-      if (activeFilter === 'MENUNGGU_ACC_BENDAHARA') return isAccLevelStatus_(item.status) && !item.accBendaharaAt;
-      if (activeFilter === 'MENUNGGU_ACC_KADIV') return isAccLevelStatus_(item.status) && !item.accKadivAt;
+      if (activeFilter === 'MENUNGGU_ACC_BENDAHARA') return (isAccLevelStatus_(item.status) || item.status === 'MENUNGGU_TTD_PIMPINAN') && !item.accBendaharaAt;
+      if (activeFilter === 'MENUNGGU_ACC_KADIV') return (isAccLevelStatus_(item.status) || item.status === 'MENUNGGU_TTD_PIMPINAN') && !item.accKadivAt;
+      if (activeFilter === 'MENUNGGU_TTD_PIMPINAN') return item.status === 'MENUNGGU_TTD_PIMPINAN' && item.accBendaharaAt && item.accKadivAt;
       return item.status === activeFilter;
     });
     if (!filtered.length) {
@@ -8999,7 +9000,7 @@
     }
     if (empty) empty.classList.add('hidden');
     body.innerHTML = filtered.map(function(item) {
-      var _normSt = isAccLevelStatus_(item.status) ? 'MENUNGGU_ACC_PARALEL' : item.status;
+      var _normSt = (isAccLevelStatus_(item.status) || (item.status === 'MENUNGGU_TTD_PIMPINAN' && (!item.accBendaharaAt || !item.accKadivAt))) ? 'MENUNGGU_ACC_PARALEL' : item.status;
       var opts = Object.keys(STATUS_LABELS).map(function(k) {
         return '<option value="' + k + '"' + (_normSt === k ? ' selected' : '') + '>' + esc_(STATUS_LABELS[k]) + '</option>';
       }).join('');
@@ -9038,7 +9039,7 @@
         '<td class="px-3.5 py-2.5 align-top"><div class="font-mono font-bold text-slate-900">' + esc_(item.nomor) + '</div><div class="text-[11px] text-slate-500">' + esc_(item.jenisSurat || item.kodeJenis) + ' • ' + esc_(item.sifat) + (item.source === 'evaluasi' ? ' <span class="inline-flex items-center px-1.5 py-0.5 ml-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">Evaluasi Staf</span>' : '') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="font-medium text-slate-800">' + esc_(item.perihal || '-') + '</div><div class="text-[11px] text-slate-500">Pihak: ' + esc_(item.pihak || '-') + '</div></td>' +
         '<td class="px-3.5 py-2.5 align-top"><div class="text-slate-700">' + esc_(item.pembuat || '-') + '</div><div class="text-[11px] mt-0.5">' + (isPublished ? remainPublishDaysText_(item) : remainDaysText_(item.createdAt)) + '</div>' + _sigMissingHint + '</td>' +
-        '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '" class="px-2 py-1 rounded-lg border text-[11px] font-semibold ' + (STATUS_STEP_BADGE[_normSt] || 'border-slate-200 bg-white text-slate-700') + '">' + opts + '</select>' + _accWrap + '</td>' +
+        '<td class="px-3.5 py-2.5 align-top"><select data-act="status" data-nomor="' + esc_(item.nomor) + '"' + (((typeof window.__seGetCurrentUserRole_ === 'function' && window.__seGetCurrentUserRole_()) && window.__seGetCurrentUserRole_() !== 'admin') ? ' disabled title="Status otomatis berpindah setelah ACC Bendahara &amp; ACC Kadiv lengkap"' : '') + ' class="px-2 py-1 rounded-lg border text-[11px] font-semibold disabled:opacity-75 disabled:cursor-not-allowed ' + (STATUS_STEP_BADGE[_normSt] || 'border-slate-200 bg-white text-slate-700') + '">' + opts + '</select>' + (((item.accBendaharaAt ? 1 : 0) + (item.accKadivAt ? 1 : 0) === 1 && item.status !== 'TERBIT') ? '<div class="mt-1 text-[10px] font-semibold text-amber-700">⏳ Baru 1/2 ACC — belum masuk TTD Pimpinan</div>' : '') + _accWrap + '</td>' +
         '<td class="px-3.5 py-2.5 align-top text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">' +
           _printPdfBtn +
           '<button type="button" data-act="raw" data-nomor="' + esc_(item.nomor) + '" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold">File Mentah</button>' +
@@ -9392,12 +9393,33 @@
     var list = loadQueue_();
     var idx = list.findIndex(function(x) { return String(x.nomor || '').trim() === nomor; });
     if (idx < 0) return;
-    list[idx].status = sel.value;
+    var nextSt = sel.value;
+    var curRole = (typeof window.__seGetCurrentUserRole_ === 'function' && window.__seGetCurrentUserRole_()) || '';
+    var lockedAfterAcc = (nextSt === 'MENUNGGU_TTD_PIMPINAN' || nextSt === 'MENUNGGU_TTD_PIHAK2' || nextSt === 'SIAP_TERBIT' || nextSt === 'TERBIT');
+    if (lockedAfterAcc) {
+      if (curRole && curRole !== 'admin') {
+        sel.value = list[idx].status;
+        if (typeof showToast === 'function') showToast('Hanya Admin/Pimpinan yang boleh mengubah status ke tahap TTD atau Terbit.', 'warn');
+        else alert('Hanya Admin/Pimpinan yang boleh mengubah status ke tahap TTD atau Terbit.');
+        return;
+      }
+      if (!list[idx].accBendaharaAt || !list[idx].accKadivAt) {
+        var kurangs = [];
+        if (!list[idx].accBendaharaAt) kurangs.push('ACC Bendahara');
+        if (!list[idx].accKadivAt) kurangs.push('ACC Kadiv');
+        sel.value = list[idx].status;
+        var msgLock = 'Belum bisa lanjut ke TTD Pimpinan — masih menunggu: ' + kurangs.join(' & ') + '.';
+        if (typeof showToast === 'function') showToast(msgLock, 'warn');
+        else alert(msgLock);
+        return;
+      }
+    }
+    list[idx].status = nextSt;
     list[idx].updatedAt = Date.now();
     saveQueue_(list);
     if (typeof window.pushAntreanItemToSheet_ === 'function') window.pushAntreanItemToSheet_(list[idx]);
     window.renderAntreanTtd_();
-    if (typeof showToast === 'function') showToast('Status ' + nomor + ' diperbarui: ' + (STATUS_LABELS[sel.value] || sel.value));
+    if (typeof showToast === 'function') showToast('Status ' + nomor + ' diperbarui: ' + (STATUS_LABELS[nextSt] || nextSt));
   });
 
   window.__seSyncGenFieldsToggleLabel_ = function(isOpen) {
