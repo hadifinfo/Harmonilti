@@ -5995,13 +5995,16 @@
 
       window.ensureSeSigAssetsDataUrlInClone_ = async function (cloneEl) {
         if (!cloneEl) return;
+        window.__seLastImgDiag = [];
         const imgs = Array.from(cloneEl.querySelectorAll('.se-sig-stamp, .se-sig-ttd, .se-sig-paraf'));
         for (const img of imgs) {
           const src = String(img.getAttribute('src') || '').trim();
+          const role = /se-sig-stamp/i.test(img.className) ? 'Stempel' : (/se-sig-paraf/i.test(img.className) ? 'Paraf' : 'TTD1');
           if (!src || src.startsWith('data:image/')) continue;
 
           // 1) Coba fetch langsung dengan CORS (jika URL mendukung CORS)
           let converted = '';
+          let reason = '';
           try {
             const resp = await fetch(src, { mode: 'cors' });
             if (resp.ok) {
@@ -6019,23 +6022,33 @@
           // 2) Jika URL Google Drive terblokir CORS -> konversi lewat proxy Apps Script (?action=img_data&id=...)
           if (!converted) {
             const driveId = extractDriveIdFromUrl_(src);
-            if (driveId) {
-              if (window.__seDriveImgDataCache[driveId]) {
-                converted = window.__seDriveImgDataCache[driveId];
-              } else if (typeof callSheetApi === 'function') {
-                try {
-                  const pr = await callSheetApi('GET', { action: 'img_data', id: driveId });
-                  if (pr && pr.ok && pr.dataUrl && String(pr.dataUrl).startsWith('data:image/')) {
-                    converted = String(pr.dataUrl);
-                    window.__seDriveImgDataCache[driveId] = converted;
-                  } else if (pr && !pr.ok) {
-                    console.warn('[SE img_data]', driveId, pr.error || 'gagal');
-                  }
-                } catch (_prErr) {
-                  console.warn('[SE img_data err]', driveId, _prErr);
+            if (!driveId) {
+              reason = 'NO_ID:' + src.slice(0, 40);
+            } else if (window.__seDriveImgDataCache[driveId]) {
+              converted = window.__seDriveImgDataCache[driveId];
+            } else if (typeof callSheetApi !== 'function') {
+              reason = 'NO_API';
+            } else {
+              try {
+                const pr = await callSheetApi('GET', { action: 'img_data', id: driveId });
+                if (pr && pr.ok && pr.dataUrl && String(pr.dataUrl).startsWith('data:image/')) {
+                  converted = String(pr.dataUrl);
+                  window.__seDriveImgDataCache[driveId] = converted;
+                } else if (pr && pr.ok && !pr.dataUrl) {
+                  reason = 'BACKEND_BELUM_V213';
+                } else if (pr && !pr.ok) {
+                  reason = 'PROXY_ERR:' + String(pr.error || 'gagal').slice(0, 80);
+                } else {
+                  reason = 'PROXY_EMPTY';
                 }
+              } catch (_prErr) {
+                reason = 'FETCH_ERR:' + String((_prErr && _prErr.message) || _prErr).slice(0, 80);
+                console.warn('[SE img_data err]', driveId, _prErr);
               }
             }
+          }
+          if (!converted && reason) {
+            window.__seLastImgDiag.push(role + '=' + reason);
           }
 
           // 3) Fallback terakhir ke aset otomatis data:image/ yang sudah ada di cache/memori
@@ -8578,7 +8591,8 @@
       });
       var _diagText = 'TTD1:' + _diag.ttd1 + ' • Stempel:' + _diag.stamp + ' • QR:' + _diag.qr + ' • TTD2:' + _diag.ttd2;
       if (_diag.ttd1 === 'URL(CORS)' || _diag.stamp === 'URL(CORS)') {
-        setSePdfStatusBadge_('loading', 'Perhatian: Aset Drive terblokir CORS', 'Surat ' + nomorStr + ' memiliki link Drive lintas domain yang sering dilewati html2canvas. Gunakan mode Aset Otomatis (data base64) agar TTD1 & Stempel selalu tercetak. [' + _diagText + ']', '');
+        var _why = (Array.isArray(window.__seLastImgDiag) && window.__seLastImgDiag.length) ? (' | Sebab: ' + window.__seLastImgDiag.join('; ')) : '';
+        setSePdfStatusBadge_('loading', 'Aset Drive terblokir CORS [v247]', 'Surat ' + nomorStr + ' [' + _diagText + ']' + _why, '');
       } else {
         setSePdfStatusBadge_('loading', 'Menyimpan PDF ke Google Drive...', 'Surat ' + nomorStr + ' sedang diproses. [' + _diagText + ']', '');
       }
