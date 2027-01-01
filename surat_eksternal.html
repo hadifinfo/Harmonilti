@@ -3453,6 +3453,7 @@
       var _isEvalMode = document.body.classList.contains('se-eval-kop-mode');
       var _protectPaper = Boolean(window.__seInlineTextEdited || (_lockedNo && (window.__seFullEditDirty || _hasSaved || _isEvalMode)));
       if (!_force && _protectPaper) {
+        if (typeof window.__sePatchPreviewInPlace_ === 'function') window.__sePatchPreviewInPlace_();
         if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
         if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
         if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
@@ -3510,7 +3511,12 @@
           .replaceAll('[Alamat Lengkap Karyawan]', mkAddrAny_('Isi alamat lengkap karyawan'))
           .replaceAll('[Alamat Lengkap Pihak Kedua]', mkAddrAny_('Isi alamat lengkap Pihak Kedua'));
       }
-      document.getElementById('previewContent').innerHTML = htmlOut;
+      if (window.__seHasManualPreviewEdit && typeof window.__sePatchPreviewInPlace_ === 'function' && window.__sePatchPreviewInPlace_()) {
+        // Editan langsung dipertahankan: hanya nilai yang berubah dari panel kiri yang diperbarui per-titik!
+      } else {
+        document.getElementById('previewContent').innerHTML = htmlOut;
+        if (typeof window.__seCapturePrevFieldSnap_ === 'function') window.__seCapturePrevFieldSnap_();
+      }
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
       if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
       if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
@@ -11568,6 +11574,234 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
+})();
+</script>
+
+
+<script>
+(function() {
+  var WATCH_IDS = ['genDivisi','genJenis','genSifat','genTanggal','genTujuan','genPerihal','genSigner','genSignerRole','kpkDurasiBulan','kpkTglBerakhirInput','kpkGapok','kpkTunjOps','kpkTunjPerf','kpkLemburJam','kpkLembur','kpkBonus'];
+  var MONTHS_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  var _prevSnap = {};
+  var _lastJenis = '';
+  var _lastNonEmptyTujuan = '';
+  window.__seHasManualPreviewEdit = false;
+
+  function fmtDateId(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    return Number(m[3]) + ' ' + (MONTHS_ID[Number(m[2]) - 1] || m[2]) + ' ' + m[1];
+  }
+  function fmtRpPlain(v) {
+    var n = Number(String(v || '').replace(/[^\d]/g, '')) || 0;
+    return n.toLocaleString('id-ID');
+  }
+  function readWatchSnap() {
+    var s = {};
+    WATCH_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) s[id] = String(el.value || '');
+    });
+    return s;
+  }
+  window.__seCapturePrevFieldSnap_ = function() {
+    _prevSnap = readWatchSnap();
+    _lastJenis = _prevSnap.genJenis || '';
+    if (String(_prevSnap.genTujuan || '').trim().length >= 2) {
+      _lastNonEmptyTujuan = String(_prevSnap.genTujuan).trim();
+    }
+  };
+
+  function replaceTextNodes(root, oldStr, newStr) {
+    if (!root || !oldStr || oldStr === newStr || oldStr.length < 2) return 0;
+    var count = 0;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.indexOf(oldStr) !== -1) {
+        node.nodeValue = node.nodeValue.split(oldStr).join(newStr);
+        count++;
+      }
+    }
+    return count;
+  }
+
+  function buildCandidatePairs(id, oldVal, newVal) {
+    var pairs = [];
+    var o = String(oldVal || '').trim();
+    var n = String(newVal || '').trim();
+    if (!o || o === n) return pairs;
+    if (id === 'genTanggal' || id === 'kpkTglBerakhirInput') {
+      var oId = fmtDateId(o);
+      var nId = fmtDateId(n);
+      if (oId && nId && oId !== nId) pairs.push([oId, nId]);
+    } else if (/^kpk(Gapok|TunjOps|TunjPerf|Lembur|Bonus)$/.test(id)) {
+      var oRp = fmtRpPlain(o);
+      var nRp = fmtRpPlain(n);
+      if (oRp && nRp && oRp !== nRp) pairs.push([oRp, nRp]);
+    } else if (o.length >= 2 && n.length >= 1) {
+      pairs.push([o, n]);
+    }
+    return pairs;
+  }
+
+  window.__sePatchPreviewInPlace_ = function() {
+    var prev = document.getElementById('previewContent');
+    if (!prev) return false;
+    var nextSnap = readWatchSnap();
+    var salaryChanged = false;
+
+    // 1. Update kpk inline spans using REAL data-kpk-field keys
+    var kpkMap = {
+      kpkGapok: 'gapok',
+      kpkTunjOps: 'tunjOps',
+      kpkTunjPerf: 'tunjPerf',
+      kpkLemburJam: 'lemburJam',
+      kpkLembur: 'lembur',
+      kpkBonus: 'bonus',
+      kpkDurasiBulan: 'durasi',
+      kpkTglBerakhirInput: 'tglBerakhir'
+    };
+    Object.keys(kpkMap).forEach(function(id) {
+      if (nextSnap[id] !== _prevSnap[id]) {
+        salaryChanged = true;
+        var fieldKey = kpkMap[id];
+        var val = nextSnap[id] || '';
+        var displayVal = /^kpk(Gapok|TunjOps|TunjPerf|Lembur|Bonus)$/.test(id)
+          ? fmtRpPlain(val)
+          : (id === 'kpkTglBerakhirInput' ? (fmtDateId(val) || val) : val);
+        prev.querySelectorAll('[data-kpk-field="' + fieldKey + '"]').forEach(function(sp) {
+          sp.textContent = displayVal;
+        });
+      }
+    });
+    if (salaryChanged) {
+      try {
+        if (typeof recalcSalaryTableFromDom_ === 'function') recalcSalaryTableFromDom_(prev);
+      } catch (_e) {}
+    }
+
+    // 2. Surgically replace changed text values (keeping all manual edits intact!)
+    WATCH_IDS.forEach(function(id) {
+      if (id === 'genJenis') return;
+      if (nextSnap[id] !== _prevSnap[id]) {
+        var oldV = _prevSnap[id];
+        var newV = nextSnap[id];
+        if (id === 'genTujuan') {
+          var oT = String(oldV || '').trim() || _lastNonEmptyTujuan;
+          var nT = String(newV || '').trim();
+          if (oT && nT && oT !== nT) {
+            replaceTextNodes(prev, oT, nT);
+            if (oT.toUpperCase() !== oT) replaceTextNodes(prev, oT.toUpperCase(), nT.toUpperCase());
+            _lastNonEmptyTujuan = nT;
+          }
+          // Always re-lookup NIK & Alamat on name change
+          if (typeof window.lookupEmpNik_ === 'function') {
+            var foundNik = String(window.lookupEmpNik_(nT) || '').trim();
+            prev.querySelectorAll('[data-kpk-field="nik"]').forEach(function(sp) {
+              sp.textContent = foundNik || 'Isi NIK / No. KTP karyawan';
+              sp.setAttribute('data-auto-filled-for', foundNik ? nT : '');
+            });
+            var nh = document.getElementById('genNipHint');
+            if (nh) nh.textContent = foundNik ? ('NIK otomatis: ' + foundNik) : '';
+          }
+          if (typeof window.lookupEmpAlamat_ === 'function') {
+            var foundAddr = String(window.lookupEmpAlamat_(nT) || '').trim();
+            prev.querySelectorAll('[data-kpk-field="alamat"]').forEach(function(sp) {
+              sp.textContent = foundAddr || 'Isi alamat lengkap karyawan';
+              sp.setAttribute('data-auto-filled-for', foundAddr ? nT : '');
+            });
+            var ah = document.getElementById('genAlamatHint');
+            if (ah) ah.textContent = foundAddr ? 'Alamat otomatis terisi' : '';
+          }
+        } else {
+          var pairs = buildCandidatePairs(id, oldV, newV);
+          pairs.forEach(function(p) {
+            replaceTextNodes(prev, p[0], p[1]);
+          });
+        }
+      }
+    });
+
+    _prevSnap = nextSnap;
+    _lastJenis = nextSnap.genJenis || _lastJenis;
+    if (String(nextSnap.genTujuan || '').trim().length >= 2) {
+      _lastNonEmptyTujuan = String(nextSnap.genTujuan).trim();
+    }
+    return true;
+  };
+
+  function bindSlotSync() {
+    var prev = document.getElementById('previewContent');
+    if (prev) {
+      prev.addEventListener('input', function() {
+        window.__seHasManualPreviewEdit = true;
+        var rst = document.getElementById('btnResetInlineEdit');
+        if (rst) rst.classList.remove('hidden');
+      });
+    }
+    // Capture fresh snapshot the instant user toggles Edit Langsung!
+    var btnEdit = document.getElementById('btnToggleInlineEdit');
+    if (btnEdit) {
+      btnEdit.addEventListener('click', function() {
+        window.__seCapturePrevFieldSnap_();
+      }, true);
+    }
+    var btnReset = document.getElementById('btnResetInlineEdit');
+    if (btnReset) {
+      btnReset.addEventListener('click', function() {
+        window.__seHasManualPreviewEdit = false;
+        window.__seInlineTextEdited = false;
+        if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview({ force: true });
+      }, true);
+    }
+    var selJenis = document.getElementById('genJenis');
+    if (selJenis) {
+      selJenis.addEventListener('focus', function() { _lastJenis = selJenis.value; });
+      selJenis.addEventListener('change', function(e) {
+        if (window.__seHasManualPreviewEdit && selJenis.value !== _lastJenis) {
+          var ok = confirm('Mengganti Jenis Surat akan mereset editan langsung Anda di panel kanan. Lanjutkan?');
+          if (!ok) {
+            selJenis.value = _lastJenis;
+            e.stopImmediatePropagation();
+            return;
+          }
+          window.__seHasManualPreviewEdit = false;
+          window.__seInlineTextEdited = false;
+        }
+        _lastJenis = selJenis.value;
+      }, true);
+    }
+    var dModal = document.getElementById('draftGenModal');
+    if (dModal) {
+      dModal.addEventListener('click', function(e) {
+        if (e.target && e.target.closest && e.target.closest('[data-draft-load]')) {
+          setTimeout(function() {
+            window.__seHasManualPreviewEdit = true;
+            window.__seCapturePrevFieldSnap_();
+          }, 150);
+        }
+      });
+    }
+    // Also listen directly to left-panel fields in capture phase so datalist/paste always triggers patch
+    WATCH_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (!el || id === 'genJenis') return;
+      ['change', 'input'].forEach(function(evt) {
+        el.addEventListener(evt, function() {
+          if (window.__seHasManualPreviewEdit || window.__seInlineTextEdited) {
+            setTimeout(function() {
+              if (typeof window.__sePatchPreviewInPlace_ === 'function') window.__sePatchPreviewInPlace_();
+            }, 0);
+          }
+        });
+      });
+    });
+    setTimeout(window.__seCapturePrevFieldSnap_, 400);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSlotSync);
+  else bindSlotSync();
 })();
 </script>
 
