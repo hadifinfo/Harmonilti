@@ -6122,30 +6122,71 @@
           || /^\.{3,}$/.test(String(txt || '').trim());
       }
       function extractEmpSignatoryName_() {
+        // Ambil nama Pihak Pertama agar TIDAK PERNAH salah terpilih sebagai Pihak Kedua
+        const signerEl = document.getElementById('genSigner') || document.getElementById('genPenandatangan');
+        const pihak1 = String((signerEl && signerEl.value) || '').trim();
+        const isPihak1 = function (nm) {
+          return Boolean(pihak1 && nm && namesMatchStrict_(nm, pihak1));
+        };
+        const cleanCand = function (raw) {
+          return String(raw || '').replace(/^[\s(]+|[\s)]+$/g, '').trim();
+        };
+
+        // 1) Prioritas tertinggi: cek kolom Pihak Kedua langsung di surat preview
         const preview = document.getElementById('previewContent');
         if (preview) {
+          // Cari kolom yang jelas bertuliskan "Pihak Kedua" / "Yang Menerima" / "Penerima Kuasa"
+          let targetBox = null;
           const slot = preview.querySelector('.se-emp-sig-space') || (preview.querySelectorAll('.sig-space').length >= 2 ? preview.querySelectorAll('.sig-space')[1] : null);
           if (slot) {
-            const box = slot.closest('td, .sig-col, .sig-single') || slot.parentElement;
-            if (box) {
-              // 1) Prioritaskan elemen .sig-name
-              const sigNameEl = box.querySelector('.sig-name');
-              if (sigNameEl && sigNameEl.textContent) {
-                const sn = sigNameEl.textContent.replace(/^[\s(]+|[\s)]+$/g, '').trim();
-                if (!isGenericSigLabel_(sn)) return sn;
+            targetBox = slot.closest('td, .sig-col') || slot.parentElement;
+          }
+          // Jika kolom hasil slot ternyata mengandung nama Pihak Pertama (mis. template terbalik seperti Surat Kuasa),
+          // cari kolom lain di tabel/sig-grid yang bukan Pihak Pertama
+          if (targetBox) {
+            const checkName = function (box) {
+              const snEl = box.querySelector('.sig-name');
+              if (snEl && snEl.textContent) {
+                const sn = cleanCand(snEl.textContent);
+                if (!isGenericSigLabel_(sn) && !isPihak1(sn)) return sn;
               }
-              // 2) Ambil elemen strong/b/u dari BAWAH (di bawah kotak TTD), lewati label seperti "Pihak Kedua"
-              const candidates = Array.from(box.querySelectorAll('strong, b, u')).reverse();
-              for (const el of candidates) {
-                const txt = String(el.textContent || '').replace(/^[\s(]+|[\s)]+$/g, '').trim();
-                if (!isGenericSigLabel_(txt)) return txt;
+              const cands = Array.from(box.querySelectorAll('strong, b, u')).reverse();
+              for (const el of cands) {
+                const tx = cleanCand(el.textContent);
+                if (!isGenericSigLabel_(tx) && !isPihak1(tx)) return tx;
+              }
+              return '';
+            };
+            const foundInSlot = checkName(targetBox);
+            if (foundInSlot) return foundInSlot;
+            // Coba kolom saudara (sibling) di dalam .sig-grid / tr
+            const grid = targetBox.closest('.sig-grid, tr');
+            if (grid) {
+              const cols = Array.from(grid.children).filter(el => el !== targetBox);
+              for (const col of cols) {
+                const foundSib = checkName(col);
+                if (foundSib) return foundSib;
               }
             }
           }
         }
+
+        // 2) Fallback: field genTujuan (Nama Pihak Kedua di generator)
         const meta = (typeof getGenMeta === 'function') ? getGenMeta() : {};
-        const mn = String(meta.nama || '').trim();
-        return isGenericSigLabel_(mn) ? '' : mn;
+        const mn = cleanCand(meta.nama || '');
+        if (!isGenericSigLabel_(mn) && !isPihak1(mn)) return mn;
+
+        // 3) Fallback: field pihak/penerima dari item antrean yang sedang dibuka
+        try {
+          const lockedNo = String(window.__seFullEditLockedNomor || '').trim().toLowerCase();
+          if (lockedNo && typeof window.loadAntreanQueue_ === 'function') {
+            const q = window.loadAntreanQueue_() || [];
+            const it = q.find(x => String(x.nomor || '').trim().toLowerCase() === lockedNo);
+            const pk = cleanCand((it && (it.pihak || it.penerima)) || '');
+            if (!isGenericSigLabel_(pk) && !isPihak1(pk)) return pk;
+          }
+        } catch (_qe) {}
+        return '';
       }
       window.guardSeSignatoryBeforePrint_ = function () {
         const preview = document.getElementById('previewContent');
