@@ -1239,9 +1239,13 @@
             <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
             <span>Reset Isi</span>
           </button>
-          <button id="btnCopyLetter" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-            <i data-lucide="copy" class="w-4 h-4"></i>
-            <span>Salin</span>
+          <button id="btnSaveDraftGen" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition shadow-sm" title="Simpan draf kerja tanpa mengirim ke Antrean TTD">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Simpan Draf</span>
+          </button>
+          <button id="btnOpenDraftModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition" title="Buka & lanjutkan draf tersimpan">
+            <i data-lucide="folder-open" class="w-4 h-4"></i>
+            <span>Ambil Draf <span id="badgeDraftGenCount" class="ml-0.5 px-1.5 py-0.5 rounded-full bg-sky-200/80 text-sky-900 text-[10px] font-bold">0</span></span>
           </button>
           <div id="printMenuWrap" class="hidden relative">
             <button id="btnPrintLetter" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold whitespace-nowrap transition">
@@ -11284,6 +11288,237 @@
       }
     }
   }, true);
+})();
+</script>
+
+
+<!-- Modal Ambil Draf Generator (v273) -->
+<div id="draftGenModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+  <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-sky-50">
+      <div>
+        <h3 class="text-sm font-bold text-slate-900">Draf Generator Tersimpan</h3>
+        <p id="draftGenSyncHint" class="text-[11px] text-slate-500">Tersimpan lokal &amp; sinkron ke Sheet Draf_Generator (belum masuk Antrean TTD).</p>
+      </div>
+      <button id="btnCloseDraftModal" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold">Tutup</button>
+    </div>
+    <div id="draftGenList" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var STORE_KEY = 'lti_se_gen_drafts_v1';
+  var FIELD_IDS = ['genDivisi','genJenis','genKopSuratSelect','genSifat','genTanggal','genPerihal','genTujuan','genSigner','genSignerRole','genPembuat','genBodyCustom','genTemplateUsulan'];
+  window.__seActiveDraftId = '';
+
+  function esc(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveLocal(arr) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(Array.isArray(arr) ? arr : [])); } catch (e) {}
+    updateBadge(arr);
+  }
+  function updateBadge(arr) {
+    var list = Array.isArray(arr) ? arr : loadLocal();
+    var el = document.getElementById('badgeDraftGenCount');
+    if (el) el.textContent = String(list.length);
+  }
+  function fmtTime(iso) {
+    if (!iso) return '-';
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return String(iso); }
+  }
+  function readSnapshot() {
+    var fields = {};
+    FIELD_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) fields[id] = el.value;
+    });
+    var prev = document.getElementById('letterPreview') || document.getElementById('genPreviewSheet');
+    var inlineHtml = '';
+    if (prev && prev.getAttribute('contenteditable') === 'true') inlineHtml = prev.innerHTML;
+    var judul = (fields.genPerihal || '').trim() || (fields.genTemplateUsulan || '').trim() || 'Draf Tanpa Judul';
+    var jenisEl = document.getElementById('genJenis');
+    var jenisTxt = (jenisEl && jenisEl.options && jenisEl.selectedIndex >= 0) ? jenisEl.options[jenisEl.selectedIndex].text : (fields.genJenis || '-');
+    var penerima = (fields.genTujuan || '').trim() || '-';
+    var pembuat = (typeof window.__seGetCurrentUserName_ === 'function' && window.__seGetCurrentUserName_()) || (fields.genPembuat || '').trim() || 'Admin';
+    return {
+      id: window.__seActiveDraftId || ('DRF-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase()),
+      judul: judul,
+      jenisSurat: jenisTxt,
+      penerima: penerima,
+      pembuat: pembuat,
+      updatedAt: new Date().toISOString(),
+      payload: { fields: fields, inlineHtml: inlineHtml }
+    };
+  }
+  function applySnapshot(d) {
+    if (!d || !d.payload) return;
+    window.__seActiveDraftId = d.id || '';
+    var fields = d.payload.fields || {};
+    FIELD_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el && Object.prototype.hasOwnProperty.call(fields, id)) {
+        el.value = fields[id];
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    if (d.payload.inlineHtml) {
+      setTimeout(function() {
+        var prev = document.getElementById('letterPreview') || document.getElementById('genPreviewSheet');
+        if (prev) prev.innerHTML = d.payload.inlineHtml;
+      }, 80);
+    }
+    closeModal();
+    if (typeof showToast === 'function') showToast('Draf "' + (d.judul || '-') + '" dimuat ke Generator.');
+  }
+  function renderList() {
+    var box = document.getElementById('draftGenList');
+    if (!box) return;
+    var items = loadLocal().slice().sort(function(a, b) {
+      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+    });
+    updateBadge(items);
+    if (!items.length) {
+      box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">Belum ada draf tersimpan.<br>Klik <strong>Simpan Draf</strong> di Generator untuk menyimpan progres kerja Anda.</div>';
+      return;
+    }
+    box.innerHTML = items.map(function(it) {
+      var activeBadge = (window.__seActiveDraftId && window.__seActiveDraftId === it.id)
+        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Sedang dibuka</span>'
+        : '';
+      return '<div class="p-3 rounded-xl border border-slate-200 bg-white hover:border-sky-300 transition flex flex-wrap items-center justify-between gap-3">' +
+        '<div class="min-w-0 flex-1">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<span class="font-bold text-xs text-slate-900 truncate">' + esc(it.judul || 'Draf Tanpa Judul') + '</span>' +
+            activeBadge +
+          '</div>' +
+          '<div class="text-[11px] text-slate-500 mt-0.5">' +
+            esc(it.jenisSurat || '-') + ' • Penerima: ' + esc(it.penerima || '-') +
+          '</div>' +
+          '<div class="text-[10.5px] text-slate-400 mt-0.5">' +
+            'Oleh: ' + esc(it.pembuat || '-') + ' • Disimpan: ' + esc(fmtTime(it.updatedAt)) +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<button type="button" data-draft-load="' + esc(it.id) + '" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold">Lanjutkan</button>' +
+          '<button type="button" data-draft-del="' + esc(it.id) + '" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-[11px] font-semibold">Hapus</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function setHint(txt, cls) {
+    var el = document.getElementById('draftGenSyncHint');
+    if (el) { el.textContent = txt; el.className = 'text-[11px] ' + (cls || 'text-slate-500'); }
+  }
+  function pullFromSheet() {
+    if (typeof callSheetApi !== 'function') return Promise.resolve();
+    setHint('Menarik draf terbaru dari Sheet Draf_Generator...', 'text-sky-700');
+    return callSheetApi('GET', { action: 'listdrafgen' }).then(function(res) {
+      if (res && res.ok && Array.isArray(res.items)) {
+        var map = {};
+        loadLocal().forEach(function(x) { if (x && x.id) map[x.id] = x; });
+        res.items.forEach(function(x) {
+          if (!x || !x.id) return;
+          if (!map[x.id] || String(x.updatedAt || '') >= String(map[x.id].updatedAt || '')) {
+            map[x.id] = x;
+          }
+        });
+        var merged = Object.values(map);
+        saveLocal(merged);
+        renderList();
+        setHint('Tersinkron dengan Sheet Draf_Generator (' + merged.length + ' draf).', 'text-emerald-700');
+      } else {
+        setHint('Mode lokal aktif (update Apps Script v220 untuk sinkron lintas perangkat).', 'text-amber-700');
+      }
+    }).catch(function() {
+      setHint('Mode lokal aktif (gagal terhubung ke Sheet Draf_Generator).', 'text-amber-700');
+    });
+  }
+  function saveDraft() {
+    var snap = readSnapshot();
+    window.__seActiveDraftId = snap.id;
+    var list = loadLocal();
+    var idx = list.findIndex(function(x) { return x && x.id === snap.id; });
+    if (idx >= 0) list[idx] = snap;
+    else list.unshift(snap);
+    saveLocal(list);
+    if (typeof showToast === 'function') showToast('Draf "' + snap.judul + '" disimpan.');
+    if (typeof callSheetApi === 'function') {
+      callSheetApi('POST', { action: 'savedrafgen', draft: snap }).catch(function() {});
+    }
+  }
+  function deleteDraft(id, silent) {
+    var list = loadLocal().filter(function(x) { return x && x.id !== id; });
+    saveLocal(list);
+    if (window.__seActiveDraftId === id) window.__seActiveDraftId = '';
+    renderList();
+    if (!silent && typeof showToast === 'function') showToast('Draf dihapus.');
+    if (typeof callSheetApi === 'function') {
+      callSheetApi('POST', { action: 'deletedrafgen', id: id }).catch(function() {});
+    }
+  }
+  function openModal() {
+    var m = document.getElementById('draftGenModal');
+    if (m) m.classList.remove('hidden');
+    renderList();
+    pullFromSheet();
+  }
+  function closeModal() {
+    var m = document.getElementById('draftGenModal');
+    if (m) m.classList.add('hidden');
+  }
+  function bind() {
+    var bSave = document.getElementById('btnSaveDraftGen');
+    var bOpen = document.getElementById('btnOpenDraftModal');
+    var bClose = document.getElementById('btnCloseDraftModal');
+    var modal = document.getElementById('draftGenModal');
+    if (bSave) bSave.addEventListener('click', saveDraft);
+    if (bOpen) bOpen.addEventListener('click', openModal);
+    if (bClose) bClose.addEventListener('click', closeModal);
+    if (modal) {
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) closeModal();
+        var lBtn = e.target.closest('[data-draft-load]');
+        if (lBtn) {
+          var id = lBtn.getAttribute('data-draft-load');
+          var found = loadLocal().find(function(x) { return x && x.id === id; });
+          if (found) applySnapshot(found);
+          return;
+        }
+        var dBtn = e.target.closest('[data-draft-del]');
+        if (dBtn) {
+          var did = dBtn.getAttribute('data-draft-del');
+          if (confirm('Hapus draf ini?')) deleteDraft(did, false);
+        }
+      });
+    }
+    var bSfg = document.getElementById('btnSaveFromGen');
+    if (bSfg) {
+      bSfg.addEventListener('click', function() {
+        var activeId = window.__seActiveDraftId;
+        if (activeId) {
+          setTimeout(function() { deleteDraft(activeId, true); }, 1200);
+        }
+      });
+    }
+    updateBadge();
+    setTimeout(pullFromSheet, 1500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
 })();
 </script>
 
