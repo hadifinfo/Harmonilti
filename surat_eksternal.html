@@ -4568,6 +4568,7 @@
       if (method === 'GET') {
         let u = `${cfg.url}?action=${encodeURIComponent(payload.action || 'pull')}&token=${encodeURIComponent(cfg.token)}`;
         if (payload.nomor) u += `&nomor=${encodeURIComponent(String(payload.nomor).trim())}`;
+        if (payload.id) u += `&id=${encodeURIComponent(String(payload.id).trim())}`;
         if (payload.payload) u += `&payload=${encodeURIComponent(typeof payload.payload === 'string' ? payload.payload : JSON.stringify(payload.payload))}`;
         const res = await fetch(u, { method: 'GET', redirect: 'follow' });
         text = await res.text();
@@ -6027,8 +6028,12 @@
                   if (pr && pr.ok && pr.dataUrl && String(pr.dataUrl).startsWith('data:image/')) {
                     converted = String(pr.dataUrl);
                     window.__seDriveImgDataCache[driveId] = converted;
+                  } else if (pr && !pr.ok) {
+                    console.warn('[SE img_data]', driveId, pr.error || 'gagal');
                   }
-                } catch (_prErr) {}
+                } catch (_prErr) {
+                  console.warn('[SE img_data err]', driveId, _prErr);
+                }
               }
             }
           }
