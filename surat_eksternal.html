@@ -9234,7 +9234,7 @@
         _finalizePublish_(nomor, nomor);
       }
     } else if (act === 'toggleacc') {
-      var roleKey = btn.dataset.role || '';
+      var roleKey = actBtn.dataset.role || '';
       var actorRole = (typeof window.__seGetCurrentUserRole_ === 'function' && window.__seGetCurrentUserRole_()) || '';
       if (actorRole) {
         if (roleKey === 'bendahara' && actorRole !== 'admin' && actorRole !== 'akses_khusus') {
