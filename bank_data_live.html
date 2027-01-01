@@ -145,7 +145,8 @@
           { id: 'evaluasi', label: 'Tahunan & Tindak Lanjut', desc: 'Program berhasil vs menurun + 5 langkah aksi', icon: 'bar-chart-3' },
           { id: 'live_fin', label: 'Keuangan Privat & Reguler (Live)', desc: 'Himpunan invoice & evaluasi program live', icon: 'database' },
           { id: 'keu_peserta', label: 'Keuangan per Peserta', desc: 'Rekap kas & tagihan per peserta (terpisah: Daurah, Privat, Reguler)', icon: 'user-check' },
-          { id: 'tx_admin', label: 'Transaksi Admin', desc: 'Laporan per transaksi & rekap kas per admin dari awal sampai sekarang', icon: 'receipt' }
+          { id: 'tx_admin', label: 'Transaksi Admin', desc: 'Laporan per transaksi & rekap kas per admin dari awal sampai sekarang', icon: 'receipt' },
+          { id: 'audit_bank', label: 'Audit & Pengamatan', desc: 'Dropdown 6 analisa: kelengkapan, metode/bank, piutang, duplikat, ujroh & lintas program', icon: 'shield-check' }
         ]
       },
       {
@@ -213,6 +214,9 @@
       txAdminPage: 1,
       txAdminRoleFilter: 'ALL',
       txAdminShowHeaders: false,
+      auditMode: 'audit_kosong',
+      auditSearch: '',
+      auditFilter: 'ALL',
       // Catatan Peserta
       pYear: 'ALL',
       pBatch: 'ALL',
@@ -732,17 +736,48 @@
       };
     }
 
-    function loadAdminTransactions(force) {
+    const ADM_TX_LOCAL_CACHE_KEY = 'lti_admin_tx_local_cache_v1';
+    const ADM_TX_AUTO_REFRESH_MS = 15 * 60 * 1000; // 15 menit
+    let __admTxAutoTimer = null;
+
+    function hydrateAdminTxFromLocal_() {
+      if (state.txAdminData) return;
+      try {
+        const raw = localStorage.getItem(ADM_TX_LOCAL_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.ok && Array.isArray(parsed.items)) {
+            state.txAdminData = parsed;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function ensureAdminTxAutoRefresh_() {
+      if (__admTxAutoTimer) return;
+      __admTxAutoTimer = setInterval(() => {
+        if (state.tab === 'tx_admin' || state.tab === 'audit_bank') {
+          loadAdminTransactions(false, true);
+        }
+      }, ADM_TX_AUTO_REFRESH_MS);
+    }
+
+    function loadAdminTransactions(forceRefreshBackend, silentBackground) {
+      hydrateAdminTxFromLocal_();
+      ensureAdminTxAutoRefresh_();
       if (state.txAdminLoading) return;
-      if (state.txAdminData && !state.txAdminData.isFallback && !force) return;
-      state.txAdminLoading = true;
-      state.txAdminError = '';
-      if (state.tab === 'tx_admin') render();
+      if (state.txAdminData && !state.txAdminData.isFallback && !forceRefreshBackend && !silentBackground) return;
+
+      if (!silentBackground) {
+        state.txAdminLoading = true;
+        state.txAdminError = '';
+        if (state.tab === 'tx_admin' || state.tab === 'audit_bank') render();
+      }
 
       let baseUrl = DEFAULT_URL;
       try { baseUrl = localStorage.getItem(URL_KEY) || DEFAULT_URL; } catch (e) {}
       const sep = baseUrl.includes('?') ? '&' : '?';
-      const url = baseUrl + sep + 'action=admin_tx&_t=' + Date.now();
+      const url = baseUrl + sep + 'action=admin_tx' + (forceRefreshBackend ? '&refresh=1' : '') + '&_t=' + Date.now();
 
       fetch(url, { method: 'GET', redirect: 'follow', cache: 'no-store' })
         .then(res => res.json())
@@ -751,15 +786,18 @@
           if (json && json.ok && Array.isArray(json.items)) {
             state.txAdminData = json;
             state.txAdminError = '';
-          } else {
-            state.txAdminError = (json && json.error) || 'Endpoint action=admin_tx belum aktif — deploy Code_LTI_Quran_V7_TransaksiAdminPeran_Full.txt.';
+            try { localStorage.setItem(ADM_TX_LOCAL_CACHE_KEY, JSON.stringify(json)); } catch (e) {}
+          } else if (!silentBackground) {
+            state.txAdminError = (json && json.error) || 'Endpoint action=admin_tx belum aktif — deploy Code_LTI_Quran_V9_FastCacheAuto_Full.txt.';
           }
-          if (state.tab === 'tx_admin') render();
+          if (state.tab === 'tx_admin' || state.tab === 'audit_bank') render();
         })
         .catch(err => {
           state.txAdminLoading = false;
-          state.txAdminError = 'Gagal memuat riwayat penuh admin (' + (err && err.message ? err.message : 'koneksi gagal') + ').';
-          if (state.tab === 'tx_admin') render();
+          if (!silentBackground) {
+            state.txAdminError = 'Gagal memuat riwayat penuh admin (' + (err && err.message ? err.message : 'koneksi gagal') + ').';
+          }
+          if (state.tab === 'tx_admin' || state.tab === 'audit_bank') render();
         });
     }
 
@@ -854,8 +892,10 @@
     };
 
     function renderTxAdmin() {
+      hydrateAdminTxFromLocal_();
+      ensureAdminTxAutoRefresh_();
       if (!state.txAdminData && !state.txAdminLoading && !state.txAdminError) {
-        setTimeout(() => loadAdminTransactions(false), 0);
+        setTimeout(() => loadAdminTransactions(false, false), 0);
       }
       const { ds, filtered, roleMap } = getTxAdminFiltered_();
       const isFallback = !!ds.isFallback;
@@ -989,7 +1029,7 @@
               <span class="opacity-80">Deploy <code>Code_LTI_Quran_V7_TransaksiAdminPeran_Full.txt</code> di Apps Script Bank Data agar <strong>seluruh transaksi &amp; judul kolom asli</strong> terbaca lengkap.</span>
             </div>`
           : `<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-[11px] text-emerald-800">
-              <strong>Aman Tanpa Tebak-Tebakan (V7):</strong> Semua baris tetap utuh (${fmtNum(ds.daurahRows || 0)} Daurah + ${fmtNum(ds.invRows || 0)} INV). Pilih peran pada kartu masing-masing admin (<strong>CRM</strong> / <strong>Admin Peserta</strong> / <strong>Admin Bendahara</strong>) — tersimpan otomatis di perangkat ini.
+              <strong>Cache Cepat &amp; Auto-Update (15 menit):</strong> ${ds.cacheCreatedAt ? 'Snapshot <strong>' + esc(ds.cacheCreatedAt) + '</strong> • ' : ''}${fmtNum(ds.daurahRows || 0)} Daurah + ${fmtNum(ds.invRows || 0)} INV. Pilih peran pada kartu masing-masing admin — tersimpan otomatis di perangkat ini.
             </div>`);
 
       return `<div class="space-y-4">
@@ -1077,6 +1117,367 @@
             <button type="button" ${state.txAdminPage <= 1 ? 'disabled' : ''} onclick="window.txAdminSetPage(${state.txAdminPage - 1})" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 disabled:opacity-40 hover:bg-slate-50">← Sebelumnya</button>
             <span class="text-[11px] text-slate-500">Hal. ${state.txAdminPage} dari ${totalPages}</span>
             <button type="button" ${state.txAdminPage >= totalPages ? 'disabled' : ''} onclick="window.txAdminSetPage(${state.txAdminPage + 1})" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 disabled:opacity-40 hover:bg-slate-50">Berikutnya →</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+
+    // ── Audit & Pengamatan Bank Data (1 Dropdown untuk 6 Laporan Analisa) ──
+    const AUDIT_MODES = [
+      { id: 'audit_kosong', label: '1. Audit Kelengkapan Data (Admin / Bukti / Tanggal Kosong)' },
+      { id: 'rekap_metode', label: '2. Rekap Metode / Rekening Pembayaran (Cek Mutasi Bank)' },
+      { id: 'piutang_inv', label: '3. Piutang, Partial & GalBay (Khusus Himpunan INV)' },
+      { id: 'cek_duplikat', label: '4. Deteksi Input Ganda (Duplikat Tanggal+Nama+Nominal+Metode)' },
+      { id: 'ujroh_vs_trx', label: '5. Perbandingan Ujroh Admin vs Volume Transaksi' },
+      { id: 'konversi_lintas', label: '6. Peserta Lintas Program (Konversi Daurah → Privat/Reguler)' }
+    ];
+
+    window.auditSetMode = function(val) {
+      state.auditMode = val || 'audit_kosong';
+      state.auditSearch = '';
+      state.auditFilter = 'ALL';
+      render();
+    };
+    window.auditSetFilter = function(val) {
+      state.auditFilter = val || 'ALL';
+      render();
+    };
+    window.auditSetSearch = function(val) {
+      state.auditSearch = val || '';
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById('auditSearchInput');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }, 0);
+    };
+    window.auditRefresh = function() {
+      loadAdminTransactions(true);
+    };
+
+    function getAuditBaseItems_() {
+      const ds = (state.txAdminData && !state.txAdminData.error) ? state.txAdminData : normalizeTxAdminFallback_();
+      return { ds, items: ds.items || [] };
+    }
+
+    function computeAuditReport_(mode, ds, items) {
+      const q = String(state.auditSearch || '').trim().toLowerCase();
+      const flt = state.auditFilter || 'ALL';
+      const normName = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const hasUrl = s => /^https?:\/\//i.test(String(s || '').trim());
+
+      if (mode === 'audit_kosong') {
+        const missAdmin = items.filter(x => !x.admin || x.admin === 'Belum Diisi');
+        const missBukti = items.filter(x => !hasUrl(x.bukti));
+        const missTgl = items.filter(x => !String(x.tgl || '').trim() || x.tgl === '-');
+        const flagged = items.filter(x => {
+          const mA = !x.admin || x.admin === 'Belum Diisi';
+          const mB = !hasUrl(x.bukti);
+          const mT = !String(x.tgl || '').trim() || x.tgl === '-';
+          if (flt === 'ADMIN') return mA;
+          if (flt === 'BUKTI') return mB;
+          if (flt === 'TGL') return mT;
+          return mA || mB || mT;
+        }).filter(x => !q || [x.nama, x.admin, x.program, x.nomorInv, x.tgl, x.kategori].join(' ').toLowerCase().includes(q));
+        const pctClean = items.length ? Math.round(((items.length - items.filter(x => (!x.admin || x.admin === 'Belum Diisi') || !hasUrl(x.bukti) || !String(x.tgl || '').trim() || x.tgl === '-').length) / items.length) * 100) : 0;
+        return {
+          title: 'Audit Kelengkapan Data',
+          desc: 'Menemukan baris yang belum punya nama admin, link bukti transfer, atau tanggal transaksi.',
+          kpis: [
+            { l: 'Admin Belum Diisi', v: fmtNum(missAdmin.length), s: fmtRp(missAdmin.reduce((a,b)=>a+Number(b.nominal||0),0)), tone: 'amber' },
+            { l: 'Tanpa Bukti Link', v: fmtNum(missBukti.length), s: 'Tidak ada URL bukti', tone: 'rose' },
+            { l: 'Tanpa Tanggal', v: fmtNum(missTgl.length), s: 'Tanggal kosong / "-"', tone: 'slate' },
+            { l: 'Tingkat Lengkap', v: pctClean + '%', s: 'Dari ' + fmtNum(items.length) + ' baris', tone: 'emerald' }
+          ],
+          filters: [
+            { id: 'ALL', l: 'Semua Bermasalah' },
+            { id: 'ADMIN', l: 'Admin Kosong' },
+            { id: 'BUKTI', l: 'Tanpa Bukti' },
+            { id: 'TGL', l: 'Tanpa Tanggal' }
+          ],
+          headers: ['Tanggal','Sumber','Admin','Nama','Program','Nominal','Kekurangan'],
+          rows: flagged.slice(0, 300).map(x => {
+            const miss = [];
+            if (!x.admin || x.admin === 'Belum Diisi') miss.push('Admin');
+            if (!hasUrl(x.bukti)) miss.push('Bukti');
+            if (!String(x.tgl || '').trim() || x.tgl === '-') miss.push('Tgl');
+            return [x.tgl || '-', x.kategori, x.admin || 'Belum Diisi', x.nama || '-', x.program || '-', fmtRp(x.nominal), miss.join(', ')];
+          }),
+          csvRows: flagged.map(x => [x.tgl||'', x.kategori, x.admin||'Belum Diisi', x.nama||'', x.program||'', Number(x.nominal||0), (!x.admin||x.admin==='Belum Diisi'?'Admin ':'')+(!hasUrl(x.bukti)?'Bukti ':'')+(!String(x.tgl||'').trim()?'Tgl':'')]),
+          note: flagged.length > 300 ? `Menampilkan 300 dari ${fmtNum(flagged.length)} baris bermasalah. Gunakan Unduh CSV untuk daftar lengkap.` : ''
+        };
+      }
+
+      if (mode === 'rekap_metode') {
+        const map = {};
+        items.forEach(x => {
+          if (flt === 'DAURAH' && x.kategori !== 'Daurah') return;
+          if (flt === 'INV' && x.kategori !== 'Privat & Reguler') return;
+          const m = String(x.metode || '').trim() || 'Belum Diisi';
+          if (!map[m]) map[m] = { metode: m, trx: 0, nom: 0, dTrx: 0, iTrx: 0, last: '' };
+          map[m].trx++;
+          map[m].nom += Number(x.nominal || 0);
+          if (x.kategori === 'Daurah') map[m].dTrx++; else map[m].iTrx++;
+          if (x.iso && x.iso > map[m].last) map[m].last = x.iso;
+        });
+        const list = Object.values(map).sort((a,b) => b.nom - a.nom)
+          .filter(x => !q || x.metode.toLowerCase().includes(q));
+        const totNom = list.reduce((a,b)=>a+b.nom, 0);
+        const top = list[0];
+        return {
+          title: 'Rekap Metode / Rekening Pembayaran',
+          desc: 'Pengelompokan uang masuk per kanal/bank/metode agar mudah dicocokkan ke mutasi rekening koran.',
+          kpis: [
+            { l: 'Total Kanal/Metode', v: fmtNum(list.length), s: 'Sesuai filter sumber', tone: 'sky' },
+            { l: 'Total Nominal', v: fmtRp(totNom), s: fmtNum(list.reduce((a,b)=>a+b.trx,0)) + ' transaksi', tone: 'emerald' },
+            { l: 'Kanal Terbesar', v: top ? top.metode : '-', s: top ? fmtRp(top.nom) : 'Rp 0', tone: 'violet' },
+            { l: 'Kosong / Belum Diisi', v: fmtNum((map['Belum Diisi'] && map['Belum Diisi'].trx) || 0), s: fmtRp((map['Belum Diisi'] && map['Belum Diisi'].nom) || 0), tone: 'amber' }
+          ],
+          filters: [
+            { id: 'ALL', l: 'Semua Sumber' },
+            { id: 'DAURAH', l: 'Daurah' },
+            { id: 'INV', l: 'Privat & Reguler' }
+          ],
+          headers: ['Metode / Rekening','Jumlah Trx','Daurah','INV','Total Nominal','Porsi','Terakhir'],
+          rows: list.map(x => [x.metode, fmtNum(x.trx), fmtNum(x.dTrx), fmtNum(x.iTrx), fmtRp(x.nom), (totNom ? Math.round((x.nom/totNom)*100) : 0) + '%', x.last || '-']),
+          csvRows: list.map(x => [x.metode, x.trx, x.dTrx, x.iTrx, x.nom, totNom ? ((x.nom/totNom)*100).toFixed(1)+'%' : '0%', x.last || '']),
+          note: ''
+        };
+      }
+
+      if (mode === 'piutang_inv') {
+        const invs = items.filter(x => x.kategori === 'Privat & Reguler');
+        const hasTotalCol = invs.some(x => Number(x.total || 0) > 0);
+        const byStatus = {};
+        let totTagih = 0, totBayar = 0, totSisa = 0;
+        const rowsObj = invs.map(x => {
+          const tagih = Number(x.total || 0);
+          const bayar = Number(x.nominal || 0);
+          const sisa = tagih > 0 ? Math.max(0, tagih - bayar) : 0;
+          totTagih += tagih; totBayar += bayar; totSisa += sisa;
+          const st = x.status || '-';
+          if (!byStatus[st]) byStatus[st] = { c: 0, s: 0 };
+          byStatus[st].c++; byStatus[st].s += sisa;
+          return Object.assign({}, x, { _tagih: tagih, _bayar: bayar, _sisa: sisa });
+        }).filter(x => {
+          if (flt === 'SISA') return x._sisa > 0;
+          if (flt !== 'ALL') return x.status === flt;
+          return true;
+        }).filter(x => !q || [x.nama, x.nomorInv, x.program, x.admin, x.status].join(' ').toLowerCase().includes(q))
+          .sort((a,b) => (b._sisa - a._sisa) || (b._tagih - a._tagih));
+        return {
+          title: 'Piutang, Partial & GalBay (Himpunan INV)',
+          desc: hasTotalCol
+            ? 'Membandingkan total tagihan (kolom P) dengan nominal bayar (kolom T) di seluruh Himpunan INV.'
+            : 'Menampilkan status INV. Deploy backend V8 agar kolom Total Tagihan (kolom P) ikut terhitung sebagai sisa piutang.',
+          kpis: [
+            { l: 'Total Tagihan (INV)', v: hasTotalCol ? fmtRp(totTagih) : 'Perlu V8', s: fmtNum(invs.length) + ' invoice', tone: 'slate' },
+            { l: 'Sudah Terbayar', v: fmtRp(totBayar), s: totTagih ? Math.round((totBayar/totTagih)*100) + '% tertagih' : 'Dari kolom bayar', tone: 'emerald' },
+            { l: 'Sisa Piutang', v: hasTotalCol ? fmtRp(totSisa) : 'Perlu V8', s: 'Partial + belum lunas', tone: 'rose' },
+            { l: 'GalBay / Partial', v: fmtNum(((byStatus['GalBay']&&byStatus['GalBay'].c)||0)) + ' / ' + fmtNum(((byStatus['Partial']&&byStatus['Partial'].c)||0)), s: 'GalBay / Partial', tone: 'amber' }
+          ],
+          filters: [
+            { id: 'ALL', l: 'Semua INV' },
+            { id: 'SISA', l: 'Ada Sisa > 0' },
+            { id: 'Partial', l: 'Partial' },
+            { id: 'GalBay', l: 'GalBay' },
+            { id: 'INV Keluar', l: 'INV Keluar' },
+            { id: 'Paid', l: 'Paid' }
+          ],
+          headers: ['Tanggal','Nomor INV','Nama','Admin','Status','Total Tagihan','Nominal Bayar','Sisa'],
+          rows: rowsObj.slice(0, 300).map(x => [x.tgl||'-', x.nomorInv||'-', x.nama||'-', x.admin||'-', x.status||'-', fmtRp(x._tagih), fmtRp(x._bayar), fmtRp(x._sisa)]),
+          csvRows: rowsObj.map(x => [x.tgl||'', x.nomorInv||'', x.nama||'', x.admin||'', x.status||'', x._tagih, x._bayar, x._sisa]),
+          note: rowsObj.length > 300 ? `Menampilkan 300 dari ${fmtNum(rowsObj.length)} invoice. Unduh CSV untuk seluruh data.` : ''
+        };
+      }
+
+      if (mode === 'cek_duplikat') {
+        const g = {};
+        items.forEach(x => {
+          const nom = Number(x.nominal || 0);
+          if (nom <= 0) return;
+          const k = [String(x.iso || x.tgl || '').trim(), normName(x.nama), nom, normName(x.metode)].join('|');
+          if (!g[k]) g[k] = { key: k, tgl: x.tgl || x.iso || '-', nama: x.nama || '-', nom, metode: x.metode || '-', kategori: x.kategori, count: 0, admins: new Set() };
+          g[k].count++;
+          g[k].admins.add(x.admin || 'Belum Diisi');
+        });
+        const dups = Object.values(g).filter(x => x.count >= 2)
+          .filter(x => !q || [x.nama, x.tgl, x.metode, Array.from(x.admins).join(' ')].join(' ').toLowerCase().includes(q))
+          .sort((a,b) => ((b.count-1)*b.nom) - ((a.count-1)*a.nom));
+        const extraNom = dups.reduce((a,b) => a + (b.count - 1) * b.nom, 0);
+        const extraCnt = dups.reduce((a,b) => a + (b.count - 1), 0);
+        return {
+          title: 'Deteksi Input Ganda (Duplikat)',
+          desc: 'Kelompok baris yang memiliki tanggal, nama, nominal, dan metode persis sama (perlu dicek manual: cicilan sah atau double-entry).',
+          kpis: [
+            { l: 'Kelompok Duplikat', v: fmtNum(dups.length), s: 'Muncul >= 2 kali', tone: 'rose' },
+            { l: 'Baris Kelebihan', v: fmtNum(extraCnt), s: 'Kandidat double-entry', tone: 'amber' },
+            { l: 'Potensi Selisih Kas', v: fmtRp(extraNom), s: 'Bila semua ternyata ganda', tone: 'violet' },
+            { l: 'Total Data Diperiksa', v: fmtNum(items.length), s: 'Daurah + INV', tone: 'slate' }
+          ],
+          filters: [{ id: 'ALL', l: 'Semua Duplikat' }],
+          headers: ['Tanggal','Nama','Metode','Nominal Satuan','Muncul','Potensi Dobel','Admin Terlibat'],
+          rows: dups.slice(0, 300).map(x => [x.tgl, x.nama, x.metode, fmtRp(x.nom), x.count + 'x', fmtRp((x.count-1)*x.nom), Array.from(x.admins).join(', ')]),
+          csvRows: dups.map(x => [x.tgl, x.nama, x.metode, x.nom, x.count, (x.count-1)*x.nom, Array.from(x.admins).join(', ')]),
+          note: 'Penting: tidak semua duplikat otomatis salah — misalnya pembayaran 2 kursi/2 peserta dengan nama sama pada hari yang sama tetap sah.'
+        };
+      }
+
+      if (mode === 'ujroh_vs_trx') {
+        const admins = ds.admins || [];
+        const ujrohRaw = ds.ujrohAdmin || (state.liveData && state.liveData.daurah && state.liveData.daurah.finance && state.liveData.daurah.finance.ujrohAdmin) || [];
+        const list = admins.filter(a => !q || String(a.admin||'').toLowerCase().includes(q));
+        return {
+          title: 'Ujroh Admin vs Volume Transaksi',
+          desc: 'Membandingkan beban kerja masing-masing admin (jumlah transaksi & nominal) dengan data tab "Ujroh Admin" bila tersedia.',
+          kpis: [
+            { l: 'Admin Aktif', v: fmtNum(admins.length), s: 'Dari transaksi riil', tone: 'sky' },
+            { l: 'Total Nominal Dikelola', v: fmtRp(ds.totalNominal || 0), s: fmtNum(ds.totalCount || 0) + ' trx', tone: 'emerald' },
+            { l: 'Baris Ujroh Admin', v: fmtNum(ujrohRaw.length), s: ujrohRaw.length ? 'Tab Ujroh Admin terbaca' : 'Kosong / perlu V8', tone: 'amber' },
+            { l: 'Rata-rata / Admin', v: admins.length ? fmtRp((ds.totalNominal||0)/admins.length) : 'Rp 0', s: 'Rata-rata nominal', tone: 'slate' }
+          ],
+          filters: [{ id: 'ALL', l: 'Semua Admin' }],
+          headers: ['Admin','Total Trx','Daurah','INV','Total Nominal','Rata-rata/Trx','Rentang Tanggal'],
+          rows: list.map(a => [a.admin, fmtNum(a.txCount), fmtNum(a.daurahCount), fmtNum(a.invCount), fmtRp(a.totalNominal), fmtRp(a.txCount ? a.totalNominal/a.txCount : 0), (a.firstDate||'-') + ' s.d. ' + (a.lastDate||'-')]),
+          csvRows: list.map(a => [a.admin, a.txCount, a.daurahCount, a.invCount, a.totalNominal, a.txCount ? Math.round(a.totalNominal/a.txCount) : 0, a.firstDate||'', a.lastDate||'']),
+          note: ujrohRaw.length
+            ? `Tab "Ujroh Admin" terbaca (${ujrohRaw.length} baris). Karena format kolom tiap sheet berbeda, daftar mentahnya dapat dilihat dengan tombol "Lihat Kolom Asli Sheet" di tab Transaksi Admin.`
+            : 'Tab "Ujroh Admin" belum terbaca dari sheet (kosong atau belum deploy V8). Tabel di atas menampilkan produktivitas volume transaksi tiap admin.'
+        };
+      }
+
+      // konversi_lintas
+      const pMap = {};
+      items.forEach(x => {
+        const key = normName(x.nama);
+        if (!key || key === '-' || key.length < 2) return;
+        if (!pMap[key]) pMap[key] = { nama: x.nama, dTrx: 0, iTrx: 0, dNom: 0, iNom: 0, programs: new Set() };
+        const p = pMap[key];
+        if (x.kategori === 'Daurah') { p.dTrx++; p.dNom += Number(x.nominal || 0); }
+        else { p.iTrx++; p.iNom += Number(x.nominal || 0); }
+        if (x.program) p.programs.add(x.program);
+      });
+      const allP = Object.values(pMap);
+      const bothP = allP.filter(p => p.dTrx > 0 && p.iTrx > 0);
+      const repeatD = allP.filter(p => p.dTrx >= 2);
+      const shown = allP.filter(p => {
+        if (flt === 'BOTH') return p.dTrx > 0 && p.iTrx > 0;
+        if (flt === 'REPEAT_D') return p.dTrx >= 2;
+        if (flt === 'INV_ONLY') return p.iTrx > 0 && p.dTrx === 0;
+        return true;
+      }).filter(p => !q || p.nama.toLowerCase().includes(q))
+        .sort((a,b) => (b.dNom+b.iNom) - (a.dNom+a.iNom));
+      const dUniq = allP.filter(p => p.dTrx > 0).length;
+      const convPct = dUniq ? ((bothP.length / dUniq) * 100).toFixed(1) : '0.0';
+      return {
+        title: 'Peserta Lintas Program (Konversi Daurah → Privat/Reguler)',
+        desc: 'Melacak peserta yang tercatat di kedua jalur (Daurah dan INV Privat/Reguler) serta peserta Daurah yang kembali mendaftar (>= 2x).',
+        kpis: [
+          { l: 'Total Nama Unik', v: fmtNum(allP.length), s: 'Gabungan Daurah + INV', tone: 'slate' },
+          { l: 'Lintas Program', v: fmtNum(bothP.length), s: convPct + '% dari peserta Daurah', tone: 'emerald' },
+          { l: 'Repeat Daurah (>=2x)', v: fmtNum(repeatD.length), s: 'Peserta loyal Daurah', tone: 'sky' },
+          { l: 'Khusus INV Saja', v: fmtNum(allP.filter(p=>p.iTrx>0&&p.dTrx===0).length), s: 'Tidak lewat Daurah', tone: 'violet' }
+        ],
+        filters: [
+          { id: 'ALL', l: 'Semua Peserta' },
+          { id: 'BOTH', l: 'Lintas (Daurah + INV)' },
+          { id: 'REPEAT_D', l: 'Repeat Daurah (>=2x)' },
+          { id: 'INV_ONLY', l: 'INV Saja' }
+        ],
+        headers: ['Nama Peserta','Trx Daurah','Nominal Daurah','Trx INV','Nominal INV','Total Nilai','Jml Program'],
+        rows: shown.slice(0, 300).map(p => [p.nama, fmtNum(p.dTrx), fmtRp(p.dNom), fmtNum(p.iTrx), fmtRp(p.iNom), fmtRp(p.dNom+p.iNom), fmtNum(p.programs.size)]),
+        csvRows: shown.map(p => [p.nama, p.dTrx, p.dNom, p.iTrx, p.iNom, p.dNom+p.iNom, p.programs.size]),
+        note: shown.length > 300 ? `Menampilkan 300 dari ${fmtNum(shown.length)} peserta. Unduh CSV untuk seluruh daftar.` : ''
+      };
+    }
+
+    window.auditExportCsv = function() {
+      const { ds, items } = getAuditBaseItems_();
+      const rep = computeAuditReport_(state.auditMode || 'audit_kosong', ds, items);
+      const escCsv = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const lines = [rep.headers.map(escCsv).join(',')];
+      (rep.csvRows || []).forEach(r => lines.push(r.map(escCsv).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Audit_BankData_' + (state.auditMode || 'audit') + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
+    };
+
+    function renderAuditBank() {
+      hydrateAdminTxFromLocal_();
+      ensureAdminTxAutoRefresh_();
+      if (!state.txAdminData && !state.txAdminLoading && !state.txAdminError) {
+        setTimeout(() => loadAdminTransactions(false, false), 0);
+      }
+      const { ds, items } = getAuditBaseItems_();
+      const mode = state.auditMode || 'audit_kosong';
+      const rep = computeAuditReport_(mode, ds, items);
+      const toneMap = {
+        emerald: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+        sky: 'bg-sky-50 border-sky-200 text-sky-900',
+        amber: 'bg-amber-50 border-amber-200 text-amber-900',
+        rose: 'bg-rose-50 border-rose-200 text-rose-900',
+        violet: 'bg-violet-50 border-violet-200 text-violet-900',
+        slate: 'bg-white border-slate-200 text-slate-900'
+      };
+      const optHtml = AUDIT_MODES.map(m => `<option value="${esc(m.id)}" ${m.id === mode ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+      const fltHtml = (rep.filters || []).map(f => {
+        const act = (state.auditFilter || 'ALL') === f.id;
+        return `<button type="button" onclick="window.auditSetFilter('${esc(f.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition ${act ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}">${esc(f.l)}</button>`;
+      }).join('');
+      const kpiHtml = (rep.kpis || []).map(k => `<div class="p-3.5 rounded-2xl border ${toneMap[k.tone] || toneMap.slate}">
+        <div class="text-[11px] font-bold opacity-75">${esc(k.l)}</div>
+        <div class="mt-1 text-lg sm:text-xl font-black truncate" title="${esc(k.v)}">${esc(k.v)}</div>
+        <div class="text-[10px] opacity-70 truncate">${esc(k.s)}</div>
+      </div>`).join('');
+      const theadHtml = rep.headers.map(h => `<th class="px-3 py-2 whitespace-nowrap">${esc(h)}</th>`).join('');
+      const tbodyHtml = rep.rows.length
+        ? rep.rows.map(r => `<tr class="border-t border-slate-100 hover:bg-slate-50/80">${r.map(c => `<td class="px-3 py-2 text-[11px] text-slate-700 whitespace-nowrap">${esc(c)}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${rep.headers.length}" class="px-4 py-8 text-center text-xs text-slate-400">Tidak ada data untuk filter ini.</td></tr>`;
+
+      return `<div class="space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 class="text-lg sm:text-xl font-black text-slate-900">Audit &amp; Pengamatan Bank Data</h1>
+            <p class="text-xs text-slate-500 mt-0.5">${esc(rep.desc)}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.auditRefresh()" class="px-3 py-2 rounded-xl text-xs font-bold border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">${state.txAdminLoading ? 'Memuat...' : 'Muat Ulang Data'}</button>
+            <button type="button" onclick="window.auditExportCsv()" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 transition">Unduh CSV (${fmtNum((rep.csvRows||[]).length)})</button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-emerald-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1 min-w-[260px]">
+            <label for="auditModeSelect" class="text-xs font-extrabold text-emerald-900 whitespace-nowrap">Pilih Laporan:</label>
+            <select id="auditModeSelect" onchange="window.auditSetMode(this.value)" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600">
+              ${optHtml}
+            </select>
+          </div>
+          <span class="text-[11px] text-slate-500">Sumber aktif: <strong>${fmtNum(items.length)}</strong> baris (${fmtNum(ds.daurahRows||0)} Daurah + ${fmtNum(ds.invRows||0)} INV)</span>
+        </div>
+
+        ${state.txAdminLoading ? `<div class="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs text-sky-800 font-semibold">⏳ Memuat seluruh baris Bank Data...</div>` : ''}
+        ${ds.isFallback ? `<div class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">Mode sementara (cache terbatas). Deploy <code>Code_LTI_Quran_V8_AuditPengamatan_Full.txt</code> agar kolom <strong>Total Tagihan INV</strong> dan <strong>Ujroh Admin</strong> terbaca lengkap.</div>` : ''}
+        ${rep.note ? `<div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] text-slate-600">${esc(rep.note)}</div>` : ''}
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${kpiHtml}</div>
+
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">${fltHtml}</div>
+            <input id="auditSearchInput" type="search" value="${esc(state.auditSearch || '')}" oninput="window.auditSetSearch(this.value)" placeholder="Cari nama, metode, INV, admin..." class="w-full sm:w-64 px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                <tr>${theadHtml}</tr>
+              </thead>
+              <tbody>${tbodyHtml}</tbody>
+            </table>
           </div>
         </div>
       </div>`;
@@ -2120,6 +2521,7 @@
       else if (state.tab === 'live_fin') root.innerHTML = renderLiveFin();
       else if (state.tab === 'keu_peserta') root.innerHTML = renderKeuPeserta();
       else if (state.tab === 'tx_admin') root.innerHTML = renderTxAdmin();
+      else if (state.tab === 'audit_bank') root.innerHTML = renderAuditBank();
       else if (state.tab === 'tim_staf_kontak') root.innerHTML = renderStafKontak();
       else if (state.tab.startsWith('keg_')) root.innerHTML = renderKegiatanRiwayat();
       else if (state.tab.startsWith('tim_')) root.innerHTML = renderTimPanitia();
