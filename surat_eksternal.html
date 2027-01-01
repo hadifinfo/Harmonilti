@@ -553,7 +553,7 @@
         right: 0 !important;
         width: 100% !important;
         margin: 0 !important;
-        padding: 4mm 12mm 7mm 12mm !important;
+        padding: 4mm 12mm 0mm 12mm !important;
         background: #ffffff !important;
         box-sizing: border-box !important;
         z-index: 20 !important;
@@ -2255,7 +2255,18 @@
       return { hari, tgl: String(d), bulan: bulanNama, tahun: String(y), full: `${d} ${bulanNama} ${y}` };
     }
 
-    function sigTwoCol(leftHead, leftOrg, leftName, leftRole, rightHead, rightOrg, rightName, rightRole, leftMeterai = false, rightMeterai = false) {
+    function _slotSpan(slot, val, upper) {
+      var s = String(val == null ? '' : val);
+      if (upper) s = s.toUpperCase();
+      return '<span data-slot="' + slot + '"' + (upper ? ' data-slot-case="upper"' : '') + '>' + escapeHtml(s) + '</span>';
+    }
+
+    function sigTwoCol(leftHead, leftOrg, leftName, leftRole, rightHead, rightOrg, rightName, rightRole, leftMeterai = false, rightMeterai = false, slotMap = null) {
+      const _sf = (val, spec) => {
+        if (!spec) return escapeHtml(val);
+        if (typeof spec === 'string') return _slotSpan(spec, val, false);
+        return _slotSpan(spec.slot, val, !!spec.upper);
+      };
       return `
         <div class="sig-grid">
           <div>
@@ -2263,8 +2274,8 @@
             ${leftOrg ? `<div class="sig-org">${escapeHtml(leftOrg)}</div>` : ''}
             <div class="sig-space se-lti-sig-space">${leftMeterai ? '<span style="border:1px dashed #cbd5e1;padding:4px 8px;border-radius:4px;position:relative;z-index:0;">Meterai Rp10.000</span>' : ''}</div>
             <div class="sig-line">
-              <div class="sig-name">${escapeHtml(leftName)}</div>
-              ${leftRole ? `<div class="sig-role">${escapeHtml(leftRole)}</div>` : ''}
+              <div class="sig-name">${_sf(leftName, slotMap && slotMap.leftName)}</div>
+              ${leftRole ? `<div class="sig-role">${_sf(leftRole, slotMap && slotMap.leftRole)}</div>` : ''}
             </div>
           </div>
           <div>
@@ -2272,23 +2283,28 @@
             ${rightOrg ? `<div class="sig-org">${escapeHtml(rightOrg)}</div>` : ''}
             <div class="sig-space se-emp-sig-space">${rightMeterai ? '<span style="border:1px dashed #cbd5e1;padding:4px 8px;border-radius:4px;position:relative;z-index:0;">Meterai Rp10.000</span>' : ''}</div>
             <div class="sig-line">
-              <div class="sig-name">${escapeHtml(rightName)}</div>
-              ${rightRole ? `<div class="sig-role">${escapeHtml(rightRole)}</div>` : ''}
+              <div class="sig-name">${_sf(rightName, slotMap && slotMap.rightName)}</div>
+              ${rightRole ? `<div class="sig-role">${_sf(rightRole, slotMap && slotMap.rightRole)}</div>` : ''}
             </div>
           </div>
         </div>
       `;
     }
 
-    function sigSingleRight(dateLine, authLabel, name, role) {
+    function sigSingleRight(dateLine, authLabel, name, role, opts = null) {
+      const dateHtml = (opts && opts.datePrefix !== undefined && opts.dateVal !== undefined)
+        ? `${escapeHtml(opts.datePrefix)}${_slotSpan('dtFull', opts.dateVal)}`
+        : escapeHtml(dateLine);
+      const nameHtml = (opts && opts.slotSigner) ? _slotSpan('signer', name, !!opts.signerUpper) : escapeHtml(name);
+      const roleHtml = (opts && opts.slotSigner) ? _slotSpan('signerRole', role) : escapeHtml(role);
       return `
         <div class="sig-single">
-          <div class="sig-date">${escapeHtml(dateLine)}</div>
+          <div class="sig-date">${dateHtml}</div>
           ${authLabel ? `<div class="sig-head">Disahkan oleh: <strong>${escapeHtml(authLabel)}</strong></div>` : ''}
           <div class="sig-space se-lti-sig-space"></div>
           <div class="sig-line">
-            <div class="sig-name">${escapeHtml(name)}</div>
-            ${role ? `<div class="sig-role">${escapeHtml(role)}</div>` : ''}
+            <div class="sig-name">${nameHtml}</div>
+            ${role ? `<div class="sig-role">${roleHtml}</div>` : ''}
           </div>
         </div>
       `;
@@ -2308,11 +2324,18 @@
     };
 
     window.buildUsulanTemplateHtml_ = function(tplKey, ctx) {
-      var nomor = escapeHtml(ctx.nomor || '');
-      var dt = ctx.dt || { hari: '-', tgl: '-', bulan: '-', tahun: '-' };
-      var signer = escapeHtml(ctx.signer || 'Rohidul Afkar');
-      var signerRole = escapeHtml(ctx.signerRole || 'Manajer Pengembangan SDM Yayasan Tarbiyyah Islamiyyah');
-      var tujuan = escapeHtml(ctx.tujuan || '[Nama Lengkap Karyawan]');
+      var nomor = _slotSpan('nomor', ctx.nomor || '');
+      var _dtRaw = ctx.dt || { hari: '-', tgl: '-', bulan: '-', tahun: '-', full: '-' };
+      var dt = {
+        hari: _slotSpan('dtHari', _dtRaw.hari || '-'),
+        tgl: _slotSpan('dtTgl', _dtRaw.tgl || '-'),
+        bulan: _slotSpan('dtBulan', _dtRaw.bulan || '-'),
+        tahun: _slotSpan('dtTahun', _dtRaw.tahun || '-'),
+        full: _slotSpan('dtFull', _dtRaw.full || '-')
+      };
+      var signer = _slotSpan('signer', ctx.signer || 'Rohidul Afkar');
+      var signerRole = _slotSpan('signerRole', ctx.signerRole || 'Manajer Pengembangan SDM Yayasan Tarbiyyah Islamiyyah');
+      var tujuan = _slotSpan('tujuan', ctx.tujuan || '[Nama Lengkap Karyawan]');
       var headerCommon = function(judul) {
         return `
           <div class="doc-title">${judul}</div>
@@ -2820,21 +2843,21 @@
       } else if (typeKey === 'KPK_PKT') {
         htmlOut = `
           <div class="doc-title">AKAD KARYAWAN TETAP</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">Nomor: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
+          <p>Pada hari ini <strong>${_slotSpan('dtHari', dt.hari)}</strong>, tanggal <strong>${_slotSpan('dtTgl', dt.tgl)}</strong> bulan <strong>${_slotSpan('dtBulan', dt.bulan)}</strong> tahun <strong>${_slotSpan('dtTahun', dt.tahun)}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
           <div class="parties-box">
             <div class="parties-heading">1. Pihak Pertama</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(signer)}</strong></td></tr>
-              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${escapeHtml(signerRole)}</td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${_slotSpan('signer', signer)}</strong></td></tr>
+              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${_slotSpan('signerRole', signerRole)}</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>Jl. Pahlawan No. 64, Bandung</td></tr>
             </table>
             <p class="parties-note">Dalam melakukan perbuatan hukum ini bertindak atas nama <strong>Lembaga Tarbiyyah Islamiyyah (LTI)</strong> selanjutnya disebut <strong>Pihak Pertama</strong>.</p>
             <div class="parties-sep"></div>
             <div class="parties-heading">2. Pihak Kedua</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(tujuan)}</strong></td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${_slotSpan('tujuan', tujuan)}</strong></td></tr>
               <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
             </table>
@@ -2852,7 +2875,7 @@
           </ol>
 
           <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad</span></div>
-          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> dengan Jabatan sebagai <strong>${escapeHtml(perihal)}</strong>. Uraian pekerjaan (<em>Job Description</em>) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.</p>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> dengan Jabatan sebagai <strong>${_slotSpan('perihal', perihal)}</strong>. Uraian pekerjaan (<em>Job Description</em>) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.</p>
 
           <div class="pasal-title">Pasal 4<span class="pasal-sub">Ruang Lingkup Pekerjaan</span></div>
           <p class="align-left" style="margin-bottom:4px;">Tanggung jawab utama Pihak Kedua sesuai jabatan tersebut meliputi:</p>
@@ -2977,22 +3000,22 @@
           </ol>
 
           <p style="margin-top:12px;">Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
-          <p class="align-left" style="margin-top:6px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah Bandung', signer.toUpperCase(), signerRole, 'Pihak Kedua', 'Karyawan', tujuan, '')}
+          <p class="align-left" style="margin-top:6px;">Bandung, ${_slotSpan('dtFull', dt.full)}</p>
+          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah Bandung', signer.toUpperCase(), signerRole, 'Pihak Kedua', 'Karyawan', tujuan, '', false, false, { leftName: { slot: 'signer', upper: true }, leftRole: 'signerRole', rightName: 'tujuan' })}
         `;
       } else if (typeKey === 'KPK_PKP') {
         htmlOut = `
           <div class="doc-title">AKAD KARYAWAN MASA PERCOBAAN</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">Nomor: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
+          <p>Pada hari ini <strong>${_slotSpan('dtHari', dt.hari)}</strong>, tanggal <strong>${_slotSpan('dtTgl', dt.tgl)}</strong> bulan <strong>${_slotSpan('dtBulan', dt.bulan)}</strong> tahun <strong>${_slotSpan('dtTahun', dt.tahun)}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
           <div class="parties-box">
             <div class="parties-heading">1. Pihak Kesatu</div>
-            <p class="parties-note"><strong>${escapeHtml(signer.toUpperCase())}</strong> (${escapeHtml(signerRole)}), bertindak untuk dan atas nama Lembaga Tarbiyyah Islamiyyah Bandung, selanjutnya disebut sebagai <strong>Pihak Kesatu</strong>.</p>
+            <p class="parties-note"><strong>${_slotSpan('signer', signer, true)}</strong> (${_slotSpan('signerRole', signerRole)}), bertindak untuk dan atas nama Lembaga Tarbiyyah Islamiyyah Bandung, selanjutnya disebut sebagai <strong>Pihak Kesatu</strong>.</p>
             <div class="parties-sep"></div>
             <div class="parties-heading">2. Pihak Kedua</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(tujuan.toUpperCase())}</strong></td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${_slotSpan('tujuan', tujuan, true)}</strong></td></tr>
               <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
             </table>
@@ -3002,7 +3025,7 @@
           <div class="pasal-title">Pasal 1<span class="pasal-sub">Ruang Lingkup Pekerjaan dan Kewajiban Karyawan</span></div>
           <p class="align-left" style="margin-bottom:4px;">Pekerjaan yang akan diserahkan oleh Pihak Pertama kepada Pihak Kedua adalah sebagai berikut:</p>
           <ol>
-            <li>Menjalankan tugas pokok dan fungsi sebagai <strong>${escapeHtml(perihal)}</strong>.</li>
+            <li>Menjalankan tugas pokok dan fungsi sebagai <strong>${_slotSpan('perihal', perihal)}</strong>.</li>
             ${customHtml ? `<li>${customHtml}</li>` : '<li>Melaksanakan tugas harian sesuai arahan Kepala Divisi serta menyusun laporan aktivitas berkala.</li>'}
           </ol>
           <p>Evaluasi kinerja akan terus dilakukan selama masa percobaan dan menjadi dasar pertimbangan kelayakan pengangkatan sebagai karyawan tetap.</p>
@@ -3078,20 +3101,20 @@
             <li>Setelah periode akad berakhir, perjanjian kerja dinyatakan berakhir dan kedua belah pihak tidak lagi memiliki kewajiban apapun satu sama lain.</li>
           </ol>
           <p style="margin-top:12px;">Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
-          <p class="align-left" style="margin-top:6px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Pihak Kesatu', 'Lembaga Tarbiyyah Islamiyyah Bandung', signer.toUpperCase(), signerRole, 'Pihak Kedua', 'Karyawan', tujuan, '')}
+          <p class="align-left" style="margin-top:6px;">Bandung, ${_slotSpan('dtFull', dt.full)}</p>
+          ${sigTwoCol('Pihak Kesatu', 'Lembaga Tarbiyyah Islamiyyah Bandung', signer.toUpperCase(), signerRole, 'Pihak Kedua', 'Karyawan', tujuan, '', false, false, { leftName: { slot: 'signer', upper: true }, leftRole: 'signerRole', rightName: 'tujuan' })}
         `;
       } else if (typeKey === 'KPK_PKK') {
         htmlOut = `
           <div class="doc-title">AKAD KARYAWAN</div>
-          <div class="doc-nomor">No: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">No: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan dibawah ini:</p>
+          <p>Pada hari ini <strong>${_slotSpan('dtHari', dt.hari)}</strong>, tanggal <strong>${_slotSpan('dtTgl', dt.tgl)}</strong> bulan <strong>${_slotSpan('dtBulan', dt.bulan)}</strong> tahun <strong>${_slotSpan('dtTahun', dt.tahun)}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan dibawah ini:</p>
           <div class="parties-box">
             <div class="parties-head">Pihak Pertama</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td>${escapeHtml(signer)}</td></tr>
-              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${escapeHtml(signerRole)}</td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td>${_slotSpan('signer', signer)}</td></tr>
+              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${_slotSpan('signerRole', signerRole)}</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>Jl. Pahlawan No. 64, Bandung</td></tr>
             </table>
             <p class="align-left" style="margin:4px 0 0 0;">Dalam melakukan perbuatan hukum ini bertindak atas nama <strong>Lembaga Tarbiyyah Islamiyyah (LTI)</strong> selanjutnya disebut <strong>Pihak Pertama</strong>.</p>
@@ -3099,7 +3122,7 @@
           <div class="parties-box" style="margin-top:6px;">
             <div class="parties-head">Pihak Kedua</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td>${escapeHtml(tujuan)}</td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td>${_slotSpan('tujuan', tujuan)}</td></tr>
               <tr><td class="lbl">NIK</td><td class="col">:</td><td>[NIK / No. KTP Karyawan]</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Karyawan]</td></tr>
             </table>
@@ -3117,7 +3140,7 @@
           </ol>
 
           <div class="pasal-title">Pasal 3<span class="pasal-sub">Objek Akad</span></div>
-          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> dengan Jabatan sebagai <strong>${escapeHtml(perihal)}</strong> divisi ${escapeHtml(divisi)}.</p>
+          <p>Pihak Pertama mengangkat Pihak Kedua sebagai karyawan <strong>Yayasan Lembaga Tarbiyyah Islamiyyah (LTI)</strong> dengan Jabatan sebagai <strong>${_slotSpan('perihal', perihal)}</strong> divisi ${escapeHtml(divisi)}.</p>
           <p>Uraian pekerjaan (<em>Job Description</em>) yang memuat rincian tugas dan tanggung jawab Pihak Kedua akan dituangkan dalam dokumen terpisah.</p>
 
           <div class="pasal-title">Pasal 4<span class="pasal-sub">Ruang Lingkup Pekerjaan</span></div>
@@ -3258,27 +3281,27 @@
           </ol>
 
           <p>Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
-          <p class="align-left" style="margin-top:6px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah', signer, signerRole, 'Pihak Kedua', 'Karyawan', tujuan, '')}
+          <p class="align-left" style="margin-top:6px;">Bandung, ${_slotSpan('dtFull', dt.full)}</p>
+          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah', signer, signerRole, 'Pihak Kedua', 'Karyawan', tujuan, '', false, false, { leftName: 'signer', leftRole: 'signerRole', rightName: 'tujuan' })}
         `;
       } else if (ref.kode === 'KUA') {
         htmlOut = `
           <div class="doc-title">SURAT KUASA</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">Nomor: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
           <p class="align-left" style="margin-bottom:4px;">Yang bertanda tangan di bawah ini:</p>
           <div class="parties-box">
             <div class="parties-heading">1. Pemberi Kuasa</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(signer)}</strong></td></tr>
-              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${escapeHtml(signerRole)}</td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${_slotSpan('signer', signer)}</strong></td></tr>
+              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${_slotSpan('signerRole', signerRole)}</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>Jl. Pahlawan No. 64, Bandung</td></tr>
             </table>
             <p class="parties-note">Bertindak atas nama <strong>Lembaga Tarbiyyah Islamiyyah (LTI)</strong>, selanjutnya disebut <strong>Pemberi Kuasa</strong>.</p>
             <div class="parties-sep"></div>
             <div class="parties-heading">2. Penerima Kuasa</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(tujuan)}</strong></td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${_slotSpan('tujuan', tujuan)}</strong></td></tr>
               <tr><td class="lbl">NIK</td><td class="col">:</td><td>[Nomor KTP Penerima Kuasa]</td></tr>
               <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>[Jabatan / Unit Kerja]</td></tr>
             </table>
@@ -3287,27 +3310,27 @@
           <p class="align-left" style="margin-bottom:4px;">Untuk dan atas nama Pemberi Kuasa melaksanakan pengurusan:</p>
           <div class="callout-box">${customHtml || escapeHtml(perihal)}</div>
           <p>Surat kuasa ini berlaku terhitung sejak tanggal ditandatangani hingga proses pengurusan dimaksud dinyatakan selesai. Demikian surat kuasa ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
-          <p class="align-left" style="margin-top:8px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Penerima Kuasa', '', tujuan, '', 'Pemberi Kuasa', 'a.n. Lembaga Tarbiyyah Islamiyyah', signer.toUpperCase(), signerRole, false, true)}
+          <p class="align-left" style="margin-top:8px;">Bandung, ${_slotSpan('dtFull', dt.full)}</p>
+          ${sigTwoCol('Penerima Kuasa', '', tujuan, '', 'Pemberi Kuasa', 'a.n. Lembaga Tarbiyyah Islamiyyah', signer.toUpperCase(), signerRole, false, true, { leftName: 'tujuan', rightName: { slot: 'signer', upper: true }, rightRole: 'signerRole' })}
         `;
       } else if (ref.kode === 'PKS' || ref.kode === 'PJJ' || ref.kode === 'AMB' || ref.kode === 'SIW') {
         htmlOut = `
           <div class="doc-title">${escapeHtml(ref.nama)}</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">Nomor: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
+          <p>Pada hari ini <strong>${_slotSpan('dtHari', dt.hari)}</strong>, tanggal <strong>${_slotSpan('dtTgl', dt.tgl)}</strong> bulan <strong>${_slotSpan('dtBulan', dt.bulan)}</strong> tahun <strong>${_slotSpan('dtTahun', dt.tahun)}</strong> bertempat di Lembaga Tarbiyyah Islamiyyah, kami yang bertanda tangan di bawah ini:</p>
           <div class="parties-box">
             <div class="parties-heading">1. Pihak Pertama</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${escapeHtml(signer)}</strong></td></tr>
-              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${escapeHtml(signerRole)}</td></tr>
+              <tr><td class="lbl">Nama</td><td class="col">:</td><td><strong>${_slotSpan('signer', signer)}</strong></td></tr>
+              <tr><td class="lbl">Jabatan</td><td class="col">:</td><td>${_slotSpan('signerRole', signerRole)}</td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>Jl. Pahlawan No. 64, Bandung</td></tr>
             </table>
             <p class="parties-note">Bertindak atas nama <strong>Lembaga Tarbiyyah Islamiyyah (LTI)</strong>, selanjutnya disebut <strong>Pihak Pertama</strong>.</p>
             <div class="parties-sep"></div>
             <div class="parties-heading">2. Pihak Kedua</div>
             <table class="meta-tbl">
-              <tr><td class="lbl">Nama / Lembaga</td><td class="col">:</td><td><strong>${escapeHtml(tujuan)}</strong></td></tr>
+              <tr><td class="lbl">Nama / Lembaga</td><td class="col">:</td><td><strong>${_slotSpan('tujuan', tujuan)}</strong></td></tr>
               <tr><td class="lbl">Alamat</td><td class="col">:</td><td>[Alamat Lengkap Pihak Kedua]</td></tr>
             </table>
             <p class="parties-note">Selanjutnya disebut <strong>Pihak Kedua</strong>.</p>
@@ -3315,22 +3338,22 @@
           <div class="pasal-title">Pasal 1<span class="pasal-sub">Ruang Lingkup &amp; Objek</span></div>
           <div class="callout-box">${customHtml || escapeHtml(perihal)}</div>
           <div class="pasal-title">Pasal 2<span class="pasal-sub">Hak, Kewajiban &amp; Jangka Waktu</span></div>
-          <p>Para Pihak melaksanakan hak dan kewajiban secara amanah sesuai kesepakatan terhitung sejak tanggal ${dt.full} hingga berakhirnya jangka waktu perjanjian ini.</p>
+          <p>Para Pihak melaksanakan hak dan kewajiban secara amanah sesuai kesepakatan terhitung sejak tanggal ${_slotSpan('dtFull', dt.full)} hingga berakhirnya jangka waktu perjanjian ini.</p>
           <div class="pasal-title">Pasal 3<span class="pasal-sub">Penutup</span></div>
           <p>Apabila terjadi permasalahan maka Para Pihak sepakat menyelesaikannya dengan cara musyawarah untuk mufakat dengan tunduk pada ketentuan syariah. Demikian akad ini dibuat tanpa adanya paksaan dari pihak manapun.</p>
-          <p class="align-left" style="margin-top:8px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah', signer.toUpperCase(), signerRole, 'Pihak Kedua', '', tujuan, '', true, true)}
+          <p class="align-left" style="margin-top:8px;">Bandung, ${_slotSpan('dtFull', dt.full)}</p>
+          ${sigTwoCol('Pihak Pertama', 'Lembaga Tarbiyyah Islamiyyah', signer.toUpperCase(), signerRole, 'Pihak Kedua', '', tujuan, '', true, true, { leftName: { slot: 'signer', upper: true }, leftRole: 'signerRole', rightName: 'tujuan' })}
         `;
       } else if (ref.kode === 'BAST') {
         htmlOut = `
           <div class="doc-title">BERITA ACARA SERAH TERIMA (BAST)</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">Nomor: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p>Pada hari ini <strong>${dt.hari}</strong>, tanggal <strong>${dt.tgl}</strong> bulan <strong>${dt.bulan}</strong> tahun <strong>${dt.tahun}</strong> bertempat di Graha LTI, Jl. Pahlawan No. 64 Bandung, telah dilaksanakan serah terima aset/peralatan terkait <strong>${escapeHtml(perihal)}</strong> antara:</p>
+          <p>Pada hari ini <strong>${_slotSpan('dtHari', dt.hari)}</strong>, tanggal <strong>${_slotSpan('dtTgl', dt.tgl)}</strong> bulan <strong>${_slotSpan('dtBulan', dt.bulan)}</strong> tahun <strong>${_slotSpan('dtTahun', dt.tahun)}</strong> bertempat di Graha LTI, Jl. Pahlawan No. 64 Bandung, telah dilaksanakan serah terima aset/peralatan terkait <strong>${_slotSpan('perihal', perihal)}</strong> antara:</p>
           <div class="parties-box">
             <table class="meta-tbl" style="margin-left:0;width:100%;">
-              <tr><td class="lbl">Pihak Pertama</td><td class="col">:</td><td><strong>${escapeHtml(signer)}</strong> (${escapeHtml(signerRole)})</td></tr>
-              <tr><td class="lbl">Pihak Kedua</td><td class="col">:</td><td><strong>${escapeHtml(tujuan)}</strong></td></tr>
+              <tr><td class="lbl">Pihak Pertama</td><td class="col">:</td><td><strong>${_slotSpan('signer', signer)}</strong> (${_slotSpan('signerRole', signerRole)})</td></tr>
+              <tr><td class="lbl">Pihak Kedua</td><td class="col">:</td><td><strong>${_slotSpan('tujuan', tujuan)}</strong></td></tr>
             </table>
           </div>
           <table class="asset-tbl">
@@ -3338,43 +3361,43 @@
             <tbody><tr><td style="text-align:center;">1</td><td>${customHtml || escapeHtml(perihal)}</td><td>1 Unit</td><td>[SN / IMEI]</td><td>Baik &amp; Lengkap</td></tr></tbody>
           </table>
           <p>Pihak Kedua wajib menjaga dan bertanggung jawab penuh terhadap peralatan kerja tersebut sesuai Peraturan Yayasan LTI.</p>
-          <p class="align-left" style="margin-top:8px;">Bandung, ${dt.full}</p>
-          ${sigTwoCol('Yang Menyerahkan', 'Lembaga Tarbiyyah Islamiyyah', signer.toUpperCase(), signerRole, 'Yang Menerima', '', tujuan, '')}
+          <p class="align-left" style="margin-top:8px;">Bandung, ${_slotSpan('dtFull', dt.full)}</p>
+          ${sigTwoCol('Yang Menyerahkan', 'Lembaga Tarbiyyah Islamiyyah', signer.toUpperCase(), signerRole, 'Yang Menerima', '', tujuan, '', false, false, { leftName: { slot: 'signer', upper: true }, leftRole: 'signerRole', rightName: 'tujuan' })}
         `;
       } else if (ref.kode === 'KEP' || ref.kode === 'SKT') {
         htmlOut = `
           <div class="doc-title">${escapeHtml(ref.nama)}</div>
-          <div class="doc-nomor">Nomor: ${escapeHtml(nomor)}</div>
+          <div class="doc-nomor">Nomor: ${_slotSpan('nomor', nomor)}</div>
           <div class="basmalah" dir="rtl" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-          <p class="align-center" style="font-weight:600;color:#0f172a;margin-bottom:14px;">Tentang: ${escapeHtml(perihal)}</p>
+          <p class="align-center" style="font-weight:600;color:#0f172a;margin-bottom:14px;">Tentang: ${_slotSpan('perihal', perihal)}</p>
           <p><strong>Menimbang:</strong> Bahwa untuk kelancaran dan tertib administrasi di lingkungan Lembaga Tarbiyyah Islamiyyah (LTI), dipandang perlu menetapkan keputusan ini.</p>
           <div class="pasal-title" style="margin-top:16px;">MEMUTUSKAN</div>
           <div class="parties-box">
             <table class="meta-tbl" style="margin-left:0;width:100%;">
-              <tr><td class="lbl"><strong>KESATU</strong></td><td class="col">:</td><td>${customHtml || `${escapeHtml(perihal)} &mdash; berlaku bagi ${escapeHtml(tujuan)}.`}</td></tr>
+              <tr><td class="lbl"><strong>KESATU</strong></td><td class="col">:</td><td>${customHtml || `${_slotSpan('perihal', perihal)} &mdash; berlaku bagi ${_slotSpan('tujuan', tujuan)}.`}</td></tr>
               <tr><td class="lbl"><strong>KEDUA</strong></td><td class="col">:</td><td>Keputusan ini berlaku sejak tanggal ditetapkan dan apabila terdapat kekeliruan akan diperbaiki sebagaimana mestinya.</td></tr>
             </table>
           </div>
-          ${sigSingleRight(`Ditetapkan di Bandung, ${dt.full}`, 'Divisi HRD', 'Divisi Sumber Daya Manusia', 'Yayasan Lembaga Tarbiyah Islamiyah (LTI)')}
+          ${sigSingleRight(`Ditetapkan di Bandung, ${dt.full}`, 'Divisi HRD', 'Divisi Sumber Daya Manusia', 'Yayasan Lembaga Tarbiyah Islamiyah (LTI)', { datePrefix: 'Ditetapkan di Bandung, ', dateVal: dt.full, slotSigner: false })}
         `;
       } else {
         htmlOut = `
           <div class="basmalah" dir="rtl" lang="ar" style="margin-bottom:10px;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
           <div class="parties-box" style="margin-top:4px;">
             <table class="meta-tbl" style="margin-left:0;width:100%;">
-              <tr><td class="lbl">Nomor</td><td class="col">:</td><td><span style="font-family:ui-monospace,monospace;font-size:11px;">${escapeHtml(nomor)}</span></td></tr>
+              <tr><td class="lbl">Nomor</td><td class="col">:</td><td><span style="font-family:ui-monospace,monospace;font-size:11px;">${_slotSpan('nomor', nomor)}</span></td></tr>
               <tr><td class="lbl">Lampiran</td><td class="col">:</td><td>&ndash; / 1 Berkas</td></tr>
-              <tr><td class="lbl">Perihal</td><td class="col">:</td><td><strong>${escapeHtml(perihal)}</strong></td></tr>
+              <tr><td class="lbl">Perihal</td><td class="col">:</td><td><strong>${_slotSpan('perihal', perihal)}</strong></td></tr>
             </table>
           </div>
-          <p class="align-left" style="margin:12px 0 12px 0;">Kepada Yth.<br><strong>${escapeHtml(tujuan)}</strong><br>Di Tempat</p>
+          <p class="align-left" style="margin:12px 0 12px 0;">Kepada Yth.<br><strong>${_slotSpan('tujuan', tujuan)}</strong><br>Di Tempat</p>
           <p class="align-left" style="margin-bottom:8px;"><em>Assalamu&rsquo;alaikum warahmatullahi wabarakatuh,</em></p>
           <p>Semoga Allah Subhanahu wa Ta&rsquo;ala senantiasa melimpahkan taufik, kesehatan, dan keberkahan kepada Bapak/Ibu dalam menjalankan aktivitas sehari-hari.</p>
-          <p>Sehubungan dengan <strong>${escapeHtml(perihal)}</strong>, bersama surat ini kami menyampaikan hal-hal sebagai berikut:</p>
+          <p>Sehubungan dengan <strong>${_slotSpan('perihal', perihal)}</strong>, bersama surat ini kami menyampaikan hal-hal sebagai berikut:</p>
           <div class="callout-box">${customHtml || '[Uraian lengkap permohonan / keterangan / pemberitahuan / undangan sesuai kebutuhan.]'}</div>
           <p>Demikian surat ini kami sampaikan. Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih. <em>Jazakumullahu khairan katsiran.</em></p>
           <p class="align-left" style="margin-top:8px;"><em>Wassalamu&rsquo;alaikum warahmatullahi wabarakatuh.</em></p>
-          ${sigSingleRight(`Bandung, ${dt.full}`, 'Divisi HRD', 'Divisi Sumber Daya Manusia', 'Yayasan Lembaga Tarbiyah Islamiyah (LTI)')}
+          ${sigSingleRight(`Bandung, ${dt.full}`, 'Divisi HRD', 'Divisi Sumber Daya Manusia', 'Yayasan Lembaga Tarbiyah Islamiyah (LTI)', { datePrefix: 'Bandung, ', dateVal: dt.full, slotSigner: false })}
         `;
       }
 
@@ -3439,6 +3462,98 @@
       if (show) getKpkLiveValues_();
     }
 
+        function syncSlotsInPlace_() {
+      var prev = document.getElementById('previewContent');
+      if (!prev) return false;
+      var slots = prev.querySelectorAll('[data-slot]');
+      var kpkEls = prev.querySelectorAll('[data-kpk-field]');
+      if (!slots.length && !kpkEls.length) return false;
+
+      var typeKey = (document.getElementById('genJenis') || {}).value || 'PER_PERMOHONAN';
+      var ref = (typeof REF_TYPES !== 'undefined' && REF_TYPES.find(function(t) { return t.key === typeKey; })) || (typeof REF_TYPES !== 'undefined' ? REF_TYPES[0] : { kode: 'PER', divisi: 'YYS', nama: '' });
+      var divisi = (document.getElementById('genDivisi') || {}).value || ref.divisi || 'YYS';
+      var tanggal = (document.getElementById('genTanggal') || {}).value || '';
+      var ry = (typeof getRomanAndYear === 'function') ? getRomanAndYear(tanggal) : { bulan: '', tahun: '' };
+      var dt = (typeof formatHariTanggal === 'function') ? formatHariTanggal(tanggal) : { hari: '', tgl: '', bulan: '', tahun: '', full: '' };
+      var _lockedNo = String(window.__seFullEditLockedNomor || '').trim();
+      var nextNo = _lockedNo ? (_lockedNo.split('/')[0] || (typeof getNextNoUrut === 'function' ? getNextNoUrut() : '001')) : (typeof getEffectiveNextNoUrut_ === 'function' ? getEffectiveNextNoUrut_() : '001');
+      var nomor = _lockedNo || (nextNo + '/' + ref.kode + '-' + divisi + '.LTI/' + ry.bulan + '/' + ry.tahun);
+      var tujuanRaw = ((document.getElementById('genTujuan') || {}).value || '').trim();
+      var tujuan = tujuanRaw || '[Nama Lengkap / Instansi Penerima]';
+      var perihal = ((document.getElementById('genPerihal') || {}).value || '').trim() || ('[Perihal ' + (ref.nama || '') + ']');
+      var signer = ((document.getElementById('genSigner') || {}).value || '').trim() || 'Rohidul Afkar';
+      var signerRole = ((document.getElementById('genSignerRole') || {}).value || '').trim() || 'Manajer Pengembangan SDM Yayasan Tarbiyyah Islamiyyah';
+
+      var map = {
+        nomor: nomor,
+        tujuan: tujuan,
+        perihal: perihal,
+        signer: signer,
+        signerRole: signerRole,
+        dtHari: dt.hari,
+        dtTgl: dt.tgl,
+        dtBulan: dt.bulan,
+        dtTahun: dt.tahun,
+        dtFull: dt.full
+      };
+
+      slots.forEach(function(el) {
+        var key = el.getAttribute('data-slot');
+        if (!key || !(key in map)) return;
+        var val = String(map[key] == null ? '' : map[key]);
+        if (el.getAttribute('data-slot-case') === 'upper') val = val.toUpperCase();
+        if (el.textContent !== val) el.textContent = val;
+      });
+
+      var kpkChanged = false;
+      if (kpkEls.length && typeof getKpkLiveValues_ === 'function') {
+        var kv = getKpkLiveValues_();
+        var kpkMap = {
+          durasi: String(kv.durasi),
+          tglBerakhir: kv.tglBerakhir,
+          gapok: (typeof formatRpId_ === 'function') ? formatRpId_(kv.gapok) : String(kv.gapok),
+          tunjOps: (typeof formatRpId_ === 'function') ? formatRpId_(kv.tunjOps) : String(kv.tunjOps),
+          tunjPerf: (typeof formatRpId_ === 'function') ? formatRpId_(kv.tunjPerf) : String(kv.tunjPerf),
+          lemburJam: (typeof formatRpId_ === 'function') ? formatRpId_(kv.lemburJam) : String(kv.lemburJam),
+          lembur: (typeof formatRpId_ === 'function') ? formatRpId_(kv.lembur) : String(kv.lembur),
+          bonus: (typeof formatRpId_ === 'function') ? formatRpId_(kv.bonus) : String(kv.bonus)
+        };
+        if (window.__seLastSyncedTujuan !== tujuanRaw) {
+          window.__seLastSyncedTujuan = tujuanRaw;
+          var foundNik = (typeof window.lookupEmpNik_ === 'function') ? window.lookupEmpNik_(tujuanRaw) : '';
+          var foundAddr = (typeof window.lookupEmpAlamat_ === 'function') ? window.lookupEmpAlamat_(tujuanRaw) : '';
+          if (typeof window.__seUpdateAlamatHint_ === 'function') window.__seUpdateAlamatHint_(tujuanRaw, foundAddr);
+          var nipHint = document.getElementById('genNipHint');
+          if (nipHint && foundNik) nipHint.textContent = 'NIK: ' + foundNik;
+          kpkEls.forEach(function(el) {
+            var f = el.getAttribute('data-kpk-field');
+            if (f === 'nik') {
+              var nv = foundNik || 'Isi NIK / No. KTP karyawan';
+              if (el.textContent !== nv) el.textContent = nv;
+              el.setAttribute('data-auto-filled-for', foundNik ? tujuanRaw : '');
+            } else if (f === 'alamat') {
+              var av = foundAddr || 'Isi alamat lengkap karyawan';
+              if (el.textContent !== av) el.textContent = av;
+              el.setAttribute('data-auto-filled-for', foundAddr ? tujuanRaw : '');
+            }
+          });
+        }
+        kpkEls.forEach(function(el) {
+          var f = el.getAttribute('data-kpk-field');
+          if (!f || !(f in kpkMap)) return;
+          if (document.activeElement === el) return;
+          if (el.textContent !== kpkMap[f]) {
+            el.textContent = kpkMap[f];
+            kpkChanged = true;
+          }
+        });
+        if (kpkChanged && typeof recalcSalaryTableFromDom_ === 'function') {
+          recalcSalaryTableFromDom_(prev);
+        }
+      }
+      return slots.length > 0;
+    }
+
     function updateGeneratorPreview(opts) {
       toggleKpkPanel_();
       var _force = Boolean(opts && opts.force);
@@ -3453,13 +3568,13 @@
       var _isEvalMode = document.body.classList.contains('se-eval-kop-mode');
       var _protectPaper = Boolean(window.__seInlineTextEdited || (_lockedNo && (window.__seFullEditDirty || _hasSaved || _isEvalMode)));
       if (!_force && _protectPaper) {
-        if (typeof window.__sePatchPreviewInPlace_ === 'function') window.__sePatchPreviewInPlace_();
+        var _syncedSlots = syncSlotsInPlace_();
         if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
         if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
         if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
-        if (!window.__seWarnedSidebarKeepText && typeof showToast === 'function') {
+        if (!_syncedSlots && !window.__seWarnedSidebarKeepText && typeof showToast === 'function') {
           window.__seWarnedSidebarKeepText = true;
-          showToast('Editan teks langsung di kertas dipertahankan. Klik Reset jika ingin kembali ke template.');
+          showToast('Editan teks langsung di kertas dipertahankan. Klik Reset Isi sekali agar draf lama ikut sinkron otomatis.');
         }
         return;
       }
@@ -3511,12 +3626,8 @@
           .replaceAll('[Alamat Lengkap Karyawan]', mkAddrAny_('Isi alamat lengkap karyawan'))
           .replaceAll('[Alamat Lengkap Pihak Kedua]', mkAddrAny_('Isi alamat lengkap Pihak Kedua'));
       }
-      if (window.__seHasManualPreviewEdit && typeof window.__sePatchPreviewInPlace_ === 'function' && window.__sePatchPreviewInPlace_()) {
-        // Editan langsung dipertahankan: hanya nilai yang berubah dari panel kiri yang diperbarui per-titik!
-      } else {
-        document.getElementById('previewContent').innerHTML = htmlOut;
-        if (typeof window.__seCapturePrevFieldSnap_ === 'function') window.__seCapturePrevFieldSnap_();
-      }
+      document.getElementById('previewContent').innerHTML = htmlOut;
+      window.__seLastSyncedTujuan = ((document.getElementById('genTujuan') || {}).value || '').trim();
       if (typeof window.updateSeAuthVisuals_ === 'function') window.updateSeAuthVisuals_();
       if (typeof window.applySeQrToPreview_ === 'function') window.applySeQrToPreview_();
       if (typeof window.applyEmpSigOverlay_ === 'function') window.applyEmpSigOverlay_();
@@ -4166,7 +4277,7 @@
           }
           await new Promise(r => setTimeout(r, 120));
           const worker = html2pdf().set({
-            margin: [6, 0, 22, 0],
+            margin: [0, 0, 17, 0],
             filename: getSafeFileName_('pdf'),
             image: { type: 'jpeg', quality: 0.90 },
             html2canvas: {
@@ -4191,7 +4302,7 @@
             const imgW = pageW * 0.88;
             const imgX = pageW * 0.06;
             const imgH = imgW * (footerNatH / footerNatW);
-            const imgY = pageH - imgH - 5;
+            const imgY = pageH - imgH;
             for (let i = 1; i <= totalPages; i++) {
               pdf.setPage(i);
               pdf.addImage(footerDataUrl, 'PNG', imgX, imgY, imgW, imgH, undefined, 'FAST');
@@ -4228,7 +4339,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"><\/script>
   ${styles}
   <style>
-    @page { size: A4 portrait; margin: 6mm 0mm 8mm 0mm; }
+    @page { size: A4 portrait; margin: 0mm 0mm 0mm 0mm; }
     body { background: #f1f5f9; margin: 0; padding: 16px; display: flex; justify-content: center; }
     #printArea, .print-sheet, .print-body-pad {
       display: block !important;
@@ -8525,7 +8636,7 @@
       '<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>' +
       styles +
       '<style>' +
-        '@page { size: A4 portrait; margin: 6mm 0mm 8mm 0mm; }' +
+        '@page { size: A4 portrait; margin: 0mm 0mm 0mm 0mm; }' +
         'body { background: #f1f5f9; margin: 0; padding: 56px 16px 24px 16px; display: flex; justify-content: center; }' +
         '#printArea, .print-sheet, .print-body-pad { display: block !important; aspect-ratio: auto !important; max-height: none !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }' +
         '#printArea { width: 210mm; max-width: 100%; background: #fff !important; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }' +
@@ -8731,7 +8842,7 @@
       var dataUri = '';
       if (hasHtml2Pdf) {
         var worker = window.html2pdf().set({
-          margin: [6, 0, 22, 0],
+          margin: [0, 0, 17, 0],
           filename: (nomorStr + '.pdf').replace(/[\/\\:*?"<>|]+/g, '_'),
           image: { type: 'jpeg', quality: 0.90 },
           html2canvas: {
@@ -8772,7 +8883,7 @@
           var imgW = pageW * 0.88;
           var imgX = pageW * 0.06;
           var imgH = imgW * (footerNatH / footerNatW);
-          var imgY = pageH - imgH - 5;
+          var imgY = pageH - imgH;
           for (var p = 1; p <= totalPages; p++) {
             pdfObj.setPage(p);
             pdfObj.addImage(footerDataUrl, 'PNG', imgX, imgY, imgW, imgH, undefined, 'FAST');
@@ -11574,234 +11685,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
-})();
-</script>
-
-
-<script>
-(function() {
-  var WATCH_IDS = ['genDivisi','genJenis','genSifat','genTanggal','genTujuan','genPerihal','genSigner','genSignerRole','kpkDurasiBulan','kpkTglBerakhirInput','kpkGapok','kpkTunjOps','kpkTunjPerf','kpkLemburJam','kpkLembur','kpkBonus'];
-  var MONTHS_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  var _prevSnap = {};
-  var _lastJenis = '';
-  var _lastNonEmptyTujuan = '';
-  window.__seHasManualPreviewEdit = false;
-
-  function fmtDateId(iso) {
-    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return '';
-    return Number(m[3]) + ' ' + (MONTHS_ID[Number(m[2]) - 1] || m[2]) + ' ' + m[1];
-  }
-  function fmtRpPlain(v) {
-    var n = Number(String(v || '').replace(/[^\d]/g, '')) || 0;
-    return n.toLocaleString('id-ID');
-  }
-  function readWatchSnap() {
-    var s = {};
-    WATCH_IDS.forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) s[id] = String(el.value || '');
-    });
-    return s;
-  }
-  window.__seCapturePrevFieldSnap_ = function() {
-    _prevSnap = readWatchSnap();
-    _lastJenis = _prevSnap.genJenis || '';
-    if (String(_prevSnap.genTujuan || '').trim().length >= 2) {
-      _lastNonEmptyTujuan = String(_prevSnap.genTujuan).trim();
-    }
-  };
-
-  function replaceTextNodes(root, oldStr, newStr) {
-    if (!root || !oldStr || oldStr === newStr || oldStr.length < 2) return 0;
-    var count = 0;
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    var node;
-    while ((node = walker.nextNode())) {
-      if (node.nodeValue && node.nodeValue.indexOf(oldStr) !== -1) {
-        node.nodeValue = node.nodeValue.split(oldStr).join(newStr);
-        count++;
-      }
-    }
-    return count;
-  }
-
-  function buildCandidatePairs(id, oldVal, newVal) {
-    var pairs = [];
-    var o = String(oldVal || '').trim();
-    var n = String(newVal || '').trim();
-    if (!o || o === n) return pairs;
-    if (id === 'genTanggal' || id === 'kpkTglBerakhirInput') {
-      var oId = fmtDateId(o);
-      var nId = fmtDateId(n);
-      if (oId && nId && oId !== nId) pairs.push([oId, nId]);
-    } else if (/^kpk(Gapok|TunjOps|TunjPerf|Lembur|Bonus)$/.test(id)) {
-      var oRp = fmtRpPlain(o);
-      var nRp = fmtRpPlain(n);
-      if (oRp && nRp && oRp !== nRp) pairs.push([oRp, nRp]);
-    } else if (o.length >= 2 && n.length >= 1) {
-      pairs.push([o, n]);
-    }
-    return pairs;
-  }
-
-  window.__sePatchPreviewInPlace_ = function() {
-    var prev = document.getElementById('previewContent');
-    if (!prev) return false;
-    var nextSnap = readWatchSnap();
-    var salaryChanged = false;
-
-    // 1. Update kpk inline spans using REAL data-kpk-field keys
-    var kpkMap = {
-      kpkGapok: 'gapok',
-      kpkTunjOps: 'tunjOps',
-      kpkTunjPerf: 'tunjPerf',
-      kpkLemburJam: 'lemburJam',
-      kpkLembur: 'lembur',
-      kpkBonus: 'bonus',
-      kpkDurasiBulan: 'durasi',
-      kpkTglBerakhirInput: 'tglBerakhir'
-    };
-    Object.keys(kpkMap).forEach(function(id) {
-      if (nextSnap[id] !== _prevSnap[id]) {
-        salaryChanged = true;
-        var fieldKey = kpkMap[id];
-        var val = nextSnap[id] || '';
-        var displayVal = /^kpk(Gapok|TunjOps|TunjPerf|Lembur|Bonus)$/.test(id)
-          ? fmtRpPlain(val)
-          : (id === 'kpkTglBerakhirInput' ? (fmtDateId(val) || val) : val);
-        prev.querySelectorAll('[data-kpk-field="' + fieldKey + '"]').forEach(function(sp) {
-          sp.textContent = displayVal;
-        });
-      }
-    });
-    if (salaryChanged) {
-      try {
-        if (typeof recalcSalaryTableFromDom_ === 'function') recalcSalaryTableFromDom_(prev);
-      } catch (_e) {}
-    }
-
-    // 2. Surgically replace changed text values (keeping all manual edits intact!)
-    WATCH_IDS.forEach(function(id) {
-      if (id === 'genJenis') return;
-      if (nextSnap[id] !== _prevSnap[id]) {
-        var oldV = _prevSnap[id];
-        var newV = nextSnap[id];
-        if (id === 'genTujuan') {
-          var oT = String(oldV || '').trim() || _lastNonEmptyTujuan;
-          var nT = String(newV || '').trim();
-          if (oT && nT && oT !== nT) {
-            replaceTextNodes(prev, oT, nT);
-            if (oT.toUpperCase() !== oT) replaceTextNodes(prev, oT.toUpperCase(), nT.toUpperCase());
-            _lastNonEmptyTujuan = nT;
-          }
-          // Always re-lookup NIK & Alamat on name change
-          if (typeof window.lookupEmpNik_ === 'function') {
-            var foundNik = String(window.lookupEmpNik_(nT) || '').trim();
-            prev.querySelectorAll('[data-kpk-field="nik"]').forEach(function(sp) {
-              sp.textContent = foundNik || 'Isi NIK / No. KTP karyawan';
-              sp.setAttribute('data-auto-filled-for', foundNik ? nT : '');
-            });
-            var nh = document.getElementById('genNipHint');
-            if (nh) nh.textContent = foundNik ? ('NIK otomatis: ' + foundNik) : '';
-          }
-          if (typeof window.lookupEmpAlamat_ === 'function') {
-            var foundAddr = String(window.lookupEmpAlamat_(nT) || '').trim();
-            prev.querySelectorAll('[data-kpk-field="alamat"]').forEach(function(sp) {
-              sp.textContent = foundAddr || 'Isi alamat lengkap karyawan';
-              sp.setAttribute('data-auto-filled-for', foundAddr ? nT : '');
-            });
-            var ah = document.getElementById('genAlamatHint');
-            if (ah) ah.textContent = foundAddr ? 'Alamat otomatis terisi' : '';
-          }
-        } else {
-          var pairs = buildCandidatePairs(id, oldV, newV);
-          pairs.forEach(function(p) {
-            replaceTextNodes(prev, p[0], p[1]);
-          });
-        }
-      }
-    });
-
-    _prevSnap = nextSnap;
-    _lastJenis = nextSnap.genJenis || _lastJenis;
-    if (String(nextSnap.genTujuan || '').trim().length >= 2) {
-      _lastNonEmptyTujuan = String(nextSnap.genTujuan).trim();
-    }
-    return true;
-  };
-
-  function bindSlotSync() {
-    var prev = document.getElementById('previewContent');
-    if (prev) {
-      prev.addEventListener('input', function() {
-        window.__seHasManualPreviewEdit = true;
-        var rst = document.getElementById('btnResetInlineEdit');
-        if (rst) rst.classList.remove('hidden');
-      });
-    }
-    // Capture fresh snapshot the instant user toggles Edit Langsung!
-    var btnEdit = document.getElementById('btnToggleInlineEdit');
-    if (btnEdit) {
-      btnEdit.addEventListener('click', function() {
-        window.__seCapturePrevFieldSnap_();
-      }, true);
-    }
-    var btnReset = document.getElementById('btnResetInlineEdit');
-    if (btnReset) {
-      btnReset.addEventListener('click', function() {
-        window.__seHasManualPreviewEdit = false;
-        window.__seInlineTextEdited = false;
-        if (typeof updateGeneratorPreview === 'function') updateGeneratorPreview({ force: true });
-      }, true);
-    }
-    var selJenis = document.getElementById('genJenis');
-    if (selJenis) {
-      selJenis.addEventListener('focus', function() { _lastJenis = selJenis.value; });
-      selJenis.addEventListener('change', function(e) {
-        if (window.__seHasManualPreviewEdit && selJenis.value !== _lastJenis) {
-          var ok = confirm('Mengganti Jenis Surat akan mereset editan langsung Anda di panel kanan. Lanjutkan?');
-          if (!ok) {
-            selJenis.value = _lastJenis;
-            e.stopImmediatePropagation();
-            return;
-          }
-          window.__seHasManualPreviewEdit = false;
-          window.__seInlineTextEdited = false;
-        }
-        _lastJenis = selJenis.value;
-      }, true);
-    }
-    var dModal = document.getElementById('draftGenModal');
-    if (dModal) {
-      dModal.addEventListener('click', function(e) {
-        if (e.target && e.target.closest && e.target.closest('[data-draft-load]')) {
-          setTimeout(function() {
-            window.__seHasManualPreviewEdit = true;
-            window.__seCapturePrevFieldSnap_();
-          }, 150);
-        }
-      });
-    }
-    // Also listen directly to left-panel fields in capture phase so datalist/paste always triggers patch
-    WATCH_IDS.forEach(function(id) {
-      var el = document.getElementById(id);
-      if (!el || id === 'genJenis') return;
-      ['change', 'input'].forEach(function(evt) {
-        el.addEventListener(evt, function() {
-          if (window.__seHasManualPreviewEdit || window.__seInlineTextEdited) {
-            setTimeout(function() {
-              if (typeof window.__sePatchPreviewInPlace_ === 'function') window.__sePatchPreviewInPlace_();
-            }, 0);
-          }
-        });
-      });
-    });
-    setTimeout(window.__seCapturePrevFieldSnap_, 400);
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSlotSync);
-  else bindSlotSync();
 })();
 </script>
 
