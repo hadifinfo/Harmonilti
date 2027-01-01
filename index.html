@@ -21835,18 +21835,28 @@ async function submitAdminResetPassword(e) {
     var validBorder = isEvent ? '#c4b5fd' : '#6ee7b7';
     var vCode = shortVerifyCode_(it);
     var pdfArchiveUrl = safeHttpUrl_(it.pdfLink);
-    var qrPayload = pdfArchiveUrl
-      ? pdfArchiveUrl
-      : ('YAYASAN LTI BANDUNG\n' +
-         'Nomor: ' + (it.nomor || '-') + '\n' +
-         'Judul: ' + (it.judul || '-') + '\n' +
-         'Kategori: ' + (isEvent ? 'PBA (Acara)' : 'PBL (Libur)') + '\n' +
-         'Tanggal: ' + (it.mulai || '-') + '\n' +
-         'Status: ' + status + '\n' +
-         'Disetujui: ' + (it.disetujuiOleh || it.ttdNama || 'HRD Yayasan LTI') + '\n' +
-         'Kode: ' + vCode);
+    var _qp = new URLSearchParams();
+    _qp.set('type', isEvent ? 'pba' : 'pbl');
+    _qp.set('code', vCode);
+    _qp.set('no', String(it.nomor || '-'));
+    _qp.set('judul', String(it.judul || 'Pemberitahuan'));
+    _qp.set('sasaran', String(it.sasaran || 'Seluruh Staf Yayasan LTI'));
+    if (it.mulai) _qp.set('mulai', String(it.mulai));
+    if (isEvent) {
+      if (it.waktuAcara) _qp.set('waktuAcara', String(it.waktuAcara));
+      if (it.lokasiAcara) _qp.set('lokasiAcara', String(it.lokasiAcara));
+    } else {
+      if (it.selesai || it.mulai) _qp.set('selesai', String(it.selesai || it.mulai));
+      if (it.masuk) _qp.set('masuk', String(it.masuk));
+    }
+    if (it.catatan) _qp.set('catatan', String(it.catatan).slice(0, 180));
+    _qp.set('oleh', String(it.disetujuiOleh || it.ttdNama || 'HRD Yayasan LTI'));
+    if (it.terbit) _qp.set('terbit', String(it.terbit));
+    _qp.set('status', status);
+    if (pdfArchiveUrl) _qp.set('pdf', pdfArchiveUrl);
+    var qrPayload = 'https://insanlti.web.id/verify.html?' + _qp.toString();
     var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data=' + encodeURIComponent(qrPayload);
-    var qrCaption = pdfArchiveUrl ? 'Scan: buka arsip PDF' : 'Scan: info verifikasi';
+    var qrCaption = 'Scan: verifikasi';
     var qrImgHtml = '<img src="' + qrUrl + '" alt="QR Verifikasi ' + escapeHtml(vCode) + '" onerror="this.style.display=\'none\'" style="width:76px;height:76px;display:block;background:#fff;padding:3px;border-radius:6px;border:1px solid ' + validBorder + ';">';
     var qrBlockHtml = '<div style="text-align:center;flex-shrink:0;">' +
       (pdfArchiveUrl ? ('<a href="' + escapeHtml(pdfArchiveUrl) + '" target="_blank" rel="noopener noreferrer" title="Buka arsip PDF di Google Drive">' + qrImgHtml + '</a>') : qrImgHtml) +
