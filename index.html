@@ -9618,7 +9618,7 @@ function renderPegawai(el) {
        <table class="w-full text-xs sm:text-sm text-left">
          <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200"><tr><th class="px-4 py-2.5">Tanggal</th><th class="px-4 py-2.5">Keterangan</th><th class="px-4 py-2.5 text-right w-40">Aksi</th></tr></thead>
          <tbody class="divide-y divide-slate-100">
-           ${filtered.map(h => `<tr><td class="px-4 py-2.5 whitespace-nowrap font-mono text-xs">${escapeHtml(h.tgl)}</td><td class="px-4 py-2.5 font-medium">${escapeHtml(h.ket)}</td><td class="px-4 py-2.5 text-right"><button type="button" onclick="window.__pblPrefill_ && window.__pblPrefill_('${escapeHtml(h.tgl)}', '${escapeHtml(String(h.ket || '').replace(/'/g, ''))}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition">Buat Pengumuman</button></td></tr>`).join('') || '<tr><td colspan="3" class="px-4 py-8 text-center text-slate-400">Tidak ada hari libur nasional pada bulan ini.</td></tr>'}
+           ${filtered.map(h => `<tr><td class="px-4 py-2.5 whitespace-nowrap font-mono text-xs">${escapeHtml(h.tgl)}</td><td class="px-4 py-2.5 font-medium">${escapeHtml(h.ket)}</td>${(typeof isFullAdminUser === 'function' && isFullAdminUser(state.currentUser)) ? `<td class="px-4 py-2.5 text-right"><button type="button" onclick="window.__pblPrefill_ && window.__pblPrefill_('${escapeHtml(h.tgl)}', '${escapeHtml(String(h.ket || '').replace(/'/g, ''))}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition">Buat Pengumuman</button></td>` : '<td class="px-3 py-2 text-right text-[11px] text-slate-400">Info resmi</td>'}</tr>`).join('') || '<tr><td colspan="3" class="px-4 py-8 text-center text-slate-400">Tidak ada hari libur nasional pada bulan ini.</td></tr>'}
          </tbody>
        </table>
      </div>
@@ -12501,6 +12501,8 @@ function applyCustomSuratOverride_(key, defObj) {
   if (r === 'admin') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
   if (r === 'kadiv') return 'bg-sky-100 text-sky-800 border-sky-200';
   if (r === 'akses_khusus' || r === 'akses khusus') return 'bg-amber-100 text-amber-900 border-amber-300';
+  if (r === 'admin_mclass' || r === 'admin mclass') return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+  if (r === 'staf_surat' || r === 'staf surat') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
   if (r === 'terbatas') return 'bg-amber-100 text-amber-800 border-amber-200';
   if (r === 'mqc_koordinator') return 'bg-indigo-100 text-indigo-800 border-indigo-200';
   if (r === 'mqc' || r === 'mqci') return 'bg-purple-100 text-purple-800 border-purple-200';
@@ -12513,7 +12515,7 @@ function applyCustomSuratOverride_(key, defObj) {
   if (r === 'kadiv') return 'Kepala Divisi (Kadiv)';
   if (r === 'akses_khusus' || r === 'akses khusus') return 'Akses Khusus';
   if (r === 'terbatas') return 'Terbatas';
-  if (r === 'mqc_koordinator') return 'User MQC (Semua Nama)';
+  if (r === 'mqc_koordinator') return 'Admin MQC (Ruang Online &amp; Program)';
   if (r === 'mqc' || r === 'mqci') return 'MQC (Pengajar)';
   return 'Staff';
  }
@@ -12588,47 +12590,61 @@ function applyCustomSuratOverride_(key, defObj) {
     tabsHtml: '<span class="inline-block px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Semua 23 Tab (termasuk Kelola User, Bank Data LIVE, Riwayat Admin)</span>',
     note: 'Satu-satunya akun yang bisa mengubah role &amp; status aktif user.'
    },
-   {
-    badge: 'Admin (Penuh)',
+      {
+    badge: 'Admin Yayasan (Penuh)',
     badgeCls: kuRoleBadgeClass_('admin'),
-    forWho: 'Admin HRD / Pengelola operasional penuh',
-    tabsHtml: '<span class="inline-block px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Semua Tab kecuali Kelola User &amp; Bank Data LIVE</span>',
-    note: 'Bisa diberi Bank Data LIVE lewat panel Daftar Akses Khusus tanpa ganti role.'
+    forWho: 'Ketua Yayasan, Sekretaris, HRD operasional',
+    tabsHtml: '<span class="inline-block px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">Semua Tab Operasional (tanpa Kelola User &amp; Role)</span>',
+    note: 'Akses penuh seluruh fitur, TTD Pimpinan, Stempel, QR Verifikasi, terbitkan final semua surat (termasuk Surat Cuti), &amp; Buat Pengumuman Hari Libur. Kelola User &amp; Role khusus Master HRD (2 akun).'
    },
    {
-    badge: 'Terbatas',
-    badgeCls: kuRoleBadgeClass_('terbatas'),
-    forWho: 'Staf HRD / Sekretariat',
-    tabsHtml: fmtChips(typeof RESTRICTED_ALLOWED_TABS !== 'undefined' ? RESTRICTED_ALLOWED_TABS : []),
-    note: 'Tanpa Data Pegawai, Rekap, Mesin, Performa, Counting, Jadwal, Jatah, Riwayat Admin, Kelola User, Bank Data LIVE.'
-   },
-   {
-    badge: 'Akses Khusus',
+    badge: 'Bendahara (Akses Khusus)',
     badgeCls: kuRoleBadgeClass_('akses_khusus'),
-    forWho: 'Ketua Yayasan, Bendahara, pejabat pemantau',
+    forWho: 'Bendahara Yayasan',
     tabsHtml: fmtChips(typeof AKSES_KHUSUS_ALLOWED_TABS !== 'undefined' ? AKSES_KHUSUS_ALLOWED_TABS : [], 'bank_data_live'),
-    note: 'Fokus Bank Data LIVE &amp; layanan dasar. Tidak membuka Evaluasi, Surat, Impor, atau Pengecualian.'
+    note: 'Wewenang: Bank Data LIVE, ACC Bendahara (surat kontrak/keuangan), baca Rekap Absensi (untuk gaji), serta hak lihat semua 6 tab SDM &amp; Referensi + Chat. Tidak bisa ACC Kadiv atau Terbitkan ke Agenda.'
    },
    {
     badge: 'Kepala Divisi (Kadiv)',
     badgeCls: kuRoleBadgeClass_('kadiv'),
     forWho: 'Kepala Divisi',
     tabsHtml: fmtChips(typeof KADIV_ALLOWED_TABS !== 'undefined' ? KADIV_ALLOWED_TABS : [], 'evaluasi'),
-    note: 'Dibedakan dari Staff dengan tambahan Evaluasi / Pembinaan; tanpa Surat, Impor, atau pengaturan HRD inti.'
+    note: 'Wewenang: KPI bisa edit (bukan hanya isi), 2 tugas ACC — (1) Izin &amp; Cuti tahap 1 &amp; (2) ACC Kadiv di Surat Eksternal (lihat &amp; ACC saja), serta hak lihat semua 6 tab SDM &amp; Referensi + Chat. Tidak bisa ubah draf surat, ACC Bendahara, atau Terbitkan.'
    },
    {
-    badge: 'User MQC (Semua Nama)',
+    badge: 'Staf Surat (Sekretariat)',
+    badgeCls: kuRoleBadgeClass_('staf_surat'),
+    forWho: 'Admin Persuratan &amp; Absensi Sekretariat',
+    tabsHtml: fmtChips(typeof STAF_SURAT_ALLOWED_TABS !== 'undefined' ? STAF_SURAT_ALLOWED_TABS : [], 'surat'),
+    note: 'Wewenang: Penuh di Absensi, penuh di Surat Pemberitahuan, proses penuh Izin &amp; Cuti, serta Generator &amp; Antrean TTD di Surat Eksternal + Chat. Penerbitan final Surat Cuti &amp; Surat Eksternal tetap di HR / Admin Yayasan; tidak bisa ACC.'
+   },
+   {
+    badge: 'Admin MQC',
     badgeCls: kuRoleBadgeClass_('mqc_koordinator'),
-    forWho: 'Koordinator MQC',
+    forWho: 'Pengelola Ruang Online &amp; Program MQC',
     tabsHtml: fmtChips(typeof MQC_KOORD_ALLOWED_TABS !== 'undefined' ? MQC_KOORD_ALLOWED_TABS : [], 'mqc'),
-    note: 'Melihat data seluruh nama pengajar di tab MQC; tanpa Evaluasi, Surat, atau Impor HRD.'
+    note: 'Wewenang: Akses penuh mengelola &amp; mengedit Ruang Belajar Online dan Program &amp; Pengajaran (MQC), ditambah seluruh hak akses Staff (KPI isi saja, Performa pribadi, Libur baca-saja, Chat). Tanpa Bank Data, Rekap Absensi, Surat, atau Kelola User.'
    },
    {
-    badge: 'MQC &amp; Staff',
+    badge: 'Staf &amp; Tim Lain',
     badgeCls: kuRoleBadgeClass_('staff'),
-    forWho: 'Pengajar MQC &amp; staf umum',
+    forWho: 'Staf umum Yayasan',
     tabsHtml: fmtChips(typeof STAFF_ALLOWED_TABS !== 'undefined' ? STAFF_ALLOWED_TABS : []),
-    note: 'Hanya melihat data pribadi, absensi/cuti, surat masuk, Ruang Online, dan Chat.'
+    note: 'Wewenang: Beranda, KPI (hanya mengisi), Performa pribadi, Izin &amp; Cuti, Hari Libur (baca-saja tanpa Buat Pengumuman), Ruang Online, Kotak Masuk, &amp; Chat. Tidak melihat tab Surat maupun Surat Eksternal.'
+   },
+   {
+    badge: 'MQC (Panitia / Peserta)',
+    badgeCls: kuRoleBadgeClass_('mqc'),
+    forWho: 'Pengajar, panitia, &amp; peserta jalur MQC',
+    tabsHtml: fmtChips(typeof MQC_ONLY_ALLOWED_TABS !== 'undefined' ? MQC_ONLY_ALLOWED_TABS : ['ruang_online', 'mqc'], 'mqc'),
+    note: 'Hanya 2 tab: Ruang Online (masuk sebagai pengajar/panitia/peserta) &amp; Program &amp; Pengajaran (khusus input laporan, bukan edit). Tidak ada akses ke tab/web Yayasan lainnya. TTD Pihak Kedua tetap lewat link/QR WA 1× pakai.'
+   },
+   {
+    badge: 'Terbatas (Lama)',
+    badgeCls: kuRoleBadgeClass_('terbatas'),
+    forWho: 'Kompatibilitas akun lama',
+    tabsHtml: fmtChips(typeof RESTRICTED_ALLOWED_TABS !== 'undefined' ? RESTRICTED_ALLOWED_TABS : []),
+    note: 'Disarankan gunakan role Staf Surat untuk sekretariat baru.'
    }
   ];
   return `
@@ -12752,8 +12768,9 @@ function applyCustomSuratOverride_(key, defObj) {
         <option value="admin" ${fr === 'admin' ? 'selected' : ''}>Admin (Penuh)</option>
         <option value="kadiv" ${fr === 'kadiv' ? 'selected' : ''}>Kepala Divisi (Kadiv)</option>
         <option value="akses_khusus" ${fr === 'akses_khusus' ? 'selected' : ''}>Akses Khusus</option>
+        <option value="staf_surat" ${fr === 'staf_surat' ? 'selected' : ''}>Staf Surat (Sekretariat)</option>
         <option value="terbatas" ${fr === 'terbatas' ? 'selected' : ''}>Terbatas</option>
-        <option value="mqc_koordinator" ${fr === 'mqc_koordinator' ? 'selected' : ''}>User MQC (Semua Nama)</option>
+        <option value="mqc_koordinator" ${fr === 'mqc_koordinator' ? 'selected' : ''}>Admin MQC (Ruang Online &amp; Program)</option>
         <option value="mqc" ${fr === 'mqc' ? 'selected' : ''}>MQC (Pengajar)</option>
         <option value="staff" ${fr === 'staff' ? 'selected' : ''}>Staff</option>
        </select>
@@ -12793,8 +12810,9 @@ function applyCustomSuratOverride_(key, defObj) {
               <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin (Penuh)</option>
               <option value="kadiv" ${u.role === 'kadiv' ? 'selected' : ''}>Kepala Divisi (Kadiv)</option>
               <option value="akses_khusus" ${(u.role === 'akses_khusus' || u.role === 'akses khusus') ? 'selected' : ''}>Akses Khusus</option>
+              <option value="staf_surat" ${(u.role === 'staf_surat' || u.role === 'staf surat') ? 'selected' : ''}>Staf Surat (Sekretariat)</option>
               <option value="terbatas" ${u.role === 'terbatas' ? 'selected' : ''}>Terbatas</option>
-              <option value="mqc_koordinator" ${u.role === 'mqc_koordinator' ? 'selected' : ''}>User MQC (Semua Nama)</option>
+              <option value="mqc_koordinator" ${u.role === 'mqc_koordinator' ? 'selected' : ''}>Admin MQC (Ruang Online &amp; Program)</option>
               <option value="mqc" ${(u.role === 'mqc' || u.role === 'mqci') ? 'selected' : ''}>MQC (Pengajar)</option>
               <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
              </select>
@@ -15504,10 +15522,12 @@ function applyCustomSuratOverride_(key, defObj) {
  let lastGasAuthFetchMs = 0;
  const ADMIN_EMAIL_HASH = '';
  const RESTRICTED_ALLOWED_TABS = ['dashboard', 'evaluasi', 'kpi', 'mqc', 'surat', 'surat_eksternal', 'inbox', 'impor', 'pengecualian', 'izincuti', 'libur', 'ruang_online', 'chat'];
- const AKSES_KHUSUS_ALLOWED_TABS = ['bank_data_live', 'dashboard', 'kpi', 'inbox', 'izincuti', 'libur', 'ruang_online', 'chat'];
- const KADIV_ALLOWED_TABS = ['dashboard', 'kpi', 'mqc', 'evaluasi', 'izincuti', 'libur', 'inbox', 'ruang_online', 'chat'];
- const MQC_KOORD_ALLOWED_TABS = ['dashboard', 'mqc', 'kpi', 'ruang_online', 'inbox', 'izincuti', 'libur', 'chat'];
- const STAFF_ALLOWED_TABS = ['dashboard', 'kpi', 'mqc', 'ruang_online', 'inbox', 'izincuti', 'libur', 'chat'];
+ const STAF_SURAT_ALLOWED_TABS = ['dashboard', 'rekap', 'mesin', 'impor', 'pengecualian', 'counting', 'jadwal', 'surat', 'surat_eksternal', 'izincuti', 'libur', 'ruang_online', 'inbox', 'chat'];
+ const AKSES_KHUSUS_ALLOWED_TABS = ['bank_data_live', 'rekap', 'surat_eksternal', 'dashboard', 'kpi', 'ruang_online', 'inbox', 'chat', 'pengecualian', 'pegawai', 'jadwal', 'jatah', 'izincuti', 'libur'];
+ const KADIV_ALLOWED_TABS = ['dashboard', 'kpi', 'performa', 'evaluasi', 'mqc', 'surat_eksternal', 'ruang_online', 'inbox', 'chat', 'pengecualian', 'pegawai', 'jadwal', 'jatah', 'izincuti', 'libur'];
+ const MQC_KOORD_ALLOWED_TABS = ['dashboard', 'mqc', 'ruang_online', 'kpi', 'performa', 'izincuti', 'libur', 'inbox', 'chat'];
+ const STAFF_ALLOWED_TABS = ['dashboard', 'kpi', 'performa', 'izincuti', 'libur', 'ruang_online', 'inbox', 'chat'];
+ const MQC_ONLY_ALLOWED_TABS = ['ruang_online', 'mqc'];
  function isKadivAccessUser(u) {
   if (!u) return false;
   const akses = String(u.akses || '').trim().toUpperCase();
@@ -15544,10 +15564,13 @@ function applyCustomSuratOverride_(key, defObj) {
   if (typeof isMasterHrdAccount === 'function' && isMasterHrdAccount(u)) return null;
   if (!hasExplicitRestricted && isFullAdminUser(u)) return null;
   const r = String((u && (u.role || u.akses)) || '').trim().toLowerCase();
+  if (r === 'admin_mclass' || r === 'admin mclass' || r === 'admin_mqc' || r === 'admin mqc' || r === 'mclass') return MQC_KOORD_ALLOWED_TABS.slice();
+  if (r === 'staf_surat' || r === 'staf surat' || r === 'staff surat' || r === 'admin surat' || r === 'sekretariat') return STAF_SURAT_ALLOWED_TABS.slice();
   if (r === 'terbatas') return RESTRICTED_ALLOWED_TABS.slice();
   if (isAksesKhususRoleOnly_(u)) return AKSES_KHUSUS_ALLOWED_TABS.slice();
   if (isKadivAccessUser(u)) return KADIV_ALLOWED_TABS.slice();
   if (isMqcKoordinatorUser_(u)) return MQC_KOORD_ALLOWED_TABS.slice();
+  if (r === 'mqc' || r === 'mqci' || r === 'pengajar' || r === 'pengajar mqc') return MQC_ONLY_ALLOWED_TABS.slice();
   if (isMqcTeacherUser_(u) || isStaffAccessUser(u)) return STAFF_ALLOWED_TABS.slice();
   return hasExplicitRestricted ? RESTRICTED_ALLOWED_TABS.slice() : STAFF_ALLOWED_TABS.slice();
  }

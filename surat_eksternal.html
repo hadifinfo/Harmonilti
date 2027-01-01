@@ -9224,10 +9224,29 @@
           _finalizePublish_(chosenNo, nomor);
         });
       } else {
+        var _pubRole = (typeof window.__seGetCurrentUserRole_ === 'function' && window.__seGetCurrentUserRole_()) || '';
+        if (_pubRole && _pubRole !== 'admin') {
+          if (typeof showToast === 'function') showToast('Hanya akun Admin / Pimpinan yang dapat menerbitkan surat ke Agenda.', 'warn');
+          else alert('Hanya akun Admin / Pimpinan yang dapat menerbitkan surat ke Agenda.');
+          return;
+        }
         _finalizePublish_(nomor, nomor);
       }
     } else if (act === 'toggleacc') {
       var roleKey = btn.dataset.role || '';
+      var actorRole = (typeof window.__seGetCurrentUserRole_ === 'function' && window.__seGetCurrentUserRole_()) || '';
+      if (actorRole) {
+        if (roleKey === 'bendahara' && actorRole !== 'admin' && actorRole !== 'akses_khusus') {
+          if (typeof showToast === 'function') showToast('Tombol ACC Bendahara khusus akun Bendahara (Akses Khusus) atau Admin.', 'warn');
+          else alert('Tombol ACC Bendahara khusus akun Bendahara (Akses Khusus) atau Admin.');
+          return;
+        }
+        if (roleKey === 'kadiv' && actorRole !== 'admin' && actorRole !== 'kadiv') {
+          if (typeof showToast === 'function') showToast('Tombol ACC Kadiv khusus akun Kepala Divisi (Kadiv) atau Admin.', 'warn');
+          else alert('Tombol ACC Kadiv khusus akun Kepala Divisi (Kadiv) atau Admin.');
+          return;
+        }
+      }
       var actorName = (typeof window.__seGetCurrentUserName_ === 'function' && window.__seGetCurrentUserName_()) || list[idx].pembuat || 'User';
       var nowTs = Date.now();
       if (roleKey === 'bendahara') {
@@ -11066,6 +11085,16 @@
   window.__seGetCurrentUserName_ = function() {
     var u = window.__seCurrentUser;
     return (u && u.name) ? String(u.name).trim() : '';
+  };
+  window.__seGetCurrentUserRole_ = function() {
+    var u = window.__seCurrentUser;
+    var r = (u && (u.role || u.akses)) ? String(u.role || u.akses).trim().toLowerCase() : '';
+    if (r === 'penuh' || r === 'admin') return 'admin';
+    if (r === 'kepala divisi' || r === 'kadiv') return 'kadiv';
+    if (r === 'akses_khusus' || r === 'akses khusus' || r === 'khusus') return 'akses_khusus';
+    if (r === 'staf_surat' || r === 'staf surat' || r === 'staff surat' || r === 'admin surat' || r === 'sekretariat') return 'staf_surat';
+    if (r === 'terbatas') return 'terbatas';
+    return r;
   };
 
   function applyCurrentUserToPembuat_(force) {
