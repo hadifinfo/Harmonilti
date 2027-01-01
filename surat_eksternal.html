@@ -11309,7 +11309,7 @@
 <script>
 (function() {
   var STORE_KEY = 'lti_se_gen_drafts_v1';
-  var FIELD_IDS = ['genDivisi','genJenis','genKopSuratSelect','genSifat','genTanggal','genPerihal','genTujuan','genSigner','genSignerRole','genPembuat','genBodyCustom','genTemplateUsulan'];
+  var FIELD_IDS = ['genDivisi','genJenis','genKopSuratSelect','genSifat','genTanggal','genPerihal','genTujuan','genSigner','genSignerRole','genPembuat','genBodyCustom','genTemplateUsulan','kpkDurasiBulan','kpkTglBerakhirInput','kpkGapok','kpkTunjOps','kpkTunjPerf','kpkLemburJam','kpkLembur','kpkBonus'];
   window.__seActiveDraftId = '';
 
   function esc(s) {
@@ -11345,9 +11345,8 @@
       var el = document.getElementById(id);
       if (el) fields[id] = el.value;
     });
-    var prev = document.getElementById('letterPreview') || document.getElementById('genPreviewSheet');
-    var inlineHtml = '';
-    if (prev && prev.getAttribute('contenteditable') === 'true') inlineHtml = prev.innerHTML;
+    var prev = document.getElementById('previewContent');
+    var inlineHtml = prev ? prev.innerHTML : '';
     var judul = (fields.genPerihal || '').trim() || (fields.genTemplateUsulan || '').trim() || 'Draf Tanpa Judul';
     var jenisEl = document.getElementById('genJenis');
     var jenisTxt = (jenisEl && jenisEl.options && jenisEl.selectedIndex >= 0) ? jenisEl.options[jenisEl.selectedIndex].text : (fields.genJenis || '-');
@@ -11377,7 +11376,7 @@
     });
     if (d.payload.inlineHtml) {
       setTimeout(function() {
-        var prev = document.getElementById('letterPreview') || document.getElementById('genPreviewSheet');
+        var prev = document.getElementById('previewContent');
         if (prev) prev.innerHTML = d.payload.inlineHtml;
       }, 80);
     }
