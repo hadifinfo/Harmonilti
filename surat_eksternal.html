@@ -5959,7 +5959,17 @@
         }
       };
 
-      window.ensureSeSigAssetsDataUrlInClone_ = async function (cloneEl) {
+      window.getSeSigAssetFallbacks_ = function () {
+        let cached = {};
+        try { cached = JSON.parse(localStorage.getItem(SE_AUTO_CACHE_KEY) || '{}') || {}; } catch (e) {}
+        return {
+          stamp: (typeof seAuth !== 'undefined' && seAuth.stamp) || seAuthAuto.stamp || seAuthManual.stamp || cached.stamp || '',
+          ttd: (typeof seAuth !== 'undefined' && seAuth.ttd) || seAuthAuto.ttd || seAuthManual.ttd || cached.ttd || '',
+          paraf: (typeof seAuth !== 'undefined' && seAuth.paraf) || seAuthAuto.paraf || seAuthManual.paraf || cached.paraf || ''
+        };
+      };
+
+            window.ensureSeSigAssetsDataUrlInClone_ = async function (cloneEl) {
         if (!cloneEl) return;
         const imgs = Array.from(cloneEl.querySelectorAll('.se-sig-stamp, .se-sig-ttd, .se-sig-paraf'));
         for (const img of imgs) {
@@ -8416,6 +8426,47 @@
       } else {
         target.querySelectorAll('.lti-footer-wrap').forEach(function(el) { el.style.display = 'none'; });
       }
+      // Pulihkan ulang src gambar Stempel, TTD, Paraf & TTD Pihak 2 jika sempat dipangkas (data-se-stripped-img="1") saat sinkronisasi Sheet
+      var _sigFallbacks = (typeof window.getSeSigAssetFallbacks_ === 'function')
+        ? window.getSeSigAssetFallbacks_()
+        : { stamp: '', ttd: '', paraf: '' };
+      var _empSigFallback = '';
+      try {
+        var _empStore = JSON.parse(localStorage.getItem('lti_emp_sig_v1') || '{}') || {};
+        var _empEntry = _empStore[nomorStr] || (item.originDraftId ? _empStore[String(item.originDraftId).trim()] : null);
+        if (_empEntry && _empEntry.dataUrl) _empSigFallback = String(_empEntry.dataUrl).trim();
+      } catch (_eEmpFb) {}
+      var _stillMissingAssets = [];
+      target.querySelectorAll('img').forEach(function(im) {
+        var cls = String(im.getAttribute('class') || '');
+        var alt = String(im.getAttribute('alt') || '');
+        var src = String(im.getAttribute('src') || '').trim();
+        var isStripped = im.getAttribute('data-se-stripped-img') === '1';
+        var isStamp = /se-sig-stamp/i.test(cls) || /stempel/i.test(alt);
+        var isTtd = /se-sig-ttd/i.test(cls) || /tanda tangan resmi|ttd pimpinan/i.test(alt);
+        var isParaf = /se-sig-paraf/i.test(cls) || /paraf/i.test(alt);
+        var isEmp = /se-emp-sig-img/i.test(cls) || /tanda tangan karyawan|tanda tangan pihak/i.test(alt);
+        if (!(isStamp || isTtd || isParaf || isEmp)) return;
+        if (!src || src.length < 20 || isStripped) {
+          var restored = '';
+          if (isStamp) restored = _sigFallbacks.stamp || '';
+          else if (isTtd) restored = _sigFallbacks.ttd || '';
+          else if (isParaf) restored = _sigFallbacks.paraf || '';
+          else if (isEmp) restored = _empSigFallback || '';
+          if (restored) {
+            im.setAttribute('src', restored);
+            im.removeAttribute('data-se-stripped-img');
+          } else {
+            _stillMissingAssets.push(isStamp ? 'Stempel' : (isTtd ? 'TTD' : (isParaf ? 'Paraf' : 'TTD Pihak 2')));
+          }
+        }
+      });
+      if (_stillMissingAssets.length) {
+        var _uniqMiss = Array.from(new Set(_stillMissingAssets)).join(', ');
+        setSePdfStatusBadge_('error', 'Aset gambar belum tersedia di browser', 'Gambar yang kosong saat simpan otomatis: ' + _uniqMiss + '. Buka surat di Generator agar gambar termuat, lalu simpan PDF ulang.', '');
+        return;
+      }
+
       // Normalisasi TTD, Paraf & Stempel agar tidak hilang pada html2canvas (penyimpanan PDF otomatis)
       target.querySelectorAll('.se-sig-stamp, .se-sig-ttd, .se-sig-paraf, .se-emp-sig-img').forEach(function(im) {
         im.style.mixBlendMode = 'normal';
