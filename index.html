@@ -1318,6 +1318,21 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
       }
     }
   </style>
+  <style id="ltiBankDataFullscreenStyle">
+    body.bd-host-fullscreen #sidebar,
+    body.bd-host-fullscreen #mobileSidebarBackdrop,
+    body.bd-host-fullscreen #globalHeader {
+      display: none !important;
+    }
+    body.bd-host-fullscreen #mainScroll {
+      padding: 0 !important;
+      margin: 0 !important;
+      width: 100vw !important;
+      max-width: 100vw !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+    }
+  </style>
 </head>
 <body data-theme="lti-logo" class="bg-slate-100 text-slate-800 antialiased">
  <!-- Login Gate Overlay (Split Architectural LTI v304) -->
@@ -3384,6 +3399,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
   return;
  }
  if (tab !== 'kpi') document.body.classList.remove('dp-host-fullscreen');
+ document.body.classList.toggle('bd-host-fullscreen', tab === 'bank_data_live');
  if (tab !== 'surat_eksternal' && tab !== 'mqc' && tab !== 'bank_data_live') {
   const _m = document.getElementById('mainScroll'); if (_m) _m.className = 'flex-1 overflow-y-auto p-4 sm:p-6 space-y-6';
   const _s = document.getElementById('pageSubtitle'); if (_s) _s.classList.remove('hidden');
@@ -3418,7 +3434,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  document.getElementById('pageSubtitle').textContent = meta.sub;
  const gHeader = document.getElementById('globalHeader');
  if (gHeader) {
-  gHeader.classList.toggle('hidden', tab === 'kpi');
+  gHeader.classList.toggle('hidden', tab === 'kpi' || tab === 'bank_data_live');
  }
  const gControls = document.getElementById('globalHeaderControls');
  if (gControls) {
@@ -18670,6 +18686,7 @@ async function submitAdminResetPassword(e) {
       if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
       return;
     }
+    document.body.classList.add('bd-host-fullscreen');
     const mainEl = document.getElementById('mainScroll');
     if (mainEl) mainEl.className = 'flex-1 overflow-hidden p-0';
     const subEl = document.getElementById('pageSubtitle');
@@ -18679,10 +18696,7 @@ async function submitAdminResetPassword(e) {
     const existing = document.getElementById('bankDataLiveFrame');
     if (existing && el.contains(existing)) return;
     el.innerHTML = `
-      <div class="relative w-full h-full flex flex-col bg-[#f4f6f5]" style="height: 100vh;">
-        <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden fixed top-2 left-2 z-20 p-2 rounded-lg bg-[#0d3b3c] text-white shadow-md" aria-label="Buka menu">
-          <i data-lucide="menu" class="w-4 h-4"></i>
-        </button>
+      <div class="relative w-full h-full flex flex-col bg-[#f4f6f5]" style="height: 100vh; width: 100vw;">
         <iframe id="bankDataLiveFrame" src="./bank_data_live.html?v=20261231v210" title="Portal Divisi &amp; Bendahara — LTI Quran LIVE" class="w-full h-full border-0 bg-[#f4f6f5]" sandbox="allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"></iframe>
       </div>
     `;
