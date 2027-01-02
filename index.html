@@ -1321,10 +1321,14 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
   <style id="ltiBankDataFullscreenStyle">
     body.bd-host-fullscreen #sidebar,
     body.bd-host-fullscreen #mobileSidebarBackdrop,
-    body.bd-host-fullscreen #globalHeader {
+    body.bd-host-fullscreen #globalHeader,
+    body.se-host-fullscreen #sidebar,
+    body.se-host-fullscreen #mobileSidebarBackdrop,
+    body.se-host-fullscreen #globalHeader {
       display: none !important;
     }
-    body.bd-host-fullscreen #mainScroll {
+    body.bd-host-fullscreen #mainScroll,
+    body.se-host-fullscreen #mainScroll {
       padding: 0 !important;
       margin: 0 !important;
       width: 100vw !important;
@@ -3400,6 +3404,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  }
  if (tab !== 'kpi') document.body.classList.remove('dp-host-fullscreen');
  document.body.classList.toggle('bd-host-fullscreen', tab === 'bank_data_live');
+ document.body.classList.toggle('se-host-fullscreen', tab === 'surat_eksternal');
  if (tab !== 'surat_eksternal' && tab !== 'mqc' && tab !== 'bank_data_live') {
   const _m = document.getElementById('mainScroll'); if (_m) _m.className = 'flex-1 overflow-y-auto p-4 sm:p-6 space-y-6';
   const _s = document.getElementById('pageSubtitle'); if (_s) _s.classList.remove('hidden');
@@ -3434,7 +3439,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  document.getElementById('pageSubtitle').textContent = meta.sub;
  const gHeader = document.getElementById('globalHeader');
  if (gHeader) {
-  gHeader.classList.toggle('hidden', tab === 'kpi' || tab === 'bank_data_live');
+  gHeader.classList.toggle('hidden', tab === 'kpi' || tab === 'bank_data_live' || tab === 'surat_eksternal');
  }
  const gControls = document.getElementById('globalHeaderControls');
  if (gControls) {
@@ -17776,8 +17781,9 @@ async function submitAdminResetPassword(e) {
     if (mainEl) mainEl.className = 'flex-1 overflow-hidden p-0';
     const subEl = document.getElementById('pageSubtitle');
     if (subEl) subEl.classList.add('hidden');
+    document.body.classList.add('se-host-fullscreen');
     const hdrEl = document.getElementById('globalHeader');
-    if (hdrEl) hdrEl.className = 'bg-white border-b border-slate-200 px-3 sm:px-4 py-2 shrink-0';
+    if (hdrEl) hdrEl.classList.add('hidden');
     // Pertahankan iframe yang sudah aktif agar background render() Harmoni tidak membuat halaman berkedip/reset ke depan
     const existingFrame = document.getElementById('suratEksternalFrame');
     if (existingFrame && existingFrame.dataset.seLoaded === '1' && el.contains(existingFrame)) {
@@ -17791,7 +17797,7 @@ async function submitAdminResetPassword(e) {
       return;
     }
     el.innerHTML = `
-      <div class="w-full h-full flex flex-col" style="height: calc(100vh - 54px);">
+      <div class="w-full h-full flex flex-col" style="height: 100vh; width: 100vw;">
         <iframe id="suratEksternalFrame" title="Portal Surat Eksternal Yayasan LTI" class="w-full h-full border-0 bg-slate-50" sandbox="allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"></iframe>
       </div>
     `;
