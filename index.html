@@ -8968,7 +8968,7 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
  if (nextKode.length) RAW_DATA.izinKode = nextKode;
  }
 
- const liburRows = readSheet('Hari Libur');
+ const liburRows = readSheet('Hari Libur').length ? readSheet('Hari Libur') : readSheet('Hari_Libur');
  if (liburRows.length > 1) {
  const nextLibur = [];
  for (let i = 1; i < liburRows.length; i++) {
@@ -9842,6 +9842,36 @@ function renderPegawai(el) {
  }
 
  function renderLibur(el) {
+ if ((!Array.isArray(RAW_DATA.hariLibur) || !RAW_DATA.hariLibur.length) && !window.__ltiLiburAutoFetching) {
+   window.__ltiLiburAutoFetching = true;
+   fetch('https://script.google.com/macros/s/AKfycbzPbDnDqfz_Yx2DiCMmmk4Q9VmMGNEqYMQVSKCviAJmaXTupA_i9uOZsy3LRQzqhqlg/exec?action=cuti_list&_t=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' })
+     .then(function(r) { return r.json(); })
+     .then(function(res) {
+       window.__ltiLiburAutoFetching = false;
+       if (res && res.ok && Array.isArray(res.hariLibur) && res.hariLibur.length) {
+         var list = [];
+         res.hariLibur.forEach(function(h) {
+           if (!h) return;
+           var rawTgl = h.Tanggal || h.tanggal || h.tgl || '';
+           var rawKet = h.Keterangan || h.keterangan || h.ket || '';
+           var tglStr = String(rawTgl).trim();
+           if (/^\d{4}-\d{2}-\d{2}/.test(tglStr)) tglStr = tglStr.slice(0, 10);
+           else {
+             var dObj = new Date(rawTgl);
+             if (!isNaN(dObj.getTime())) tglStr = dObj.getFullYear() + '-' + String(dObj.getMonth()+1).padStart(2,'0') + '-' + String(dObj.getDate()).padStart(2,'0');
+           }
+           var ketStr = String(rawKet).trim();
+           if (tglStr && ketStr) list.push({ tgl: tglStr, ket: ketStr, kategori: String(h.Kategori || h.kategori || '').trim(), potongCuti: String(h['Memotong Cuti Tahunan?'] || h.potongCuti || '').trim() });
+         });
+         if (list.length) {
+           list.sort(function(a, b) { return a.tgl < b.tgl ? -1 : (a.tgl > b.tgl ? 1 : 0); });
+           RAW_DATA.hariLibur = list;
+           if (typeof state !== 'undefined' && state.tab === 'libur') renderLibur(el);
+         }
+       }
+     })
+     .catch(function() { window.__ltiLiburAutoFetching = false; });
+ }
  const filtered = RAW_DATA.hariLibur.filter(h => state.month === 'ALL' || h.tgl.startsWith(state.month));
  el.innerHTML = `
  <div class="space-y-4">
@@ -24065,6 +24095,39 @@ window.__openEvalReviewModal_ = function() {
                 catatan: j.catatan || ''
               };
             });
+          }
+          if (Array.isArray(res.hariLibur) && res.hariLibur.length && typeof RAW_DATA !== 'undefined' && RAW_DATA) {
+            var nextLiburMirror = [];
+            res.hariLibur.forEach(function(h) {
+              if (!h) return;
+              var rawTgl = h.Tanggal || h.tanggal || h.tgl || '';
+              var rawKet = h.Keterangan || h.keterangan || h.ket || '';
+              var tglStr = String(rawTgl).trim();
+              if (/^\d{4}-\d{2}-\d{2}/.test(tglStr)) {
+                tglStr = tglStr.slice(0, 10);
+              } else {
+                var dObj = new Date(rawTgl);
+                if (!isNaN(dObj.getTime())) {
+                  var yy = dObj.getFullYear();
+                  var mm = String(dObj.getMonth() + 1).padStart(2, '0');
+                  var dd = String(dObj.getDate()).padStart(2, '0');
+                  tglStr = yy + '-' + mm + '-' + dd;
+                }
+              }
+              var ketStr = String(rawKet).trim();
+              if (tglStr && ketStr) {
+                nextLiburMirror.push({
+                  tgl: tglStr,
+                  ket: ketStr,
+                  kategori: String(h.Kategori || h.kategori || '').trim(),
+                  potongCuti: String(h['Memotong Cuti Tahunan?'] || h.potongCuti || '').trim()
+                });
+              }
+            });
+            if (nextLiburMirror.length) {
+              nextLiburMirror.sort(function(a, b) { return a.tgl < b.tgl ? -1 : (a.tgl > b.tgl ? 1 : 0); });
+              RAW_DATA.hariLibur = nextLiburMirror;
+            }
           }
           _syncState = 'ok';
           _lastSyncAt = res.updatedAt || new Date().toLocaleTimeString('id-ID');
