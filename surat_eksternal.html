@@ -1057,17 +1057,19 @@
             </div>
             <span id="seAssetHint" class="text-[10px] font-medium text-emerald-700">Memuat aset pengesahan...</span>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span class="text-[10px] font-semibold text-slate-600 mr-1">Model TTD:</span>
-            <button id="seBtnModeAuto" type="button" data-se-sign-mode="auto" class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-emerald-700 text-white border-emerald-700">
-              1. Otomatis (Online)
-            </button>
-            <button id="seBtnModeManual" type="button" data-se-sign-mode="manual" class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50">
-              2. Manual (File / Drive)
-            </button>
-            <button id="seBtnModeDraw" type="button" data-se-sign-mode="draw" class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50">
-              3. TTD Layar (Kanvas)
-            </button>
+          <div class="space-y-1 pt-0.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Model TTD</div>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/80">
+              <button id="seBtnModeAuto" type="button" data-se-sign-mode="auto" class="w-full py-1.5 px-1.5 rounded-lg text-[10.5px] font-semibold border transition bg-emerald-700 text-white border-emerald-700 text-center whitespace-nowrap overflow-hidden text-ellipsis" title="1. Otomatis (Online)">
+                1. Otomatis
+              </button>
+              <button id="seBtnModeManual" type="button" data-se-sign-mode="manual" class="w-full py-1.5 px-1.5 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50 text-center whitespace-nowrap overflow-hidden text-ellipsis" title="2. Manual (File / Drive)">
+                2. Manual
+              </button>
+              <button id="seBtnModeDraw" type="button" data-se-sign-mode="draw" class="w-full py-1.5 px-1.5 rounded-lg text-[10.5px] font-semibold border transition bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50 text-center whitespace-nowrap overflow-hidden text-ellipsis" title="3. TTD Layar (Kanvas)">
+                3. Kanvas
+              </button>
+            </div>
           </div>
           <div id="seManualAssetsBox" class="hidden p-2.5 rounded-xl bg-white border border-emerald-200/90 space-y-2">
             <div class="text-[10.5px] text-slate-600 leading-snug">
@@ -1164,33 +1166,33 @@
               </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="seChkParaf" type="checkbox" class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
-              <span>Paraf HRD</span>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-semibold text-slate-700">
+            <label class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer select-none transition">
+              <input id="seChkParaf" type="checkbox" class="w-3.5 h-3.5 shrink-0 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+              <span class="truncate">Paraf HRD</span>
             </label>
-            <label id="seLblTtd" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="seChkTtd" type="checkbox" class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
-              <span>Tanda Tangan Resmi</span>
-              <span id="seTtdNote" class="text-[10px] text-slate-400"></span>
+            <label id="seLblTtd" class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer select-none transition" title="Tanda Tangan Resmi">
+              <input id="seChkTtd" type="checkbox" class="w-3.5 h-3.5 shrink-0 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+              <span class="truncate">TTD Resmi</span>
+              <span id="seTtdNote" class="hidden text-[9px] text-slate-400"></span>
             </label>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="seChkStamp" type="checkbox" checked class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
-              <span>Stempel Resmi LTI</span>
+            <label class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer select-none transition" title="Stempel Resmi LTI">
+              <input id="seChkStamp" type="checkbox" checked class="w-3.5 h-3.5 shrink-0 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
+              <span class="truncate">Stempel LTI</span>
             </label>
           </div>
           <label class="flex items-center gap-1.5 text-[10.5px] text-emerald-900 bg-emerald-50/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
             <input id="seChkKeepAuto" type="checkbox" checked class="w-3.5 h-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600/30" />
             <span>Simpan salinan aset otomatis di perangkat (agar stempel/TTD tidak hilang)</span>
           </label>
-          <div class="flex flex-wrap items-center gap-2 pt-0.5">
-            <button id="seBtnIssueVerify" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold transition shadow-sm">
-              <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-              <span>Terbitkan Kode &amp; QR Verifikasi</span>
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button id="seBtnIssueVerify" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold transition shadow-sm whitespace-nowrap">
+              <i data-lucide="qr-code" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">Terbitkan Kode &amp; QR</span>
             </button>
-            <button id="seBtnRefreshAssets" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition">
-              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-              <span>Muat Ulang Aset</span>
+            <button id="seBtnRefreshAssets" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition whitespace-nowrap">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">Muat Ulang Aset</span>
             </button>
           </div>
           <div id="seVerifyStatusBox" class="hidden p-2 rounded-lg text-[11px] border"></div>
@@ -1202,23 +1204,23 @@
               </div>
               <span id="empSigStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Belum TTD</span>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btnEmpSigHere" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition shadow-sm">
-                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-                <span>TTD di Layar Ini</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btnEmpSigHere" type="button" class="w-full inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition shadow-sm whitespace-nowrap">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="truncate">TTD Layar</span>
               </button>
-              <button id="btnEmpSigLink" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 text-[11px] font-semibold transition">
-                <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                <span>Kirim Link / QR TTD</span>
+              <button id="btnEmpSigLink" type="button" class="w-full inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 text-[11px] font-semibold transition whitespace-nowrap">
+                <i data-lucide="send" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="truncate">Link / QR</span>
               </button>
-              <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition cursor-pointer">
-                <i data-lucide="upload" class="w-3 h-3"></i>
-                <span>Upload PNG</span>
+              <label class="w-full inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap">
+                <i data-lucide="upload" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="truncate">Upload PNG</span>
                 <input id="empSigFileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
               </label>
-              <button id="btnEmpSigClear" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold transition">
+              <button id="btnEmpSigClear" type="button" class="hidden col-span-3 w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold transition">
                 <i data-lucide="trash-2" class="w-3 h-3"></i>
-                <span>Hapus</span>
+                <span>Hapus Tanda Tangan Pihak Kedua</span>
               </button>
             </div>
             <div id="empSigThumbWrap" class="hidden flex items-center gap-3 rounded-lg bg-white border border-teal-200 px-2.5 py-1.5">
@@ -1236,8 +1238,8 @@
             <i data-lucide="clipboard-check" class="w-4 h-4"></i>
             <span>Simpan ke Antrean TTD</span>
           </button>
-          <div class="relative shrink-0">
-            <button id="btnGenSettingsMenu" type="button" aria-haspopup="true" aria-expanded="false" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition shadow-sm whitespace-nowrap" title="Edit langsung &amp; kelola draf surat">
+          <div class="relative flex-1 min-w-[130px]">
+            <button id="btnGenSettingsMenu" type="button" aria-haspopup="true" aria-expanded="false" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition shadow-sm whitespace-nowrap" title="Edit langsung &amp; kelola draf surat">
               <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
               <span>Pengaturan</span>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-80"></i>
@@ -1305,6 +1307,38 @@
 
       <!-- Live A4 Preview -->
       <div class="lg:col-span-7">
+        <div id="genFullEditBanner" class="hidden mb-3 rounded-2xl border border-slate-200 border-t-4 border-t-amber-500 bg-white shadow-sm px-4 py-3 space-y-2.5 text-xs no-print">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="min-w-0 flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                <i data-lucide="lock" class="w-4 h-4 text-amber-700"></i>
+              </div>
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-slate-900">Mode Edit Full Isi Surat — Nomor Terkunci</span>
+                  <span id="genFullEditSaveState" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">Siap diedit</span>
+                </div>
+                <div id="genFullEditMeta" class="text-[11px] text-slate-500 font-mono truncate">-</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button id="btnExitFullEdit" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition" title="Kembali ke Antrean TTD">← Kembali</button>
+              <button id="btnFullEditRawPdf" type="button" onclick="window.seOpenRawDraftFromFullEdit_()" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold transition" title="Buka draf PDF File Mentah yang sedang dievaluasi">File Mentah</button>
+              <button id="btnSaveFullEdit" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-sm transition">Simpan Perubahan</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100">
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pembuat Surat (Kolom J)</span>
+              <input id="fullEditPembuat" type="text" placeholder="Nama pembuat surat" class="px-2.5 py-1.5 text-[11.5px] rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Perihal / Keterangan (Kolom I)</span>
+              <input id="fullEditPerihal" type="text" placeholder="Perihal atau keterangan surat" class="px-2.5 py-1.5 text-[11.5px] rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition" />
+            </label>
+          </div>
+          <div id="fullEditErrorHint" class="hidden text-[10.5px] leading-snug text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-words"></div>
+        </div>
         <div id="printArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-sheet">
           <table class="print-layout-table">
             <thead><tr><td class="print-top-spacer-cell"><div class="print-top-spacer"></div></td></tr></thead>
@@ -1358,30 +1392,6 @@
               <div style="height:1px;background:#d4a017;"></div>
             </div>
           </div>
-          <div id="genFullEditBanner" class="hidden mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 space-y-2 text-xs no-print">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="space-y-0.5">
-                      <div class="font-bold text-amber-900">Mode Edit Full Isi Surat — Nomor Terkunci</div>
-                      <div id="genFullEditMeta" class="text-[11px] text-amber-800 font-mono">-</div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span id="genFullEditSaveState" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">Siap diedit</span>
-                      <button id="btnSaveFullEdit" type="button" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-sm transition">Simpan Perubahan</button>
-                      <button id="btnExitFullEdit" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold">← Kembali ke Antrean TTD</button>
-                    </div>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-amber-200/80">
-                    <label class="flex flex-col gap-0.5">
-                      <span class="text-[10px] font-bold uppercase tracking-wide text-amber-900">Pembuat Surat (Kolom J)</span>
-                      <input id="fullEditPembuat" type="text" placeholder="Nama pembuat surat" class="px-2.5 py-1 text-[11px] rounded-lg border border-amber-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
-                    </label>
-                    <label class="flex flex-col gap-0.5">
-                      <span class="text-[10px] font-bold uppercase tracking-wide text-amber-900">Perihal / Keterangan (Kolom I)</span>
-                      <input id="fullEditPerihal" type="text" placeholder="Perihal atau keterangan surat" class="px-2.5 py-1 text-[11px] rounded-lg border border-amber-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
-                    </label>
-                  </div>
-                  <div id="fullEditErrorHint" class="hidden text-[10.5px] leading-snug text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 break-words"></div>
-                </div>
                 <div id="previewContent" class="print-body-pad flex-1"></div>
             </td></tr></tbody>
           </table>
@@ -8807,6 +8817,7 @@
     win.document.close();
   }
 
+  window.seOpenRawDraftPrint_ = openRawDraftPrint_;
   function openRawDraftPrint_(item) {
     openExactPrintWindow_(item, false);
   }
@@ -12278,6 +12289,29 @@
       }, 0);
     }, true);
   })();
+  </script>
+  <script>
+  window.seOpenRawDraftFromFullEdit_ = function() {
+    var lockedNo = String(window.__seFullEditLockedNomor || '').trim();
+    var qFn = (typeof window.loadAntreanQueue_ === 'function') ? window.loadAntreanQueue_ : null;
+    var list = qFn ? (qFn() || []) : [];
+    var item = lockedNo ? list.find(function(x) { return String(x.nomor || '').trim() === lockedNo; }) : null;
+    if (!item) {
+      if (typeof showToast === 'function') showToast('Data draf surat tidak ditemukan di Antrean TTD.', 'error');
+      return;
+    }
+    if (typeof window.seOpenRawDraftPrint_ === 'function') {
+      // Gunakan salinan dangkal agar tidak mengubah antrean asli
+      var copy = Object.assign({}, item);
+      var prev = document.getElementById('previewContent');
+      if (prev && prev.innerHTML && prev.innerHTML.trim().length > 40) {
+        copy.html = prev.innerHTML;
+      }
+      window.seOpenRawDraftPrint_(copy);
+    } else if (typeof showToast === 'function') {
+      showToast('Fitur File Mentah belum siap.', 'error');
+    }
+  };
   </script>
 </body>
 </html>
