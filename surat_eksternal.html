@@ -4720,6 +4720,8 @@
         let u = `${cfg.url}?action=${encodeURIComponent(payload.action || 'pull')}&token=${encodeURIComponent(cfg.token)}`;
         if (payload.nomor) u += `&nomor=${encodeURIComponent(String(payload.nomor).trim())}`;
         if (payload.id) u += `&id=${encodeURIComponent(String(payload.id).trim())}`;
+        if (payload.docUrl) u += `&docUrl=${encodeURIComponent(String(payload.docUrl).trim())}`;
+        if (payload.docId) u += `&docId=${encodeURIComponent(String(payload.docId).trim())}`;
         if (payload.payload) u += `&payload=${encodeURIComponent(typeof payload.payload === 'string' ? payload.payload : JSON.stringify(payload.payload))}`;
         const res = await fetch(u, { method: 'GET', redirect: 'follow' });
         text = await res.text();
