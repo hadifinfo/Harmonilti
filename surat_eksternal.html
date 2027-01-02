@@ -11774,22 +11774,94 @@
     modal.classList.remove('flex');
   }
 
-  function cleanGDocHtml_(rawHtml) {
+  function parseGDocCssMap_(rawCss) {
+    var map = {};
+    var css = String(rawCss || '').replace(/\/\*[\s\S]*?\*\//g, '');
+    var re = /([^{}]+)\{([^{}]*)\}/g;
+    var m;
+    while ((m = re.exec(css)) !== null) {
+      var selGroup = m[1].trim();
+      var body = m[2].trim();
+      if (!selGroup || !body) continue;
+      selGroup.split(',').forEach(function(sel) {
+        sel = sel.trim();
+        var cm = sel.match(/^\.([a-zA-Z0-9_-]+)$/);
+        if (!cm) return;
+        var cls = cm[1];
+        if (!map[cls]) map[cls] = {};
+        body.split(';').forEach(function(decl) {
+          var ci = decl.indexOf(':');
+          if (ci < 0) return;
+          var prop = decl.slice(0, ci).trim().toLowerCase();
+          var val = decl.slice(ci + 1).replace(/!important/gi, '').trim();
+          if (prop && val) map[cls][prop] = val;
+        });
+      });
+    }
+    return map;
+  }
+
+  function hasVisibleBorder_(props, side) {
+    var bAll = props['border'] || '';
+    var bSide = props['border-' + side] || '';
+    var wSide = props['border-' + side + '-width'] || props['border-width'] || '';
+    var sSide = props['border-' + side + '-style'] || props['border-style'] || '';
+    var cSide = props['border-' + side + '-color'] || props['border-color'] || '';
+    var raw = (bSide || bAll || '').toLowerCase();
+    if (/\bnone\b|\b0(?:pt|px|em|%)?\b/.test(raw) && !/[1-9]/.test(raw)) return false;
+    if (/\btransparent\b|#fff(?:fff)?\b|rgb\(255,\s*255,\s*255\)/.test(raw)) return false;
+    if (sSide && /none|hidden/i.test(sSide)) return false;
+    if (wSide && /^0(?:pt|px|em|%)?$/i.test(wSide.trim())) return false;
+    if (cSide && /transparent|#fff(?:fff)?|rgb\(255,\s*255,\s*255\)/i.test(cSide)) return false;
+    if (raw && /(?:solid|dashed|dotted)/.test(raw)) return true;
+    if (wSide && /[1-9]|0\.[1-9]/.test(wSide) && sSide && /solid|dashed|dotted/i.test(sSide)) return true;
+    return false;
+  }
+
+  function resolveGDocProps_(el, cssMap) {
+    var merged = {};
+    var clsAttr = String(el.getAttribute('class') || '').trim();
+    if (clsAttr) {
+      clsAttr.split(/\s+/).forEach(function(cls) {
+        var rules = cssMap[cls];
+        if (!rules) return;
+        Object.keys(rules).forEach(function(k) { merged[k] = rules[k]; });
+      });
+    }
+    var st = el.style;
+    if (st) {
+      for (var i = 0; i < st.length; i++) {
+        var p = st[i].toLowerCase();
+        var v = st.getPropertyValue(p);
+        if (v) merged[p] = v.trim();
+      }
+    }
+    return merged;
+  }
+
+  function cleanGDocHtml_(rawHtml, rawCss) {
     var tmp = document.createElement('div');
     tmp.innerHTML = String(rawHtml || '');
+    var cssMap = parseGDocCssMap_(rawCss || '');
 
     tmp.querySelectorAll('script, style, meta, link, title').forEach(function(n) { n.remove(); });
 
     tmp.querySelectorAll('*').forEach(function(el) {
       var tag = el.tagName.toLowerCase();
+      var props = resolveGDocProps_(el, cssMap);
       el.removeAttribute('id');
       el.removeAttribute('class');
 
-      var st = el.style;
-      var keepAlign = (st && (st.textAlign === 'center' || st.textAlign === 'right' || st.textAlign === 'justify')) ? st.textAlign : '';
-      var isBold = st && (st.fontWeight === 'bold' || st.fontWeight === '700' || st.fontWeight === '600' || Number(st.fontWeight) >= 600);
-      var isItalic = st && st.fontStyle === 'italic';
-      var isUnderline = st && /underline/i.test(st.textDecoration || '');
+      var align = String(props['text-align'] || '').toLowerCase();
+      var keepAlign = (align === 'center' || align === 'right' || align === 'justify' || align === 'left') ? align : '';
+      var fw = String(props['font-weight'] || '').toLowerCase();
+      var isBold = fw === 'bold' || fw === 'bolder' || fw === '700' || fw === '600' || (parseInt(fw, 10) >= 600);
+      var isItalic = String(props['font-style'] || '').toLowerCase() === 'italic';
+      var isUnderline = /underline/i.test(String(props['text-decoration'] || ''));
+      var vAlign = String(props['vertical-align'] || '').toLowerCase();
+      var bgColor = String(props['background-color'] || '').trim();
+      var rawWidth = String(props['width'] || el.getAttribute('width') || '').trim();
+      var padLeft = String(props['padding-left'] || '').trim();
       var keepCol = el.getAttribute('colspan');
       var keepRow = el.getAttribute('rowspan');
 
@@ -11803,26 +11875,60 @@
         if (isUnderline) el.style.textDecoration = 'underline';
       } else if (tag === 'p' || tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4' || tag === 'div' || tag === 'td' || tag === 'th') {
         if (keepAlign) el.style.textAlign = keepAlign;
+        if (isBold) el.style.fontWeight = '700';
+        if (padLeft && !/^0(?:pt|px)?$/i.test(padLeft) && (tag === 'p' || tag === 'div')) {
+          el.style.paddingLeft = padLeft;
+        }
       }
 
       if (tag === 'table') {
         el.style.width = '100%';
         el.style.borderCollapse = 'collapse';
-        el.style.margin = '10px 0';
+        el.style.margin = '8px 0';
         el.style.fontSize = '12.5px';
       } else if (tag === 'td' || tag === 'th') {
-        el.style.border = '1px solid #cbd5e1';
-        el.style.padding = '5px 8px';
-        el.style.verticalAlign = 'top';
+        var bTop = hasVisibleBorder_(props, 'top');
+        var bRight = hasVisibleBorder_(props, 'right');
+        var bBottom = hasVisibleBorder_(props, 'bottom');
+        var bLeft = hasVisibleBorder_(props, 'left');
+        var hasAnyBorder = bTop || bRight || bBottom || bLeft;
+        if (hasAnyBorder) {
+          el.style.borderTop = bTop ? '1px solid #cbd5e1' : 'none';
+          el.style.borderRight = bRight ? '1px solid #cbd5e1' : 'none';
+          el.style.borderBottom = bBottom ? '1px solid #cbd5e1' : 'none';
+          el.style.borderLeft = bLeft ? '1px solid #cbd5e1' : 'none';
+          el.style.padding = '5px 8px';
+        } else {
+          el.style.border = 'none';
+          el.style.padding = '2px 4px';
+        }
+        el.style.verticalAlign = (vAlign === 'middle' || vAlign === 'bottom') ? vAlign : 'top';
+        if (bgColor && !/transparent|#fff(?:fff)?|rgb\(255,\s*255,\s*255\)/i.test(bgColor)) {
+          el.style.backgroundColor = bgColor;
+        }
+        if (rawWidth && /^\d+(?:\.\d+)?(?:%|pt|px)$/.test(rawWidth)) {
+          el.style.width = rawWidth;
+        }
         if (keepCol) el.setAttribute('colspan', keepCol);
         if (keepRow) el.setAttribute('rowspan', keepRow);
       } else if (tag === 'p') {
-        el.style.margin = '0 0 8px 0';
-      } else if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
-        el.style.margin = '10px 0 6px 0';
+        el.style.margin = '0 0 6px 0';
+        el.style.lineHeight = '1.5';
+      } else if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
+        el.style.margin = '10px 0 4px 0';
         el.style.fontWeight = '700';
       }
     });
+
+    // Fallback cerdas bila css dari backend belum ikut terkirim (mis. backend lama):
+    if (!rawCss) {
+      tmp.querySelectorAll('p, h1, h2, h3').forEach(function(p) {
+        var txt = String(p.textContent || '').replace(/\u00a0/g, ' ').trim();
+        if (/^(AKAD KARYAWAN|AKAD MURABAHAH|SURAT |BERITA ACARA|PERJANJIAN KERJA SAMA|PEMBERITAHUAN LIBUR|No\s*:|بِسْمِ|TENTANG\s*:|MEMUTUSKAN|MENETAPKAN|Pasal\s+\d+|PASAL\s+\d+)/.test(txt)) {
+          if (!p.style.textAlign) p.style.textAlign = 'center';
+        }
+      });
+    }
 
     var prevEmpty = false;
     tmp.querySelectorAll('p').forEach(function(p) {
@@ -11893,7 +11999,7 @@
         setStatus((res && res.error) ? res.error : 'Gagal menarik isi Google Docs. Pastikan backend v221 sudah di-deploy.', 'text-rose-600 font-semibold');
         return;
       }
-      var clean = cleanGDocHtml_(res.html);
+      var clean = cleanGDocHtml_(res.html, res.css || '');
       var applyTags = (document.getElementById('mirrorGDocApplyTags') || {}).checked;
       if (applyTags) clean = applyPlaceholders_(clean);
 
