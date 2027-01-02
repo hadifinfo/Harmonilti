@@ -1242,7 +1242,7 @@
               <span>Pengaturan</span>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-80"></i>
             </button>
-            <div id="genSettingsDropdown" class="hidden absolute right-0 bottom-full mb-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-2xl py-1.5 z-40">
+            <div id="genSettingsDropdown" class="hidden absolute left-0 bottom-full mb-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-2xl py-1.5 z-50">
               <button id="btnToggleInlineEdit" type="button" class="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2.5 transition">
                 <i data-lucide="square-pen" class="w-4 h-4 text-amber-600"></i>
                 <span id="inlineEditLabel">Edit Langsung</span>
@@ -12256,6 +12256,28 @@
     } catch (_e) {}
     window.location.href = './index.html';
   };
+  </script>
+  <script>
+  (function() {
+    var btn = document.getElementById('btnGenSettingsMenu');
+    var dd = document.getElementById('genSettingsDropdown');
+    if (!btn || !dd) return;
+    btn.addEventListener('click', function() {
+      setTimeout(function() {
+        if (dd.classList.contains('hidden')) return;
+        var r = btn.getBoundingClientRect();
+        // Jika tombol di sisi kiri (mis. Mode Edit Full), buka ke kanan (left-0).
+        // Jika tombol di sisi kanan panel kiri dan cukup ruang ke kiri, buka ke kiri (right-0).
+        if (r.left < 220) {
+          dd.classList.remove('right-0');
+          dd.classList.add('left-0');
+        } else {
+          dd.classList.remove('left-0');
+          dd.classList.add('right-0');
+        }
+      }, 0);
+    }, true);
+  })();
   </script>
 </body>
 </html>
