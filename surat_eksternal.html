@@ -12293,19 +12293,51 @@
   <script>
   window.seOpenRawDraftFromFullEdit_ = function() {
     var lockedNo = String(window.__seFullEditLockedNomor || '').trim();
-    var qFn = (typeof window.loadAntreanQueue_ === 'function') ? window.loadAntreanQueue_ : null;
-    var list = qFn ? (qFn() || []) : [];
-    var item = lockedNo ? list.find(function(x) { return String(x.nomor || '').trim() === lockedNo; }) : null;
-    if (!item) {
-      if (typeof showToast === 'function') showToast('Data draf surat tidak ditemukan di Antrean TTD.', 'error');
-      return;
+    if (!lockedNo) {
+      var metaEl = document.getElementById('genFullEditMeta');
+      var metaTxt = metaEl ? String(metaEl.textContent || '') : '';
+      lockedNo = metaTxt.split('•')[0].trim();
+      if (lockedNo === '-') lockedNo = '';
     }
+    var list = [];
+    try {
+      if (typeof window.loadAntreanQueue_ === 'function') {
+        list = window.loadAntreanQueue_() || [];
+      } else {
+        var raw = localStorage.getItem('lti_review_queue_v1') || '[]';
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch (_eQ) { list = []; }
+
+    var lockedLow = lockedNo.toLowerCase();
+    var item = lockedNo ? list.find(function(x) {
+      return String((x && x.nomor) || '').trim().toLowerCase() === lockedLow;
+    }) : null;
+
+    var prev = document.getElementById('previewContent');
+    var liveHtml = (prev && prev.innerHTML && prev.innerHTML.trim().length > 40) ? prev.innerHTML : '';
+
+    if (!item) {
+      // Fallback aman bila draf belum tersinkron ke antrean lokal
+      if (!lockedNo && !liveHtml) {
+        if (typeof showToast === 'function') showToast('Belum ada draf surat yang aktif untuk dibuka sebagai File Mentah.', 'error');
+        return;
+      }
+      var perihalEl = document.getElementById('fullEditPerihal') || document.getElementById('genPerihal');
+      item = {
+        nomor: lockedNo || 'DRAF',
+        perihal: perihalEl ? String(perihalEl.value || '').trim() : 'Draf Surat',
+        jenisSurat: 'Draf Surat',
+        status: 'MENUNGGU_REVIEW',
+        isiSuratHtml: liveHtml
+      };
+    }
+
     if (typeof window.seOpenRawDraftPrint_ === 'function') {
-      // Gunakan salinan dangkal agar tidak mengubah antrean asli
       var copy = Object.assign({}, item);
-      var prev = document.getElementById('previewContent');
-      if (prev && prev.innerHTML && prev.innerHTML.trim().length > 40) {
-        copy.html = prev.innerHTML;
+      if (liveHtml) {
+        copy.isiSuratHtml = liveHtml;
       }
       window.seOpenRawDraftPrint_(copy);
     } else if (typeof showToast === 'function') {
