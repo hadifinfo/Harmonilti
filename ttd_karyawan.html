@@ -107,7 +107,15 @@
  pointer-events: none;
  user-select: none;
  }
- canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
+ canvas {
+ position: relative;
+ z-index: 2;
+ width: 100%;
+ height: 100%;
+ display: block;
+ touch-action: none;
+ cursor: crosshair;
+ }
  .consent {
  display: flex;
  align-items: flex-start;
@@ -227,6 +235,7 @@
  </div>
 
  <div class="card">
+ <div id="padInputArea">
  <div class="pad-hdr">
  <span class="pad-title">Goreskan Tanda Tangan di Sini</span>
  <span class="pad-hint">Jari / stylus Android</span>
@@ -234,7 +243,7 @@
  <div id="padBox" class="pad-box">
  <div id="padPlaceholder" class="pad-placeholder">Sentuh &amp; tarik untuk tanda tangan</div>
  <div class="pad-baseline"></div>
- <div aria-hidden="true" style="position:absolute;left:14%;right:14%;bottom:30%;border-bottom:1.5px dashed rgba(15,118,110,0.35);pointer-events:none;z-index:1;"></div><canvas id="sigCanvas" style="position:relative;z-index:2;"></canvas>
+ <canvas id="sigCanvas"></canvas>
  </div>
 
  <label class="consent">
@@ -245,6 +254,7 @@
  <div class="btns">
  <button id="btnClear" type="button" class="btn-ghost">Ulangi</button>
  <button id="btnSend" type="button" class="btn-primary">OK / Simpan Tanda Tangan</button>
+ </div>
  </div>
 
  <div id="progWrap" class="prog-wrap">
@@ -262,7 +272,9 @@
  <img id="sigResultPreview" src="" alt="Hasil Tanda Tangan" style="max-height:110px;max-width:100%;object-fit:contain;background:#ffffff;border:1px dashed #94a3b8;border-radius:8px;padding:6px;" />
  <div id="doneHint" style="font-size:11px;color:#475569;margin-top:6px;line-height:1.4;">Tanda tangan sudah tersimpan otomatis ke arsip HRD.</div>
  </div>
+ <button id="btnClosePage" type="button" class="btn-primary" style="width:100%;">Tutup Halaman</button>
  <button id="btnDownloadPng" type="button" class="btn-outline">Simpan Salinan Gambar (PNG)</button>
+ <div id="closeFallbackNote" style="display:none;font-size:11px;color:#475569;text-align:center;line-height:1.4;padding-top:2px;">Jika tab tidak tertutup otomatis oleh browser, silakan tekan tombol <b>Kembali</b> atau tutup tab ini.</div>
  </div>
  </div>
 
@@ -279,32 +291,6 @@
  var jenis = (params.get('jenis') || '').trim();
  var refTok = (params.get('ref') || '').trim();
  var apiUrl = (params.get('api') || DEFAULT_SIG_API_URL).trim();
- var expParam = Number(params.get('exp') || 0);
- function lockTtdPage_(titleMsg) {
-   var subBtn = document.getElementById('btnSubmitSig') || document.getElementById('btnSave') || document.querySelector('button[type="submit"]');
-   if (subBtn) { subBtn.disabled = true; subBtn.style.opacity = '0.5'; subBtn.style.pointerEvents = 'none'; }
-   var padEl = document.getElementById('sigCanvas') || document.querySelector('canvas');
-   if (padEl) { padEl.style.pointerEvents = 'none'; padEl.style.opacity = '0.4'; }
-   if (typeof showMsg === 'function') showMsg('err', titleMsg);
- }
- (async function verifyTtdTokenOnLoad_() {
-   if (expParam > 0 && Date.now() > expParam) {
-     lockTtdPage_('Link tanda tangan sudah kedaluwarsa (batas waktu 24 jam). Silakan hubungi Admin HRD untuk meminta link baru.');
-     return;
-   }
-   try {
-     if (typeof apiUrl === 'string' && apiUrl && nomor) {
-       var sep = apiUrl.indexOf('?') >= 0 ? '&' : '?';
-       var r = await fetch(apiUrl + sep + 'action=checkttdtoken&nomor=' + encodeURIComponent(nomor) + '&ref=' + encodeURIComponent(refTok || '') + '&_t=' + Date.now());
-       var d = await r.json();
-       if (d && d.ok && d.valid === false) {
-         lockTtdPage_(d.reason || 'Link tanda tangan sudah tidak berlaku. Hubungi Admin HRD untuk link baru.');
-       }
-     }
-   } catch (_e) {}
- })();
-
-
 
  document.getElementById('metaNomor').textContent = nomor || 'Belum ditentukan';
  document.getElementById('metaNama').textContent = nama || 'Karyawan Yayasan LTI';
@@ -321,100 +307,58 @@
  var lastBlob = null;
  var lastFileName = 'TTD_surat.png';
 
- function applyInkStyle_() {
+ function resizeCanvas() {
+ var rect = padBox.getBoundingClientRect();
+ var dpr = Math.max(window.devicePixelRatio || 1, 2);
+ canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+ canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
  ctx.lineCap = 'round';
  ctx.lineJoin = 'round';
  ctx.strokeStyle = '#0f172a';
- ctx.fillStyle = '#0f172a';
- ctx.lineWidth = 2.4;
+ ctx.lineWidth = 2.6;
  }
-
- var _lastW = 0, _lastH = 0;
- function resizeCanvas(preserveInk) {
- var rect = padBox.getBoundingClientRect();
- var w = Math.max(260, Math.floor(rect.width || padBox.clientWidth || 320));
- var h = Math.max(180, Math.floor(rect.height || padBox.clientHeight || 230));
- if (preserveInk && _lastW === w && _lastH === h) {
- applyInkStyle_();
- return;
- }
- var snap = null;
- if (preserveInk && hasInk && canvas.width > 0 && canvas.height > 0) {
- try { snap = canvas.toDataURL('image/png'); } catch (_e) {}
- }
- var dpr = Math.max(window.devicePixelRatio || 1, 2);
- canvas.width = Math.max(1, Math.floor(w * dpr));
- canvas.height = Math.max(1, Math.floor(h * dpr));
- ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
- applyInkStyle_();
- _lastW = w;
- _lastH = h;
- if (snap) {
- var img = new Image();
- img.onload = function() { try { ctx.drawImage(img, 0, 0, w, h); } catch (_e) {} };
- img.src = snap;
- }
- }
- resizeCanvas(false);
- setTimeout(function() { resizeCanvas(true); }, 120);
- window.addEventListener('resize', function() { resizeCanvas(true); });
+ resizeCanvas();
 
  function getPos(ev) {
  var rect = canvas.getBoundingClientRect();
- var src = (ev.touches && ev.touches.length) ? ev.touches[0]
- : ((ev.changedTouches && ev.changedTouches.length) ? ev.changedTouches[0] : ev);
- var cx = (typeof src.clientX === 'number') ? src.clientX : 0;
- var cy = (typeof src.clientY === 'number') ? src.clientY : 0;
+ var cx = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
+ var cy = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
  return { x: cx - rect.left, y: cy - rect.top };
  }
 
- var _lastPt = null;
  function startDraw(ev) {
- if (ev.cancelable) ev.preventDefault();
+ ev.preventDefault();
  drawing = true;
- try { if (ev.pointerId != null && canvas.setPointerCapture) canvas.setPointerCapture(ev.pointerId); } catch (_e) {}
- applyInkStyle_();
  var p = getPos(ev);
- _lastPt = p;
- ctx.beginPath();
- ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
- ctx.fill();
  ctx.beginPath();
  ctx.moveTo(p.x, p.y);
  hasInk = true;
- if (placeholder) placeholder.style.display = 'none';
+ placeholder.style.display = 'none';
  padBox.classList.add('has-ink');
  }
  function moveDraw(ev) {
  if (!drawing) return;
- if (ev.cancelable) ev.preventDefault();
- applyInkStyle_();
+ ev.preventDefault();
  var p = getPos(ev);
- if (_lastPt) {
- ctx.beginPath();
- ctx.moveTo(_lastPt.x, _lastPt.y);
  ctx.lineTo(p.x, p.y);
  ctx.stroke();
- }
- _lastPt = p;
  }
  function endDraw() {
  if (!drawing) return;
  drawing = false;
- _lastPt = null;
- try { ctx.closePath(); } catch (_e) {}
+ ctx.closePath();
  }
 
  if (window.PointerEvent) {
- canvas.addEventListener('pointerdown', startDraw, { passive: false });
- canvas.addEventListener('pointermove', moveDraw, { passive: false });
+ canvas.addEventListener('pointerdown', startDraw);
+ canvas.addEventListener('pointermove', moveDraw);
  window.addEventListener('pointerup', endDraw);
  window.addEventListener('pointercancel', endDraw);
  } else {
  canvas.addEventListener('touchstart', startDraw, { passive: false });
  canvas.addEventListener('touchmove', moveDraw, { passive: false });
  window.addEventListener('touchend', endDraw);
- window.addEventListener('touchcancel', endDraw);
  canvas.addEventListener('mousedown', startDraw);
  window.addEventListener('mousemove', moveDraw);
  window.addEventListener('mouseup', endDraw);
@@ -437,19 +381,20 @@
  }
  }
  if (maxX < minX || maxY < minY) return srcCanvas.toDataURL('image/png');
- var pad = 24;
+ var pad = 16;
  minX = Math.max(0, minX - pad);
  minY = Math.max(0, minY - pad);
  maxX = Math.min(w - 1, maxX + pad);
  maxY = Math.min(h - 1, maxY + pad);
  var tw = Math.max(1, maxX - minX + 1);
  var th = Math.max(1, maxY - minY + 1);
- var scale = tw > 520 ? (520 / tw) : 1;
+ var scale = tw > 640 ? (640 / tw) : 1;
  var out = document.createElement('canvas');
  out.width = Math.max(1, Math.round(tw * scale));
  out.height = Math.max(1, Math.round(th * scale));
  var octx = out.getContext('2d');
- octx.clearRect(0, 0, out.width, out.height);
+ octx.fillStyle = '#ffffff';
+ octx.fillRect(0, 0, out.width, out.height);
  octx.drawImage(srcCanvas, minX, minY, tw, th, 0, 0, out.width, out.height);
  return out.toDataURL('image/png');
  }
@@ -493,7 +438,34 @@
  progWrap.classList.remove('show');
  statusMsg.className = 'msg';
  doneActions.classList.remove('show');
+ var _pia = document.getElementById('padInputArea');
+ if (_pia) _pia.style.display = '';
+ var _cfn = document.getElementById('closeFallbackNote');
+ if (_cfn) _cfn.style.display = 'none';
  });
+
+ function closeSignaturePage() {
+   try {
+     if (window.parent && window.parent !== window) {
+       window.parent.postMessage({ type: 'lti_emp_sig_close', nomor: nomor, nama: nama }, '*');
+     }
+   } catch (_e1) {}
+   try {
+     if (window.opener && !window.opener.closed) {
+       window.opener.postMessage({ type: 'lti_emp_sig_close', nomor: nomor, nama: nama }, '*');
+     }
+   } catch (_e2) {}
+   try { window.close(); } catch (_e3) {}
+   setTimeout(function() {
+     if (window.history && window.history.length > 1) {
+       try { window.history.back(); } catch (_e4) {}
+     }
+     var _cfn = document.getElementById('closeFallbackNote');
+     if (_cfn) _cfn.style.display = 'block';
+   }, 250);
+ }
+ var btnClosePage = document.getElementById('btnClosePage');
+ if (btnClosePage) btnClosePage.addEventListener('click', closeSignaturePage);
 
  document.getElementById('btnDownloadPng').addEventListener('click', function() {
  if (!lastPng) return;
@@ -557,9 +529,21 @@
  var data = await res.json();
  if (data && data.ok) {
  setProg(100, 'OK — Tersimpan!');
- if (doneHint) doneHint.textContent = 'Tanda tangan sudah tersimpan otomatis di arsip HRD. Anda boleh menutup halaman ini.';
- lockTtdPage_('Tanda tangan Anda sudah tersimpan (link ini otomatis dikunci — hanya berlaku 1 kali).');
+ var _piaDone = document.getElementById('padInputArea');
+ if (_piaDone) _piaDone.style.display = 'none';
+ if (doneHint) doneHint.textContent = 'Tanda tangan sudah tersimpan otomatis di arsip HRD. Anda boleh menekan Tutup Halaman di bawah.';
  showMsg('ok', 'OK, tanda tangan Anda sudah berhasil disimpan untuk surat ' + (nomor || '-') + '. Anda tidak perlu mengirim gambar secara manual.');
+ try {
+   if (window.parent && window.parent !== window) {
+     window.parent.postMessage({ type: 'lti_emp_sig_saved', nomor: nomor, nama: nama }, '*');
+   }
+ } catch (_ep) {}
+ try {
+   if (window.opener && !window.opener.closed) {
+     window.opener.postMessage({ type: 'lti_emp_sig_saved', nomor: nomor, nama: nama }, '*');
+     setTimeout(function() { try { window.close(); } catch (_ec) {} }, 1800);
+   }
+ } catch (_eo) {}
  } else {
  setProg(100, 'Gagal menyimpan');
  if (doneHint) doneHint.textContent = 'Belum tersimpan otomatis. Silakan coba tekan tombol OK sekali lagi atau simpan salinan PNG di bawah.';
