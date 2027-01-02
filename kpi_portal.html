@@ -772,7 +772,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button type="button" id="openDivisiModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-700 bg-white hover:bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold shadow-sm transition">
-            <i data-lucide="folder-plus" class="w-4 h-4"></i> Tambah Divisi (<span id="countDivisiBadge">5</span>)
+            <i data-lucide="folder-plus" class="w-4 h-4"></i> Tambah Divisi (<span id="countDivisiBadge">6</span>)
           </button>
           <div class="inline-flex rounded-lg bg-slate-200/70 p-1">
             <button id="subTabKaryawanBtn" class="px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-semibold bg-white text-emerald-900 shadow-sm transition">Karyawan (<span id="countKaryawanBadge">0</span>)</button>
@@ -1121,8 +1121,9 @@
               <option value="Media">Media</option>
               <option value="LTI Qur'an">LTI Qur'an</option>
               <option value="LTI Care">LTI Care</option>
-              <option value="HRD">HRD</option>
-              <option value="Umum">Umum</option>
+              <option value="Keuangan">Keuangan</option>
+              <option value="HR">HR</option>
+              <option value="Pengurus">Pengurus</option>
               <option value="Belum Ditentukan">Belum Ditentukan</option>
             </select>
           </div>
@@ -1173,8 +1174,9 @@
               <option value="Media">Media</option>
               <option value="LTI Qur'an">LTI Qur'an</option>
               <option value="LTI Care">LTI Care</option>
-              <option value="HRD">HRD</option>
-              <option value="Umum">Umum</option>
+              <option value="Keuangan">Keuangan</option>
+              <option value="HR">HR</option>
+              <option value="Pengurus">Pengurus</option>
               <option value="Semua">Semua</option>
             </select>
           </div>
@@ -1332,7 +1334,7 @@
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzlRjhwSbU8E6dbw7_T6qS030gIkyz7Lmcsfl9ur5t1yV_TNvJoV2PjUqfc4_LnlMwOKw/exec';
     const SHEET_ID = '1PMXgjpB_bx6w6aW0uiDI_VCAh2cQ76Z9h7QeWNokAwA';
 
-    const DEFAULT_DIVISI_LIST = ['Media', "LTI Qur'an", 'LTI Care', 'HRD', 'Umum'];
+    const DEFAULT_DIVISI_LIST = ['Media', "LTI Qur'an", 'LTI Care', 'Keuangan', 'HR', 'Pengurus'];
     const DIVISI_STORAGE_KEY = 'lti_kpi_custom_divisi_v1';
     let DIVISI_LIST = DEFAULT_DIVISI_LIST.slice();
 
@@ -1490,7 +1492,9 @@
       if (divisi === 'LTI Care') second = 'care';
       else if (divisi === "LTI Qur'an") second = 'quran';
       else if (divisi === 'Media') second = 'media';
-      else if (divisi === 'Umum') second = 'umum';
+      else if (divisi === 'Keuangan') second = 'keuangan';
+      else if (divisi === 'HR' || divisi === 'HRD') second = 'hr';
+      else if (divisi === 'Pengurus' || divisi === 'Umum') second = 'pengurus';
       else if (parts.length > 1) second = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '');
       return `${first}.${second}@lti.or.id`;
     }
@@ -1822,7 +1826,7 @@
 
 
     // ================== TAB DATA DAN PERFORMA ==================
-    const DP_MASTER_DIVISI_ORDER = ['Media', "LTI Qur'an", 'LTI Care', 'Umum', 'Keuangan', 'HRD'];
+    const DP_MASTER_DIVISI_ORDER = ['Media', "LTI Qur'an", 'LTI Care', 'Keuangan', 'HR', 'Pengurus'];
     let _dpActiveSubTab = '__ringkasan__';
     let _dpSelectedBulan = 'all';
 
