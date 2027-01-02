@@ -11926,6 +11926,20 @@
     document.getElementById('btnCloseMirrorGDoc')?.addEventListener('click', closeModal);
     document.getElementById('btnCancelMirrorGDoc')?.addEventListener('click', closeModal);
     document.getElementById('btnPullMirrorGDoc')?.addEventListener('click', pullFromGDoc);
+    
+    try {
+      var _mp = new URLSearchParams(window.location.search);
+      var _mid = String(_mp.get('mirror') || '').trim();
+      if (_mid) {
+        var _mUrl = _mid.indexOf('http') === 0 ? _mid : ('https://docs.google.com/document/d/' + _mid + '/edit');
+        var _mInp = document.getElementById('mirrorGDocUrl');
+        if (_mInp) _mInp.value = _mUrl;
+        setTimeout(function() {
+          openModal();
+          setStatus('Link template dari Bank Data sudah terisi otomatis. Klik "Tarik Isi" untuk memuat ke surat.', 'text-emerald-700 font-semibold');
+        }, 350);
+      }
+    } catch (_e) {}
     document.getElementById('mirrorGDocModal')?.addEventListener('click', function(e) {
       if (e.target === this) closeModal();
     });
