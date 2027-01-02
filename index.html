@@ -1318,16 +1318,32 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
       }
     }
   </style>
+  <script>
+    try {
+      var _ltiBootTab = sessionStorage.getItem('lti_active_tab_v1') || localStorage.getItem('lti_active_tab_v1') || '';
+      if (_ltiBootTab === 'surat_eksternal') document.documentElement.classList.add('se-host-fullscreen');
+      else if (_ltiBootTab === 'bank_data_live') document.documentElement.classList.add('bd-host-fullscreen');
+    } catch (_e) {}
+  </script>
   <style id="ltiBankDataFullscreenStyle">
+    html.bd-host-fullscreen #sidebar,
+    html.bd-host-fullscreen #mobileSidebarBackdrop,
+    html.bd-host-fullscreen #globalHeader,
     body.bd-host-fullscreen #sidebar,
     body.bd-host-fullscreen #mobileSidebarBackdrop,
     body.bd-host-fullscreen #globalHeader,
+    html.se-host-fullscreen #sidebar,
+    html.se-host-fullscreen #mobileSidebarBackdrop,
+    html.se-host-fullscreen #globalHeader,
     body.se-host-fullscreen #sidebar,
     body.se-host-fullscreen #mobileSidebarBackdrop,
     body.se-host-fullscreen #globalHeader {
       display: none !important;
+      visibility: hidden !important;
     }
+    html.bd-host-fullscreen #mainScroll,
     body.bd-host-fullscreen #mainScroll,
+    html.se-host-fullscreen #mainScroll,
     body.se-host-fullscreen #mainScroll {
       padding: 0 !important;
       margin: 0 !important;
@@ -3403,7 +3419,9 @@ const LTI_KOP2026_FOOTER_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACA
   return;
  }
  if (tab !== 'kpi') document.body.classList.remove('dp-host-fullscreen');
+ document.documentElement.classList.toggle('bd-host-fullscreen', tab === 'bank_data_live');
  document.body.classList.toggle('bd-host-fullscreen', tab === 'bank_data_live');
+ document.documentElement.classList.toggle('se-host-fullscreen', tab === 'surat_eksternal');
  document.body.classList.toggle('se-host-fullscreen', tab === 'surat_eksternal');
  if (tab !== 'surat_eksternal' && tab !== 'mqc' && tab !== 'bank_data_live') {
   const _m = document.getElementById('mainScroll'); if (_m) _m.className = 'flex-1 overflow-y-auto p-4 sm:p-6 space-y-6';
@@ -17781,6 +17799,7 @@ async function submitAdminResetPassword(e) {
     if (mainEl) mainEl.className = 'flex-1 overflow-hidden p-0';
     const subEl = document.getElementById('pageSubtitle');
     if (subEl) subEl.classList.add('hidden');
+    document.documentElement.classList.add('se-host-fullscreen');
     document.body.classList.add('se-host-fullscreen');
     const hdrEl = document.getElementById('globalHeader');
     if (hdrEl) hdrEl.classList.add('hidden');
@@ -18692,6 +18711,7 @@ async function submitAdminResetPassword(e) {
       if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
       return;
     }
+    document.documentElement.classList.add('bd-host-fullscreen');
     document.body.classList.add('bd-host-fullscreen');
     const mainEl = document.getElementById('mainScroll');
     if (mainEl) mainEl.className = 'flex-1 overflow-hidden p-0';
