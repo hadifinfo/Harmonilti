@@ -23159,8 +23159,9 @@ window.__openEvalReviewModal_ = function() {
     return /^https?:\/\//i.test(s) ? s : '';
   }
 
+  var DEFAULT_MIRROR_CUTI_GAS_URL = 'https://script.google.com/macros/s/AKfycbzPbDnDqfz_Yx2DiCMmmk4Q9VmMGNEqYMQVSKCviAJmaXTupA_i9uOZsy3LRQzqhqlg/exec';
   function getGasUrl() {
-    return getPblGasUrl();
+    return DEFAULT_MIRROR_CUTI_GAS_URL;
   }
 
   function getPblGasUrl() {
@@ -24044,6 +24045,27 @@ window.__openEvalReviewModal_ = function() {
         _loading = false;
         if (res && res.ok) {
           _items = Array.isArray(res.items) ? res.items : [];
+          window.__ltiMirrorCutiData = res;
+          if (Array.isArray(res.jatahCuti) && res.jatahCuti.length && typeof RAW_DATA !== 'undefined' && RAW_DATA) {
+            RAW_DATA.jatahCuti = res.jatahCuti.map(function(j) {
+              return {
+                pin: j.pin || '',
+                nip: j.nip || '',
+                nama: j.nama || '',
+                jabatan: j.jabatan || '',
+                dept: j.dept || '',
+                kantor: j.kantor || '',
+                tahun: String(j.tahun || '2027'),
+                jatah: Number(j.hak || 0),
+                hak: Number(j.hak || 0),
+                potonganCutiBersama: Number(j.potonganCutiBersama || 0),
+                hutang: Number(j.hutang || 0),
+                diambil: Number(j.diambil || 0),
+                sisa: Number(j.sisa || 0),
+                catatan: j.catatan || ''
+              };
+            });
+          }
           _syncState = 'ok';
           _lastSyncAt = res.updatedAt || new Date().toLocaleTimeString('id-ID');
           saveCache();
