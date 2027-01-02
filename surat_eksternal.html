@@ -11775,27 +11775,50 @@
   }
 
   function parseGDocCssMap_(rawCss) {
-    var map = {};
+    var map = { byClass: {}, byTag: {}, byTagClass: {} };
     var css = String(rawCss || '').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Strip @import / @media wrappers so inner rules stay parseable
+    css = css.replace(/@import[^;]+;/gi, '');
     var re = /([^{}]+)\{([^{}]*)\}/g;
     var m;
     while ((m = re.exec(css)) !== null) {
       var selGroup = m[1].trim();
       var body = m[2].trim();
-      if (!selGroup || !body) continue;
+      if (!selGroup || !body || selGroup.charAt(0) === '@') continue;
+      var decls = {};
+      body.split(';').forEach(function(decl) {
+        var ci = decl.indexOf(':');
+        if (ci < 0) return;
+        var prop = decl.slice(0, ci).trim().toLowerCase();
+        var val = decl.slice(ci + 1).replace(/!important/gi, '').trim();
+        if (prop && val) decls[prop] = val;
+      });
+      if (!Object.keys(decls).length) continue;
+
       selGroup.split(',').forEach(function(sel) {
-        sel = sel.trim();
-        var cm = sel.match(/^\.([a-zA-Z0-9_-]+)$/);
-        if (!cm) return;
-        var cls = cm[1];
-        if (!map[cls]) map[cls] = {};
-        body.split(';').forEach(function(decl) {
-          var ci = decl.indexOf(':');
-          if (ci < 0) return;
-          var prop = decl.slice(0, ci).trim().toLowerCase();
-          var val = decl.slice(ci + 1).replace(/!important/gi, '').trim();
-          if (prop && val) map[cls][prop] = val;
-        });
+        sel = sel.trim().toLowerCase();
+        if (!sel || /[:>~+\s]/.test(sel)) return;
+        // Support: ".c1", "p.c1", "h1.c1.c2", "h1"
+        var tm = sel.match(/^([a-z0-9]+)?((?:\.[a-z0-9_-]+)*)$/);
+        if (!tm) return;
+        var tag = tm[1] || '';
+        var clsPart = tm[2] || '';
+        if (!tag && !clsPart) return;
+        if (tag && !clsPart) {
+          map.byTag[tag] = Object.assign(map.byTag[tag] || {}, decls);
+        } else if (!tag && clsPart) {
+          var classes = clsPart.slice(1).split('.');
+          var key = classes.join('.');
+          if (classes.length === 1) {
+            map.byClass[key] = Object.assign(map.byClass[key] || {}, decls);
+          } else {
+            map.byClass[key] = Object.assign(map.byClass[key] || {}, decls);
+          }
+        } else {
+          var tcClasses = clsPart.slice(1).split('.');
+          var tcKey = tag + '.' + tcClasses.join('.');
+          map.byTagClass[tcKey] = Object.assign(map.byTagClass[tcKey] || {}, decls);
+        }
       });
     }
     return map;
@@ -11808,26 +11831,40 @@
     var sSide = props['border-' + side + '-style'] || props['border-style'] || '';
     var cSide = props['border-' + side + '-color'] || props['border-color'] || '';
     var raw = (bSide || bAll || '').toLowerCase();
-    if (/\bnone\b|\b0(?:pt|px|em|%)?\b/.test(raw) && !/[1-9]/.test(raw)) return false;
+    if (/\bnone\b|\bhidden\b/.test(raw)) return false;
     if (/\btransparent\b|#fff(?:fff)?\b|rgb\(255,\s*255,\s*255\)/.test(raw)) return false;
     if (sSide && /none|hidden/i.test(sSide)) return false;
-    if (wSide && /^0(?:pt|px|em|%)?$/i.test(wSide.trim())) return false;
+    if (wSide && /^0(?:\.0+)?(?:pt|px|em|%)?$/i.test(wSide.trim())) return false;
     if (cSide && /transparent|#fff(?:fff)?|rgb\(255,\s*255,\s*255\)/i.test(cSide)) return false;
-    if (raw && /(?:solid|dashed|dotted)/.test(raw)) return true;
+    if (raw && /(?:solid|dashed|dotted)/.test(raw) && !/\b0(?:\.0+)?(?:pt|px|em|%)?\b/.test(raw)) return true;
     if (wSide && /[1-9]|0\.[1-9]/.test(wSide) && sSide && /solid|dashed|dotted/i.test(sSide)) return true;
     return false;
   }
 
   function resolveGDocProps_(el, cssMap) {
     var merged = {};
-    var clsAttr = String(el.getAttribute('class') || '').trim();
-    if (clsAttr) {
-      clsAttr.split(/\s+/).forEach(function(cls) {
-        var rules = cssMap[cls];
-        if (!rules) return;
-        Object.keys(rules).forEach(function(k) { merged[k] = rules[k]; });
-      });
+    var tag = el.tagName.toLowerCase();
+    var clsAttr = String(el.getAttribute('class') || '').trim().toLowerCase();
+    var clsList = clsAttr ? clsAttr.split(/\s+/) : [];
+
+    // 1. Bare tag rules
+    if (cssMap.byTag && cssMap.byTag[tag]) {
+      Object.assign(merged, cssMap.byTag[tag]);
     }
+    // 2. Single class rules
+    clsList.forEach(function(cls) {
+      if (cssMap.byClass && cssMap.byClass[cls]) {
+        Object.assign(merged, cssMap.byClass[cls]);
+      }
+    });
+    // 3. Tag + single class rules (e.g. h1.c5, p.c2, td.c4)
+    clsList.forEach(function(cls) {
+      var k = tag + '.' + cls;
+      if (cssMap.byTagClass && cssMap.byTagClass[k]) {
+        Object.assign(merged, cssMap.byTagClass[k]);
+      }
+    });
+    // 4. Inline style attribute (highest specificity)
     var st = el.style;
     if (st) {
       for (var i = 0; i < st.length; i++) {
@@ -11837,6 +11874,17 @@
       }
     }
     return merged;
+  }
+
+  function isLetterCenterLine_(txt, tag) {
+    var t = String(txt || '').replace(/\u00a0/g, ' ').trim();
+    if (!t || t.length > 110) return false;
+    if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
+      if (/^(AKAD |SURAT |BERITA ACARA|PERJANJIAN |PEMBERITAHUAN |MEMUTUSKAN|MENETAPKAN|PASAL\s+\d+|Pasal\s+\d+)/i.test(t)) return true;
+    }
+    if (/^(AKAD KARYAWAN|AKAD MURABAHAH|SURAT KETERANGAN|SURAT KEPUTUSAN|SURAT KETETAPAN|SURAT KUASA|SURAT EDARAN|SURAT PERMOHONAN|SURAT PEMBERITAHUAN|SURAT UNDANGAN|SURAT PERJANJIAN|SURAT KERJA SAMA|SURAT IKRAR WAKAF|SURAT PERNYATAAN|SURAT PEMBINAAN|BERITA ACARA SERAH TERIMA|PERJANJIAN KERJA SAMA|PEMBERITAHUAN LIBUR|No\s*:|TENTANG\s*:|MEMUTUSKAN$|MENETAPKAN$|PASAL\s+\d+|Pasal\s+\d+)/i.test(t)) return true;
+    if (/[\u0600-\u06FF]/.test(t) && t.length <= 60) return true;
+    return false;
   }
 
   function cleanGDocHtml_(rawHtml, rawCss) {
@@ -11914,21 +11962,18 @@
       } else if (tag === 'p') {
         el.style.margin = '0 0 6px 0';
         el.style.lineHeight = '1.5';
+        if (isLetterCenterLine_(el.textContent, tag)) {
+          el.style.textAlign = 'center';
+        }
       } else if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
-        el.style.margin = '10px 0 4px 0';
+        el.style.margin = tag === 'h1' ? '6px 0 4px 0' : '10px 0 4px 0';
         el.style.fontWeight = '700';
+        el.style.fontSize = tag === 'h1' ? '15px' : '13px';
+        if (isLetterCenterLine_(el.textContent, tag)) {
+          el.style.textAlign = 'center';
+        }
       }
     });
-
-    // Fallback cerdas bila css dari backend belum ikut terkirim (mis. backend lama):
-    if (!rawCss) {
-      tmp.querySelectorAll('p, h1, h2, h3').forEach(function(p) {
-        var txt = String(p.textContent || '').replace(/\u00a0/g, ' ').trim();
-        if (/^(AKAD KARYAWAN|AKAD MURABAHAH|SURAT |BERITA ACARA|PERJANJIAN KERJA SAMA|PEMBERITAHUAN LIBUR|No\s*:|بِسْمِ|TENTANG\s*:|MEMUTUSKAN|MENETAPKAN|Pasal\s+\d+|PASAL\s+\d+)/.test(txt)) {
-          if (!p.style.textAlign) p.style.textAlign = 'center';
-        }
-      });
-    }
 
     var prevEmpty = false;
     tmp.querySelectorAll('p').forEach(function(p) {
