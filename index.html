@@ -1414,14 +1414,14 @@ window.__ltiIsTrustedOrigin_ = function(origin) {
          Masuk ke Dashboard
        </button>
 
-       <div id="ltiBioLoginWrap" class="hidden pt-1 space-y-1.5">
-         <button id="btnBioLogin" type="button" onclick="window.ltiBioUnlock()" class="w-full py-2.5 px-4 rounded-xl border border-[#155B5C]/30 bg-[#F1F6F6] hover:bg-[#E4EEEE] text-[#0A3D3E] font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
-           <svg class="w-4 h-4 text-[#E87522]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 1 3 3v3"/><path d="M9 11a3 3 0 0 1 3-3"/><path d="M6.5 14.5A5.5 5.5 0 0 1 12 9"/><path d="M17.5 14.5V14a5.5 5.5 0 0 0-3-4.9"/><path d="M4.5 12a7.5 7.5 0 0 1 13.7-4.2"/><path d="M19.5 12a7.5 7.5 0 0 1-1.3 4.2"/><path d="M8.5 18.5A7.5 7.5 0 0 0 16 17"/></svg>
-           <span id="btnBioLoginLabel">Masuk dengan Wajah / Sidik Jari</span>
+       <div id="ltiFaceLoginWrap" class="hidden pt-1 space-y-1.5">
+         <button id="btnFaceLogin" type="button" onclick="window.ltiFaceOpen('verify')" class="w-full py-2.5 px-4 rounded-xl border border-[#155B5C]/30 bg-[#F1F6F6] hover:bg-[#E4EEEE] text-[#0A3D3E] font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+           <svg class="w-4 h-4 text-[#E87522]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M9 15c1.5 1.3 4.5 1.3 6 0"/></svg>
+           <span>Masuk dengan Wajah (Tanpa PIN)</span>
          </button>
          <div class="flex items-center justify-between text-[10.5px] text-slate-500 px-1">
-           <span id="ltiBioSavedName" class="truncate"></span>
-           <button type="button" onclick="window.ltiBioClear()" class="text-rose-600 hover:underline shrink-0 ml-2">Hapus</button>
+           <span id="ltiFaceSavedName" class="truncate"></span>
+           <button type="button" onclick="window.ltiFaceClear()" class="text-rose-600 hover:underline shrink-0 ml-2">Hapus</button>
          </div>
        </div>
 
@@ -24690,18 +24690,42 @@ window.__openEvalReviewModal_ = function() {
 <!-- LTI_CUTI_MODULE_END -->
 
 
-  <!-- WebAuthn Biometric (Face Unlock / Fingerprint) Enrollment Prompt -->
-  <div id="ltiBioEnrollBanner" class="hidden fixed bottom-4 right-4 z-[70] max-w-xs bg-[#0A3D3E] text-white rounded-2xl shadow-2xl border border-[#E87522]/40 p-4">
+  <!-- Direct Camera Face Verification Modal (Zero PIN HP) -->
+  <div id="ltiFaceModal" class="hidden fixed inset-0 z-[90] bg-[#041818]/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-gradient-to-r from-[#0A3D3E] to-[#155B5C] px-5 py-4 text-white flex items-center justify-between">
+        <div>
+          <div id="ltiFaceModalTitle" class="text-sm font-bold leading-tight">Verifikasi Wajah</div>
+          <div id="ltiFaceModalSub" class="text-[11px] text-[#C5D9D9] mt-0.5">Langsung lewat kamera depan — tanpa PIN HP</div>
+        </div>
+        <button type="button" onclick="window.ltiFaceClose()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white text-sm font-bold flex items-center justify-center transition" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="p-5 flex flex-col items-center gap-4">
+        <div class="relative w-56 h-56 rounded-full overflow-hidden border-4 border-[#E87522]/80 bg-slate-900 shadow-lg">
+          <video id="ltiFaceVideo" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
+          <div id="ltiFaceRing" class="pointer-events-none absolute inset-0 rounded-full border-2 border-white/40 animate-pulse"></div>
+        </div>
+        <div id="ltiFaceStatus" class="text-xs font-semibold text-center text-[#0A3D3E] min-h-[34px] flex items-center justify-center px-2">Menyiapkan kamera…</div>
+        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div id="ltiFaceProg" class="h-full w-1/5 bg-gradient-to-r from-[#155B5C] to-[#E87522] rounded-full transition-all duration-300"></div>
+        </div>
+        <button type="button" onclick="window.ltiFaceClose()" class="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional Post-Login Face Enrollment Banner -->
+  <div id="ltiFaceEnrollBanner" class="hidden fixed bottom-4 right-4 z-[70] max-w-xs bg-[#0A3D3E] text-white rounded-2xl shadow-2xl border border-[#E87522]/45 p-4">
     <div class="flex items-start gap-3">
       <div class="w-9 h-9 rounded-xl bg-[#E87522]/20 border border-[#E87522]/50 flex items-center justify-center shrink-0">
-        <svg class="w-5 h-5 text-[#F6A662]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 1 3 3v3"/><path d="M9 11a3 3 0 0 1 3-3"/><path d="M6.5 14.5A5.5 5.5 0 0 1 12 9"/><path d="M17.5 14.5V14a5.5 5.5 0 0 0-3-4.9"/><path d="M4.5 12a7.5 7.5 0 0 1 13.7-4.2"/><path d="M19.5 12a7.5 7.5 0 0 1-1.3 4.2"/></svg>
+        <svg class="w-5 h-5 text-[#F6A662]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M9 15c1.5 1.3 4.5 1.3 6 0"/></svg>
       </div>
       <div class="min-w-0 flex-1">
-        <div class="text-xs font-bold leading-snug">Aktifkan Face Unlock / Sidik Jari?</div>
-        <p class="text-[11px] text-[#B4CECE] mt-0.5 leading-relaxed">Masuk lebih cepat di perangkat ini tanpa ketik ulang kata sandi.</p>
+        <div class="text-xs font-bold leading-snug">Aktifkan Login Wajah (Tanpa PIN)?</div>
+        <p class="text-[11px] text-[#B4CECE] mt-0.5 leading-relaxed">Masuk cepat lewat kamera depan — hanya menyimpan kode angka wajah di perangkat ini, bukan foto.</p>
         <div class="flex items-center gap-2 mt-3">
-          <button type="button" onclick="window.ltiBioEnroll()" class="px-3 py-1.5 rounded-lg bg-[#E87522] hover:bg-[#cf6216] text-white text-[11px] font-bold transition">Aktifkan</button>
-          <button type="button" onclick="window.ltiBioDismissBanner()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#d7ebe7] text-[11px] font-medium transition">Nanti</button>
+          <button type="button" onclick="window.ltiFaceOpen('enroll')" class="px-3 py-1.5 rounded-lg bg-[#E87522] hover:bg-[#cf6216] text-white text-[11px] font-bold transition">Aktifkan</button>
+          <button type="button" onclick="window.ltiFaceDismissBanner()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#d7ebe7] text-[11px] font-medium transition">Nanti</button>
         </div>
       </div>
     </div>
@@ -24709,184 +24733,252 @@ window.__openEvalReviewModal_ = function() {
 
   <script>
   (function() {
-    var BIO_KEY = 'lti_webauthn_bio_v1';
-    var DISMISS_KEY = 'lti_webauthn_dismissed_v1';
+    var FACE_KEY = 'lti_face_bio_v1';
+    var DISMISS_KEY = 'lti_face_dismissed_v1';
+    var FACE_API_JS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js';
+    var FACE_MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
+    var MATCH_THRESHOLD = 0.48;
 
-    function b64uEncode(buf) {
-      var bytes = new Uint8Array(buf);
-      var bin = '';
-      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-    function b64uDecode(str) {
-      var b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
-      while (b64.length % 4) b64 += '=';
-      var bin = atob(b64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return bytes;
-    }
-    function randomBytes(len) {
-      var a = new Uint8Array(len);
-      crypto.getRandomValues(a);
-      return a;
-    }
-    function loadBio() {
-      try { return JSON.parse(localStorage.getItem(BIO_KEY) || 'null'); } catch (e) { return null; }
-    }
-    function saveBio(obj) {
-      try { localStorage.setItem(BIO_KEY, JSON.stringify(obj)); } catch (e) {}
-    }
-    function bioSupported() {
-      return Boolean(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function');
-    }
-    function showLoginErr(msg) {
-      var el = document.getElementById('loginError');
-      if (el) {
-        el.textContent = msg;
-        el.classList.remove('hidden');
-      } else if (typeof showToast === 'function') {
-        showToast(msg, 'error');
+    var _modelsReady = false;
+    var _loadingPromise = null;
+    var _stream = null;
+    var _scanTimer = null;
+    var _busy = false;
+
+    function getActiveUser() {
+      var u = (typeof state !== 'undefined' && state && state.currentUser) || null;
+      if (!u) {
+        try { u = JSON.parse(sessionStorage.getItem('lti_auth_user') || localStorage.getItem('lti_auth_user') || 'null'); } catch (_e) {}
       }
+      return u;
     }
-    function refreshBioLoginUi() {
-      var wrap = document.getElementById('ltiBioLoginWrap');
-      var nameEl = document.getElementById('ltiBioSavedName');
+    function loadFace() {
+      try { return JSON.parse(localStorage.getItem(FACE_KEY) || 'null'); } catch (_e) { return null; }
+    }
+    function saveFace(obj) {
+      try { localStorage.setItem(FACE_KEY, JSON.stringify(obj)); } catch (_e) {}
+    }
+    function setStatus(msg, pct) {
+      var el = document.getElementById('ltiFaceStatus');
+      var bar = document.getElementById('ltiFaceProg');
+      if (el) el.textContent = msg;
+      if (bar && typeof pct === 'number') bar.style.width = pct + '%';
+    }
+    function stopCamera() {
+      if (_scanTimer) { clearInterval(_scanTimer); _scanTimer = null; }
+      if (_stream) {
+        try { _stream.getTracks().forEach(function(t) { t.stop(); }); } catch (_e) {}
+        _stream = null;
+      }
+      var vid = document.getElementById('ltiFaceVideo');
+      if (vid) vid.srcObject = null;
+      _busy = false;
+    }
+    function euclidean(a, b) {
+      if (!a || !b || a.length !== b.length) return 999;
+      var sum = 0;
+      for (var i = 0; i < a.length; i++) {
+        var d = a[i] - b[i];
+        sum += d * d;
+      }
+      return Math.sqrt(sum);
+    }
+    function ensureFaceApiLoaded() {
+      if (_modelsReady && window.faceapi) return Promise.resolve();
+      if (_loadingPromise) return _loadingPromise;
+      _loadingPromise = new Promise(function(resolve, reject) {
+        function loadModels() {
+          setStatus('Memuat model pengenal wajah (sekali saja)…', 45);
+          Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+            faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_URL),
+            faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+          ]).then(function() {
+            _modelsReady = true;
+            resolve();
+          }).catch(reject);
+        }
+        if (window.faceapi) {
+          loadModels();
+          return;
+        }
+        var s = document.createElement('script');
+        s.src = FACE_API_JS;
+        s.async = true;
+        s.onload = loadModels;
+        s.onerror = function() { reject(new Error('Gagal memuat library pengenal wajah. Periksa koneksi internet.')); };
+        document.head.appendChild(s);
+      }).catch(function(err) {
+        _loadingPromise = null;
+        throw err;
+      });
+      return _loadingPromise;
+    }
+    function refreshFaceLoginUi() {
+      var wrap = document.getElementById('ltiFaceLoginWrap');
+      var nameEl = document.getElementById('ltiFaceSavedName');
       if (!wrap) return;
-      var data = loadBio();
-      if (bioSupported() && data && data.credId && data.user && data.user.name) {
+      var data = loadFace();
+      if (data && Array.isArray(data.descriptor) && data.descriptor.length === 128 && data.user && data.user.name) {
         wrap.classList.remove('hidden');
         if (nameEl) nameEl.textContent = 'Terdaftar: ' + data.user.name;
       } else {
         wrap.classList.add('hidden');
       }
     }
-    async function maybeShowEnrollBanner() {
+    function maybeShowEnrollBanner() {
       try {
-        if (!bioSupported()) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
         if (sessionStorage.getItem(DISMISS_KEY) === '1') return;
-        var _au = (typeof state !== 'undefined' && state && state.currentUser) || null;
-        if (!_au) { try { _au = JSON.parse(sessionStorage.getItem('lti_auth_user') || localStorage.getItem('lti_auth_user') || 'null'); } catch (_e) {} }
-        if (!_au || !_au.name) return;
-        var existing = loadBio();
-        if (existing && existing.user && existing.user.name === _au.name) return;
-        if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
-          var ok = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-          if (!ok) return;
-        }
+        var u = getActiveUser();
+        if (!u || !u.name) return;
         var gate = document.getElementById('loginGate');
         if (gate && !gate.classList.contains('hidden')) return;
-        var banner = document.getElementById('ltiBioEnrollBanner');
+        var existing = loadFace();
+        if (existing && existing.user && existing.user.name === u.name) return;
+        var banner = document.getElementById('ltiFaceEnrollBanner');
         if (banner) banner.classList.remove('hidden');
-      } catch (e) {}
+      } catch (_e) {}
     }
 
-    window.ltiBioDismissBanner = function() {
-      try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
-      var b = document.getElementById('ltiBioEnrollBanner');
+    window.ltiFaceDismissBanner = function() {
+      try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (_e) {}
+      var b = document.getElementById('ltiFaceEnrollBanner');
       if (b) b.classList.add('hidden');
     };
 
-    window.ltiBioEnroll = async function() {
-      if (!bioSupported()) {
-        if (typeof showToast === 'function') showToast('Perangkat ini belum mendukung biometrik WebAuthn.', 'error');
+    window.ltiFaceClose = function() {
+      stopCamera();
+      var m = document.getElementById('ltiFaceModal');
+      if (m) m.classList.add('hidden');
+    };
+
+    window.ltiFaceClear = function() {
+      try { localStorage.removeItem(FACE_KEY); } catch (_e) {}
+      refreshFaceLoginUi();
+      if (typeof showToast === 'function') showToast('Data wajah perangkat dihapus.');
+    };
+
+    window.ltiFaceOpen = async function(mode) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (typeof showToast === 'function') showToast('Browser ini tidak mendukung akses kamera.', 'error');
         return;
       }
-      var u = (typeof state !== 'undefined' && state && state.currentUser) || null;
-      if (!u) { try { u = JSON.parse(sessionStorage.getItem('lti_auth_user') || localStorage.getItem('lti_auth_user') || 'null'); } catch (_e) {} }
-      if (!u || !u.name) return;
+      var isEnroll = (mode === 'enroll');
+      if (isEnroll) {
+        var cur = getActiveUser();
+        if (!cur || !cur.name) {
+          if (typeof showToast === 'function') showToast('Silakan login terlebih dahulu.', 'error');
+          return;
+        }
+      } else {
+        var savedCheck = loadFace();
+        if (!savedCheck || !savedCheck.descriptor || !savedCheck.user) {
+          if (typeof showToast === 'function') showToast('Wajah belum terdaftar di perangkat ini.', 'error');
+          return;
+        }
+      }
+
+      var modal = document.getElementById('ltiFaceModal');
+      var title = document.getElementById('ltiFaceModalTitle');
+      var sub = document.getElementById('ltiFaceModalSub');
+      if (title) title.textContent = isEnroll ? 'Daftarkan Wajah Anda' : 'Masuk dengan Wajah';
+      if (sub) sub.textContent = isEnroll ? 'Hanya menyimpan kode angka wajah — tanpa foto mentah' : 'Arahkan wajah ke kamera — tanpa PIN HP';
+      if (modal) modal.classList.remove('hidden');
+      setStatus('Membuka kamera depan…', 20);
+
       try {
-        var cred = await navigator.credentials.create({
-          publicKey: {
-            challenge: randomBytes(32),
-            rp: { name: 'Pusat Layanan Yayasan LTI', id: location.hostname },
-            user: {
-              id: randomBytes(16),
-              name: u.email || u.name,
-              displayName: u.name
-            },
-            pubKeyCredParams: [
-              { type: 'public-key', alg: -7 },
-              { type: 'public-key', alg: -257 }
-            ],
-            authenticatorSelection: {
-              authenticatorAttachment: 'platform',
-              userVerification: 'required'
-            },
-            timeout: 60000,
-            attestation: 'none'
-          }
+        _stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } },
+          audio: false
         });
-        if (cred && cred.rawId) {
-          saveBio({
-            credId: b64uEncode(cred.rawId),
-            savedAt: new Date().toISOString(),
-            user: {
-              emailHash: u.emailHash || '',
-              email: u.email || '',
-              nip: u.nip || '',
-              name: u.name,
-              role: u.role || '',
-              akses: u.akses || '',
-              allowedTabs: Array.isArray(u.allowedTabs) ? u.allowedTabs.slice() : null
+        var vid = document.getElementById('ltiFaceVideo');
+        if (vid) {
+          vid.srcObject = _stream;
+          await vid.play();
+        }
+        await ensureFaceApiLoaded();
+        setStatus(isEnroll ? 'Tatap lurus ke kamera untuk merekam wajah…' : 'Memindai wajah Anda…', 70);
+
+        var attempts = 0;
+        var maxAttempts = 28;
+        var opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.55 });
+
+        _scanTimer = setInterval(async function() {
+          if (_busy || !_stream || !vid || vid.readyState < 2) return;
+          _busy = true;
+          attempts++;
+          try {
+            var det = await faceapi.detectSingleFace(vid, opts).withFaceLandmarks().withFaceDescriptor();
+            if (!det) {
+              setStatus('Posisikan wajah di tengah lingkaran kamera… (' + attempts + '/' + maxAttempts + ')', 72);
+            } else if (isEnroll) {
+              var u = getActiveUser();
+              saveFace({
+                descriptor: Array.from(det.descriptor),
+                savedAt: new Date().toISOString(),
+                user: {
+                  emailHash: u.emailHash || '',
+                  email: u.email || '',
+                  nip: u.nip || '',
+                  name: u.name,
+                  role: u.role || '',
+                  akses: u.akses || '',
+                  allowedTabs: Array.isArray(u.allowedTabs) ? u.allowedTabs.slice() : null
+                }
+              });
+              setStatus('Wajah berhasil didaftarkan!', 100);
+              var b = document.getElementById('ltiFaceEnrollBanner');
+              if (b) b.classList.add('hidden');
+              refreshFaceLoginUi();
+              setTimeout(function() {
+                window.ltiFaceClose();
+                if (typeof showToast === 'function') showToast('Login Wajah (tanpa PIN) aktif di perangkat ini!');
+              }, 700);
+              return;
+            } else {
+              var saved = loadFace();
+              var dist = euclidean(Array.from(det.descriptor), saved.descriptor);
+              if (dist < MATCH_THRESHOLD) {
+                setStatus('Wajah cocok! Membuka Dashboard…', 100);
+                stopCamera();
+                if (modal) modal.classList.add('hidden');
+                if (typeof applyLoggedUser === 'function') {
+                  var ov = document.getElementById('loginLoadingOverlay');
+                  var sp = document.getElementById('loginLoadingSpinner');
+                  var ck = document.getElementById('loginLoadingCheck');
+                  var tt = document.getElementById('loginLoadingTitle');
+                  if (ov) ov.classList.remove('hidden');
+                  if (sp) sp.classList.add('hidden');
+                  if (ck) ck.classList.remove('hidden');
+                  if (tt) tt.textContent = 'Wajah terverifikasi!';
+                  await applyLoggedUser(saved.user);
+                }
+                return;
+              } else {
+                setStatus('Wajah belum cocok, mohon sesuaikan pencahayaan…', 78);
+              }
             }
-          });
-          var b = document.getElementById('ltiBioEnrollBanner');
-          if (b) b.classList.add('hidden');
-          refreshBioLoginUi();
-          if (typeof showToast === 'function') showToast('Face Unlock / Sidik Jari berhasil diaktifkan di perangkat ini!');
-        }
-      } catch (err) {
-        if (typeof showToast === 'function') showToast('Aktivasi biometrik dibatalkan atau belum tersedia di perangkat.', 'error');
-      }
-    };
-
-    window.ltiBioUnlock = async function() {
-      var data = loadBio();
-      if (!bioSupported() || !data || !data.credId || !data.user) {
-        showLoginErr('Biometrik belum terdaftar di perangkat ini. Silakan masuk via Google atau email/sandi terlebih dahulu.');
-        return;
-      }
-      var btn = document.getElementById('btnBioLogin');
-      if (btn) btn.disabled = true;
-      try {
-        var assertion = await navigator.credentials.get({
-          publicKey: {
-            challenge: randomBytes(32),
-            allowCredentials: [{ type: 'public-key', id: b64uDecode(data.credId) }],
-            userVerification: 'required',
-            timeout: 60000
+            if (attempts >= maxAttempts) {
+              stopCamera();
+              setStatus(isEnroll ? 'Gagal mendeteksi wajah. Pastikan cahaya cukup lalu coba lagi.' : 'Wajah belum cocok. Silakan coba lagi atau masuk lewat Google/sandi.', 100);
+            }
+          } catch (_e) {
+            setStatus('Sedang memproses kamera…', 70);
+          } finally {
+            _busy = false;
           }
-        });
-        if (assertion && typeof applyLoggedUser === 'function') {
-          var ov = document.getElementById('loginLoadingOverlay');
-          var sp = document.getElementById('loginLoadingSpinner');
-          var ck = document.getElementById('loginLoadingCheck');
-          var tt = document.getElementById('loginLoadingTitle');
-          if (ov) ov.classList.remove('hidden');
-          if (sp) sp.classList.add('hidden');
-          if (ck) ck.classList.remove('hidden');
-          if (tt) tt.textContent = 'Identitas terverifikasi!';
-          await applyLoggedUser(data.user);
-        }
+        }, 420);
       } catch (err) {
-        showLoginErr('Verifikasi wajah / sidik jari dibatalkan atau gagal. Anda tetap bisa masuk lewat Google atau email/sandi.');
-      } finally {
-        if (btn) btn.disabled = false;
+        stopCamera();
+        setStatus((err && err.message) ? err.message : 'Izin kamera ditolak atau tidak tersedia di perangkat ini.', 100);
       }
     };
 
-    window.ltiBioClear = function() {
-      try { localStorage.removeItem(BIO_KEY); } catch (e) {}
-      refreshBioLoginUi();
-      if (typeof showToast === 'function') showToast('Pendaftaran biometrik perangkat dihapus.');
-    };
-
-    // Init on load & periodically check post-login state to show optional enrollment prompt
-    refreshBioLoginUi();
+    refreshFaceLoginUi();
     setTimeout(maybeShowEnrollBanner, 2200);
     setInterval(function() {
-      var banner = document.getElementById('ltiBioEnrollBanner');
+      var banner = document.getElementById('ltiFaceEnrollBanner');
       if (banner && banner.classList.contains('hidden')) {
         maybeShowEnrollBanner();
       }
