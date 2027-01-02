@@ -5906,24 +5906,135 @@
       window.__seUpgradeLegacySigTable_ = function (preview) {
         if (!preview) return;
         if (preview.querySelector('.se-lti-sig-space') && preview.querySelector('.se-emp-sig-space')) return;
-        preview.querySelectorAll('td').forEach((td) => {
-          if (td.querySelector('.se-lti-sig-space, .se-emp-sig-space')) return;
-          const txt = String(td.textContent || '').trim();
-          const isLeft = /^Pihak\s+(Pertama|Kesatu)\b/i.test(txt);
-          const isRight = /^Pihak\s+Kedua\b/i.test(txt);
-          if (!isLeft && !isRight) return;
-          const brs = td.querySelectorAll('br');
-          if (brs.length >= 2) {
-            const strong = td.querySelector('strong');
-            const nameHtml = strong ? strong.outerHTML : '';
-            const label = isLeft ? 'Pihak Pertama,' : 'Pihak Kedua,';
-            const cls = isLeft ? 'sig-space se-lti-sig-space' : 'sig-space se-emp-sig-space';
-            td.style.padding = '0 12px';
-            td.innerHTML = '<div>' + label + '</div>' +
-              '<div class="' + cls + '" style="height:76px;position:relative;overflow:visible;display:flex;align-items:center;justify-content:center;margin:4px auto;max-width:220px;"></div>' +
-              '<div>' + nameHtml + '</div>';
+
+        var isLeftLabel_ = function (t) {
+          return /^(Pihak\s+(Pertama|Kesatu)|Pemberi\s+Kuasa|Wakif)\b/i.test(String(t || '').trim());
+        };
+        var isRightLabel_ = function (t) {
+          return /^(Pihak\s+Kedua|Penerima\s+Kuasa|Nazhir)\b/i.test(String(t || '').trim());
+        };
+        var makeSlotHtml_ = function (cls, centered) {
+          var jc = centered ? 'justify-content:center;margin:4px auto;' : 'justify-content:flex-start;margin:4px 0;';
+          return '<div class="' + cls + '" style="height:76px;position:relative;overflow:visible;display:flex;align-items:center;' + jc + 'max-width:220px;"></div>';
+        };
+        var extractCellParts_ = function (td, labelRe) {
+          var ps = Array.from(td.querySelectorAll('p'));
+          if (ps.length >= 2) {
+            var labelText = '';
+            var nameText = '';
+            for (var i = 0; i < ps.length; i++) {
+              var tx = String(ps[i].textContent || '').replace(/\u00a0/g, ' ').trim();
+              if (!tx) continue;
+              if (!labelText && labelRe.test(tx)) labelText = tx;
+              else nameText = tx;
+            }
+            if (labelText) return { label: labelText, nameHtml: nameText ? '<strong>' + nameText.replace(/</g, '&lt;') + '</strong>' : '' };
           }
-        });
+          var brs = td.querySelectorAll('br');
+          if (brs.length >= 2) {
+            var strong = td.querySelector('strong');
+            var rawT = String(td.textContent || '').trim();
+            var lbl = (rawT.match(labelRe) || [rawT.split('\n')[0]])[0];
+            return { label: lbl, nameHtml: strong ? strong.outerHTML : '' };
+          }
+          return null;
+        };
+
+        // 1. Cek tabel tanda tangan 2 kolom (single-row <p>/<br> ATAU multi-row dari Google Docs)
+        if (!preview.querySelector('.se-lti-sig-space')) {
+          var tables = Array.from(preview.querySelectorAll('table'));
+          for (var ti = tables.length - 1; ti >= 0; ti--) {
+            var tbl = tables[ti];
+            var rows = Array.from(tbl.querySelectorAll('tr'));
+            if (!rows.length) continue;
+
+            // 1A. Multi-row table (mis. Draf AMB, PKS, PJJ, KER, SIW)
+            if (rows.length >= 2) {
+              var labelRowIdx = -1;
+              for (var ri = 0; ri < rows.length; ri++) {
+                var rCells = rows[ri].querySelectorAll('td, th');
+                if (rCells.length >= 2 && isLeftLabel_(rCells[0].textContent) && isRightLabel_(rCells[1].textContent)) {
+                  labelRowIdx = ri;
+                  break;
+                }
+              }
+              if (labelRowIdx >= 0) {
+                var nameRowIdx = -1;
+                for (var ni = labelRowIdx + 1; ni < rows.length; ni++) {
+                  var nTxt = String(rows[ni].textContent || '').replace(/\u00a0/g, ' ').trim();
+                  if (nTxt) { nameRowIdx = ni; break; }
+                }
+                // Hapus baris kosong berlebih di antara label dan nama
+                for (var di = rows.length - 1; di > labelRowIdx; di--) {
+                  if (nameRowIdx >= 0 && di === nameRowIdx) continue;
+                  var emptyTxt = String(rows[di].textContent || '').replace(/\u00a0/g, ' ').trim();
+                  if (!emptyTxt) rows[di].remove();
+                }
+                var slotTr = document.createElement('tr');
+                slotTr.innerHTML =
+                  '<td style="border:none;padding:0 12px;text-align:center;vertical-align:middle;width:50%;">' + makeSlotHtml_('sig-space se-lti-sig-space', true) + '</td>' +
+                  '<td style="border:none;padding:0 12px;text-align:center;vertical-align:middle;width:50%;">' + makeSlotHtml_('sig-space se-emp-sig-space', true) + '</td>';
+                var refAfter = labelRowIdx >= 0 ? rows[labelRowIdx].nextSibling : null;
+                rows[labelRowIdx].parentNode.insertBefore(slotTr, refAfter);
+                return;
+              }
+            }
+
+            // 1B. Single-row 2-col table dengan <p> atau <br><br> (mis. PKT, PKP, PKK, BAST, KUA)
+            var matchedAny = false;
+            tbl.querySelectorAll('td').forEach(function (td) {
+              if (td.querySelector('.se-lti-sig-space, .se-emp-sig-space')) return;
+              var txt = String(td.textContent || '').trim();
+              var isLeft = isLeftLabel_(txt);
+              var isRight = isRightLabel_(txt);
+              if (!isLeft && !isRight) return;
+              var parts = extractCellParts_(td, isLeft ? /^(Pihak\s+(Pertama|Kesatu)|Pemberi\s+Kuasa|Wakif),?/i : /^(Pihak\s+Kedua|Penerima\s+Kuasa|Nazhir),?/i);
+              if (!parts) return;
+              var cls = isLeft ? 'sig-space se-lti-sig-space' : 'sig-space se-emp-sig-space';
+              var lblOut = parts.label.replace(/,?$/, ',');
+              td.style.border = 'none';
+              td.style.padding = '0 12px';
+              td.style.textAlign = 'center';
+              td.innerHTML = '<div>' + lblOut + '</div>' + makeSlotHtml_(cls, true) + '<div>' + parts.nameHtml + '</div>';
+              matchedAny = true;
+            });
+            if (matchedAny) return;
+          }
+        }
+
+        // 2. Fallback surat penandatangan tunggal (tanpa tabel: KET, KEP, EDA, PER, SPB, SPP, UND, PBL, SPb)
+        if (!preview.querySelector('.se-lti-sig-space')) {
+          var allP = Array.from(preview.querySelectorAll('p'));
+          var anchorIdx = -1;
+          for (var pi = allP.length - 1; pi >= 0; pi--) {
+            var ptx = String(allP[pi].textContent || '').replace(/\u00a0/g, ' ').trim();
+            if (/(Manajemen\s+(Yayasan|Lembaga)|Departemen\s+Sumber\s+Daya\s+Manusia|Divisi\s+Bendahara|Manajemen\s*\/\s*HRD)/i.test(ptx)) {
+              anchorIdx = pi;
+              break;
+            }
+          }
+          if (anchorIdx >= 0) {
+            // Hapus maksimal 4 paragraf kosong tepat di bawah baris organisasi lalu sisipkan slot TTD/Paraf/Stempel
+            var cursor = allP[anchorIdx].nextElementSibling;
+            var removed = 0;
+            while (cursor && cursor.tagName.toLowerCase() === 'p' && removed < 5) {
+              var ctx = String(cursor.textContent || '').replace(/\u00a0/g, ' ').trim();
+              if (!ctx) {
+                var nxt = cursor.nextElementSibling;
+                cursor.remove();
+                cursor = nxt;
+                removed++;
+              } else {
+                break;
+              }
+            }
+            var slotDiv = document.createElement('div');
+            slotDiv.className = 'sig-space se-lti-sig-space';
+            var isCtr = /center/i.test(allP[anchorIdx].style.textAlign || '');
+            slotDiv.setAttribute('style', 'height:76px;position:relative;overflow:visible;display:flex;align-items:center;' + (isCtr ? 'justify-content:center;margin:4px auto;' : 'justify-content:flex-start;margin:4px 0;') + 'max-width:240px;');
+            allP[anchorIdx].parentNode.insertBefore(slotDiv, allP[anchorIdx].nextSibling);
+          }
+        }
       };
 
       window.updateSeAuthVisuals_ = function () {
