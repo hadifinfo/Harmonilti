@@ -6376,11 +6376,13 @@
         const raw = String(txt || '').trim();
         const t = raw.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!t || t.length < 3) return true;
-        // Tolak angka / nominal gaji (mis. "3.100.000", "Rp 500.000") atau teks tanpa huruf
+        // Tolak angka / nominal gaji (mis. "3.100.000", "Rp 500.000"), teks tanpa huruf, atau label tabel gaji
         if (/\d/.test(raw) || !/[a-z]{2,}/i.test(t) || /^rp\b/i.test(t)) return true;
+        if (/\b(thp|take\s*home\s*pay|gaji|tunjangan|lembur|bonus|nominal|komponen|total|subtotal|penghasilan|potongan|upah|insentif)\b/i.test(t)) return true;
         return /^(pihak\s*(pertama|kedua|1|2|i|ii)|karyawan|pegawai|staf|yang\s*bersangkutan|mengetahui|menyetujui|penerima|pengaju|pelaksana|saksi|ttd|tanda\s*tangan|materai|meterai|yang\s*membuat|hormat\s*kami)$/.test(t)
           || /^\.{3,}$/.test(raw);
       }
+      window.seIsGenericSigLabel_ = isGenericSigLabel_;
       function extractEmpSignatoryName_() {
         // Ambil nama Pihak Pertama agar TIDAK PERNAH salah terpilih sebagai Pihak Kedua
         const signerEl = document.getElementById('genSigner') || document.getElementById('genPenandatangan');
@@ -6391,10 +6393,15 @@
         const cleanCand = function (raw) {
           return String(raw || '').replace(/^[\s(]+|[\s)]+$/g, '').trim();
         };
+        const readGenTujuan = function () {
+          const el = document.getElementById('genTujuan');
+          if (el && el.value) return String(el.value).trim();
+          const mFn = (typeof window.seGetGenMeta_ === 'function') ? window.seGetGenMeta_ : ((typeof getGenMeta === 'function') ? getGenMeta : null);
+          return mFn ? String((mFn() || {}).nama || '').trim() : '';
+        };
 
-        // 0) Prioritas paling pasti: nama resmi Pihak Kedua dari field genTujuan (yang dipakai link WA!)
-        const _metaTop = (typeof getGenMeta === 'function') ? getGenMeta() : {};
-        const _mnTop = cleanCand(_metaTop.nama || '');
+        // 0) Prioritas paling pasti: nama resmi Pihak Kedua langsung dari field #genTujuan
+        const _mnTop = cleanCand(readGenTujuan());
         if (!isGenericSigLabel_(_mnTop) && !isPihak1(_mnTop)) return _mnTop;
 
         // 1) Prioritas berikutnya: cek kolom Pihak Kedua langsung di surat preview
@@ -6404,12 +6411,19 @@
           let targetBox = null;
           const slot = preview.querySelector('.se-emp-sig-space') || (preview.querySelectorAll('.sig-space').length >= 2 ? preview.querySelectorAll('.sig-space')[1] : null);
           if (slot) {
-            targetBox = slot.closest('td, .sig-col') || slot.parentElement;
+            const candBox = slot.closest('td, .sig-col') || slot.parentElement;
+            // Jangan pernah ambil <td> pembungkus seluruh isi surat (yang memuat tabel gaji / teks panjang)
+            if (candBox && !candBox.querySelector('table') && String(candBox.textContent || '').trim().length <= 180) {
+              targetBox = candBox;
+            } else if (slot.parentElement && !slot.parentElement.querySelector('table')) {
+              targetBox = slot.parentElement;
+            }
           }
           // Jika kolom hasil slot ternyata mengandung nama Pihak Pertama (mis. template terbalik seperti Surat Kuasa),
           // cari kolom lain di tabel/sig-grid yang bukan Pihak Pertama
           if (targetBox) {
             const checkName = function (box) {
+              if (!box || box.querySelector('table')) return '';
               const snEl = box.querySelector('.sig-name');
               if (snEl && snEl.textContent) {
                 const sn = cleanCand(snEl.textContent);
@@ -6417,6 +6431,10 @@
               }
               const cands = Array.from(box.querySelectorAll('strong, b, u')).reverse();
               for (const el of cands) {
+                if (el.closest('table') && !el.closest('.sig-table, .ttd-table')) {
+                  const tbl = el.closest('table');
+                  if (tbl && tbl !== box.closest('table')) continue;
+                }
                 const tx = cleanCand(el.textContent);
                 if (!isGenericSigLabel_(tx) && !isPihak1(tx)) return tx;
               }
@@ -6437,8 +6455,7 @@
         }
 
         // 2) Fallback: field genTujuan (Nama Pihak Kedua di generator)
-        const meta = (typeof getGenMeta === 'function') ? getGenMeta() : {};
-        const mn = cleanCand(meta.nama || '');
+        const mn = cleanCand(readGenTujuan());
         if (!isGenericSigLabel_(mn) && !isPihak1(mn)) return mn;
 
         // 3) Fallback: field pihak/penerima dari item antrean yang sedang dibuka
@@ -7567,6 +7584,7 @@
       var jenis = jenisSel && jenisSel.selectedIndex >= 0 ? jenisSel.options[jenisSel.selectedIndex].text : '';
       return { nomor: no, nama: nama, perihal: perihal, jenis: jenis };
     }
+    window.seGetGenMeta_ = getGenMeta;
     function loadStore() {
       try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { return {}; }
     }
@@ -7606,6 +7624,18 @@
       if (sig && sig.dataUrl) {
         var _expEmpUi = (typeof getGenMeta === 'function' ? String(getGenMeta().nama || '').trim() : '');
         var _sigEmpUi = String(sig.nama || '').trim();
+        var _isDirectUi = /^(layar sentuh|upload png)$/i.test(String(sig.source || '').trim());
+        var _isBadSigName = typeof window.seIsGenericSigLabel_ === 'function' ? window.seIsGenericSigLabel_(_sigEmpUi) : /\b(thp|take\s*home\s*pay)\b/i.test(_sigEmpUi);
+        if (_isDirectUi && _expEmpUi && _isBadSigName) {
+          sig.nama = _expEmpUi;
+          _sigEmpUi = _expEmpUi;
+          try {
+            var _stHeal = loadStore();
+            var _kHeal = currentKey();
+            if (_stHeal[_kHeal]) { _stHeal[_kHeal].nama = _expEmpUi; saveStore(_stHeal); }
+            if (window.__seEmpSigCurrent && window.__seEmpSigCurrent._key === _kHeal) { window.__seEmpSigCurrent.nama = _expEmpUi; }
+          } catch (_he) {}
+        }
         var _normUi = function(s){ return String(s||'').toLowerCase().replace(/\b(rd|hj|h|drs|dra|ir|ust|ustadz|ustadzah|teh|pak|bu)\.?\s+/g,' ').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim(); };
         var _a = _normUi(_expEmpUi), _b = _normUi(_sigEmpUi);
         var _mismatchUi = Boolean(_a && _b && _a !== _b && _a.indexOf(_b) < 0 && _b.indexOf(_a) < 0);
